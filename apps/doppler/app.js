@@ -300,7 +300,7 @@
     if (glow > .35) text(c, sound + '！', point.x, point.y - 40, '#946400', 'center', 18);
   }
   function drawScene(c, width, height, savedCamera = null) {
-    const selP = viewOnly || (tasks[task] && tasks[task].setup && tasks[task].setup.watch) ? -1 : selectedPiece;   // 只看不操作的關卡：不標示選取的圓片
+    const selP = c !== ctx || viewOnly || (tasks[task] && tasks[task].setup && tasks[task].setup.watch) ? -1 : selectedPiece;   // 匯出的圖與只看不操作的關卡：不標示選取的圓片
     const camera = savedCamera || projection(width, height, c === ctx ? safeInsets() : null, c === ctx);
     c.save(); c.beginPath(); c.rect(0, 0, width, height); c.clip();
     c.fillStyle = '#f7fbfc'; c.fillRect(0, 0, width, height);

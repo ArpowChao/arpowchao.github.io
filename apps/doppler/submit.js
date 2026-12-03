@@ -177,9 +177,11 @@
     blocks.push({ kind: 'gap', h: 14 });
     t.fields.forEach(f => add('f', f.label + '：' + (data.fields[f.key] || '（未填）'), 24, data.fields[f.key] ? '#153f4d' : '#a25a00'));
     if (data.arrangement) add('f', '排列檢查：' + data.arrangement.label, 24, data.arrangement.label === '正確' ? '#0a7d4f' : '#a25a00');
-    blocks.push({ kind: 'gap', h: 14 });
-    add('h', t.reasonLabel || '我的回答', 22, '#087c91');
-    add('a', data.answer || '（未填寫）', 24, '#153f4d');
+    if (t.kind === 'idea') {   // 上傳圖、填欄位的關卡沒有文字回答，作答卡不留空白欄
+      blocks.push({ kind: 'gap', h: 14 });
+      add('h', t.reasonLabel || '我的回答', 22, '#087c91');
+      add('a', data.answer || '（未填寫）', 24, '#153f4d');
+    }
     const lineH = b => b.kind === 'gap' ? b.h : Math.round(b.size * 1.6);
     const figH = t.figure === 'abcd' ? 230 : 0;
     const shotH = shot ? Math.round(shot.height * inner / shot.width) : 0;
