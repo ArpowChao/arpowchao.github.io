@@ -225,6 +225,9 @@ html.lock-scroll,html.lock-scroll body{overscroll-behavior:none}
 
 /* 老師控制開放題目 */
 .gate-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10050;display:flex;align-items:center;gap:12px;max-width:min(92vw,560px);padding:12px 14px 12px 18px;background:#153f4d;color:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:16px}
+.cls-lock{position:fixed;inset:0;z-index:10040;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(21,63,77,.82)}
+.cls-lockbox{background:#fff;border-radius:22px;padding:26px 28px 24px;max-width:min(92vw,420px);text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+.cls-lockicon{font-size:46px;line-height:1}.cls-lockbox h3{margin:12px 0 6px;font-size:22px;color:#153f4d}.cls-lockbox p{margin:0 0 16px;font-size:17px;color:#4d6870}.cls-lockbox button{min-height:48px;padding:0 28px;font-size:17px}
 .gate-toast span{flex:1}.gate-toast button{min-height:44px;background:var(--gold);border-color:var(--gold);color:#153f4d;font-size:15px;font-weight:700}.gate-toast .gate-x{background:transparent;border-color:transparent;color:#fff;font-weight:400}
 .gate-wait{margin:10px 0 0;padding:10px 12px;border:1px dashed var(--gold);border-radius:8px;background:#fff8e1;font-size:14px}
 body.gate-waiting #question,body.gate-waiting #task-figure,body.gate-waiting #task-fields,body.gate-waiting #answer-label,body.gate-waiting #answer,body.gate-waiting .submit-row{display:none!important}
