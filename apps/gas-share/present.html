@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAS × AI｜線上互動簡報</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #FFF7EE; --card: #FFEBD6; --line: #F5D9BC; --ink: #5B4636; --muted: #96806D; --teal: #3E9B94; --gold: #F4B740; --coral: #E8705F; --blue: #5B8FCC; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2b2420; overflow: hidden; font-family: 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif; color: var(--ink); }
+  /* 16:9 舞台，以英吋為單位排版（13.333 × 7.5），用 --u 換算 */
+  #stage { position: absolute; left: 50%; top: 50%; width: calc(13.333 * var(--u)); height: calc(7.5 * var(--u)); transform: translate(-50%, -50%); background: var(--bg) center / 100% 100% no-repeat; overflow: hidden; }
+  .L { position: absolute; }
+  .bar { position: absolute; border-radius: calc(.16 * var(--u)); background: rgba(62,155,148,.24); transition: width .6s ease; pointer-events: none; }
+  .bar.win { background: rgba(244,183,64,.42); }
+  .cnt { position: absolute; display: flex; align-items: center; justify-content: flex-end; font-weight: 900; color: var(--teal); font-size: calc(.24 * var(--u)); pointer-events: none; }
+  .cnt small { font-size: calc(.15 * var(--u)); color: var(--muted); font-weight: 700; margin-left: calc(.06 * var(--u)); }
+  .nbox { position: absolute; text-align: center; color: var(--muted); font-size: calc(.17 * var(--u)); background: var(--bg); }
+  .nbox b { display: block; font-size: calc(.5 * var(--u)); color: var(--teal); line-height: 1.1; }
+  .others { position: absolute; overflow: hidden; display: flex; flex-direction: column; gap: calc(.06 * var(--u)); }
+  .others div { background: #fff; border: 1px solid var(--line); border-radius: calc(.1 * var(--u)); padding: calc(.05 * var(--u)) calc(.1 * var(--u)); font-size: calc(.15 * var(--u)); line-height: 1.35; }
+  .wall { position: absolute; display: flex; flex-wrap: wrap; align-content: flex-start; gap: calc(.12 * var(--u)); overflow: hidden; padding: calc(.18 * var(--u)); background: var(--card); border-radius: calc(.24 * var(--u)); border: 1.5px solid var(--line); }
+  .wall div { background: #fff; border-radius: calc(.14 * var(--u)); padding: calc(.1 * var(--u)) calc(.16 * var(--u)); font-size: calc(.21 * var(--u)); line-height: 1.4; box-shadow: 0 2px 6px rgba(156,122,91,.18); max-width: calc(4.2 * var(--u)); animation: pop .5s ease; }
+  .wall .empty { background: none; box-shadow: none; color: var(--muted); font-size: calc(.26 * var(--u)); width: 100%; max-width: none; text-align: center; margin-top: calc(1.4 * var(--u)); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  .panel { position: absolute; background: var(--card); border: 1.5px solid var(--line); border-radius: calc(.24 * var(--u)); padding: calc(.2 * var(--u)) calc(.3 * var(--u)); }
+  .panel h3 { margin: 0 0 calc(.12 * var(--u)); font-size: calc(.25 * var(--u)); line-height: 1.4; }
+  .row { position: relative; margin: calc(.09 * var(--u)) 0; height: calc(.5 * var(--u)); border-radius: calc(.14 * var(--u)); background: #fff; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 calc(.15 * var(--u)); font-size: calc(.2 * var(--u)); overflow: hidden; }
+  .row i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(62,155,148,.24); transition: width .6s ease; }
+  .row.ans { border: 2px solid var(--gold); } .row.ans i { background: rgba(244,183,64,.45); }
+  .row span { position: relative; flex: 1; } .row b { position: relative; color: var(--teal); }
+  .row.ans span::after { content: '  ✓ 答案'; color: #B07A10; font-weight: 900; }
+  .status { position: absolute; right: calc(.25 * var(--u)); top: calc(.22 * var(--u)); font-size: calc(.16 * var(--u)); font-weight: 900; padding: calc(.05 * var(--u)) calc(.16 * var(--u)); border-radius: 999px; background: #eee; color: #888; cursor: pointer; user-select: none; }
+  .status.on { background: var(--teal); color: #fff; }
+  .status.on::before { content: '● '; animation: blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  #hud { position: fixed; right: 10px; bottom: 8px; display: flex; gap: 6px; align-items: center; opacity: .25; transition: opacity .2s; z-index: 5; }
+  #hud:hover { opacity: 1; }
+  #hud button, #hud span { font: inherit; font-size: 13px; background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 4px 9px; color: #333; cursor: pointer; }
+  #hud span { cursor: default; }
+  #warn { position: fixed; left: 10px; bottom: 8px; color: #ffb; font-size: 13px; z-index: 5; }
+  #nav { position: absolute; inset: 0; display: flex; }
+  #nav div { flex: 1; } #nav div:first-child { flex: .35; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="nav"><div data-go="-1"></div><div data-go="1"></div></div><div id="live"></div></div>
+<div id="hud"><button id="prev">◀</button><span id="pg"></span><button id="next">▶</button><button id="clr" title="按兩下清除這題的回答">清除這題</button><button id="fs">全螢幕</button></div>
+<div id="warn"></div>
+<script src="questions.js"></script>
+<script src="share.js"></script>
+<script>
+(function () {
+  const Q = window.SHARE_Q, N = 43, MX = 0.6;
+  // 投影片編號 → 互動頁
+  const LIVE = { 2: 'join', 3: 'hard', 6: 'tool', 10: 'demo', 42: 'want' };
+  // 體驗題的步驟：① 作答 → ① 看答案 → ② 作答 → ② 看答案
+  const DEMO = [{ q: 'p1' }, { q: 'p1', ans: '前面擠、後面鬆' }, { q: 'p2' }, { q: 'p2', ans: '變多' }];
+  const params = new URLSearchParams(location.search);
+  let key = params.get('key') || ''; try { if (key) sessionStorage.setItem('gs-key', key); else key = sessionStorage.getItem('gs-key') || ''; } catch (_) {}
+  if (params.has('key')) history.replaceState(null, '', location.pathname + (params.get('p') ? '?p=' + params.get('p') : ''));
+  const stage = document.getElementById('stage'), live = document.getElementById('live');
+  let page = Math.min(N, Math.max(1, +(params.get('p') || 1))), step = 0, openQ = null, timer = null, res = {}, setT = null, clrArm = 0;
+  if (!key) document.getElementById('warn').textContent = '沒有老師鑰匙：只能翻頁，不能開放題目（網址加上 ?key=…）';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const u = v => 'calc(' + v + ' * var(--u))';
+  const box = (x, y, w, h) => 'left:' + u(x) + ';top:' + u(y) + ';width:' + u(w) + ';height:' + u(h) + ';';
+
+  function fit() { const s = Math.min(innerWidth / 13.333, innerHeight / 7.5); document.documentElement.style.setProperty('--u', s + 'px'); }
+  addEventListener('resize', fit); fit();
+  for (let i = 1; i <= N; i++) { const im = new Image(); im.src = 'slides/' + String(i).padStart(2, '0') + '.jpg'; }
+
+  const kind = () => LIVE[page] || '';
+  const wantQ = () => { const k = kind(); if (k === 'demo') return DEMO[step].q; if (k && k !== 'join') return k; return ''; };
+
+  function show() {
+    stage.style.backgroundImage = 'url(slides/' + String(page).padStart(2, '0') + '.jpg)';
+    document.getElementById('pg').textContent = page + ' / ' + N + (kind() === 'demo' ? '（' + (step + 1) + '/4）' : '');
+    res = {}; draw();
+    clearTimeout(setT); setT = setTimeout(sync, 500);   // 停在這頁 0.5 秒才通知手機，快速翻頁不會一直切換
+    clearInterval(timer); if (wantQ()) { pull(); timer = setInterval(pull, 2500); }
+  }
+  async function sync() {
+    const q = wantQ(); if (!key || q === openQ) return;
+    if (!q && kind() !== 'join') return;   // 一般投影片不動手機上的題目；回到加入頁才收回
+    try { const r = await ShareAPI.open(key, q); if (r.ok) { openQ = r.state.q; draw(); } } catch (_) {}
+  }
+  async function pull() {
+    const q = wantQ(); if (!q || !key) return;
+    try { const r = await ShareAPI.results(key, q); if (r.ok && r.q === wantQ()) { res = r; draw(); } } catch (_) {}
+  }
+  function status(x, y) {
+    const q = wantQ(); if (!q) return '';
+    return '<div class="status' + (openQ === q ? ' on' : '') + '" id="st" style="left:auto;right:' + u(x) + ';top:' + u(y) + '">' + (openQ === q ? '手機作答中' : '未開放（點這裡開放）') + '</div>';
+  }
+  function optionBars(q, r) {
+    const opts = q.options, two = opts.length > 6, cw = two ? 4.45 : 8.9, rows = two ? Math.ceil(opts.length / 2) : opts.length;
+    const rh = Math.min(0.78, 4.55 / Math.max(rows, 1)), n = r.n || 0, max = Math.max(1, ...opts.map(o => (r.counts || {})[o] || 0));
+    return opts.map((o, i) => {
+      const col = two ? Math.floor(i / rows) : 0, rr = two ? i % rows : i, x = MX + col * (cw + 0.15), y = 1.95 + rr * rh, h = rh - 0.1, c = (r.counts || {})[o] || 0;
+      const w = c ? Math.max(0.3, cw * c / max) : 0;
+      return '<div class="bar' + (c && c === max ? ' win' : '') + '" style="' + box(x, y, w, h) + '"></div>' +
+        '<div class="cnt" style="' + box(x + cw - 1.08, y, 0.98, h) + '">' + (c ? c + '<small>' + Math.round(c * 100 / Math.max(n, 1)) + '%</small>' : '') + '</div>';
+    }).join('');
+  }
+  function others(r, x, y, w, h) {
+    const t = (r.texts || []).slice(-6).reverse();
+    return t.length ? '<div class="others" style="' + box(x, y, w, h) + '">' + t.map(o => '<div>' + esc(o.t) + '</div>').join('') + '</div>' : '';
+  }
+  function draw() {
+    const k = kind(), r = res || {};
+    let h = '';
+    if (k === 'hard' || k === 'tool') {
+      const q = Q[k];
+      h += optionBars(q, r);
+      h += '<div class="nbox" style="' + box(9.85, 5.0, 2.9, 0.85) + '"><b>' + (r.n || 0) + '</b>人回答</div>';
+      h += others(r, 9.85, 5.9, 2.9, 1.0);
+      h += status(0.6, 1.36);
+    } else if (k === 'want') {
+      const t = (r.texts || []).slice(-24);
+      h += '<div class="wall" style="' + box(MX, 2.0, 8.9, 4.75) + '">' + (t.length ? t.map(o => '<div>' + esc(o.t) + '</div>').join('') : '<div class="empty">大家的回答會一張一張出現在這裡</div>') + '</div>';
+      h += '<div class="nbox" style="' + box(9.85, 5.0, 2.9, 0.85) + '"><b>' + (r.n || 0) + '</b>人回答</div>';
+      h += status(0.6, 1.36);
+    } else if (k === 'demo') {
+      const s = DEMO[step], q = Q[s.q], i = s.q === 'p1' ? 0 : 1, x = MX + i * 4.75, n = r.n || 0, max = Math.max(1, ...q.options.map(o => (r.counts || {})[o] || 0));
+      const rows = q.options.map(o => { const c = (r.counts || {})[o] || 0; return '<div class="row' + (s.ans === o ? ' ans' : '') + '"><i style="width:' + (c * 100 / max) + '%"></i><span>' + esc(o) + '</span><b>' + (c || '') + '</b></div>'; }).join('');
+      h += '<div class="panel" style="' + box(x, 1.5, 4.55, 4.3) + '"><h3>' + esc(q.title) + '</h3>' + rows + '<div style="text-align:right;color:var(--muted);font-size:' + u(.17) + '">' + n + ' 人回答</div></div>';
+      if (i === 1) h += '<div class="panel" style="' + box(MX, 1.5, 4.55, 4.3) + ';opacity:.55"><h3>' + esc(Q.p1.title) + '</h3><div style="font-size:' + u(.2) + '">✓ ' + esc(DEMO[1].ans) + '</div></div>';
+      h += others(r, 10.05, 4.95, 2.7, 1.0);
+      h += status(0.6, 1.36);
+    }
+    live.innerHTML = h;
+    const st = document.getElementById('st');
+    if (st) st.onclick = async e => { e.stopPropagation(); if (!key) return; const q = openQ === wantQ() ? '' : wantQ(); try { const r2 = await ShareAPI.open(key, q); if (r2.ok) { openQ = r2.state.q; draw(); } } catch (_) {} };
+  }
+  function go(d) {
+    if (kind() === 'demo') { const ns = step + d; if (ns >= 0 && ns < DEMO.length) { step = ns; return show(); } }
+    const np = Math.min(N, Math.max(1, page + d)); if (np === page) return;
+    page = np; step = kind() === 'demo' ? (d > 0 ? 0 : DEMO.length - 1) : 0; show();
+  }
+  document.getElementById('nav').addEventListener('click', e => { const g = e.target.dataset.go; if (g) go(+g); });
+  document.getElementById('prev').onclick = () => go(-1);
+  document.getElementById('next').onclick = () => go(1);
+  document.getElementById('fs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+  document.getElementById('clr').onclick = async () => {
+    const q = wantQ(), b = document.getElementById('clr'); if (!q || !key) return;
+    if (Date.now() - clrArm > 2500) { clrArm = Date.now(); b.textContent = '再按一次確定清除'; setTimeout(() => { b.textContent = '清除這題'; }, 2500); return; }
+    clrArm = 0; b.textContent = '清除中…'; try { await ShareAPI.clear(key, q); res = {}; draw(); pull(); } catch (_) {} b.textContent = '清除這題';
+  };
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter', 'ArrowDown'].includes(e.key)) { e.preventDefault(); go(1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace', 'ArrowUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+    else if (e.key === 'Home') { page = 1; step = 0; show(); }
+    else if (e.key === 'End') { page = N; step = 0; show(); }
+    else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
+  });
+  ShareAPI.state().then(r => { if (r && r.state && openQ === null) { openQ = r.state.q || ''; draw(); } }).catch(() => {});
+  show();
+})();
+</script>
+</body>
+</html>

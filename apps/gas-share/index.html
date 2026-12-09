@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GAS 線上互動｜一起回答</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #FFF7EE; --card: #FFEBD6; --line: #F5D9BC; --ink: #5B4636; --muted: #96806D; --teal: #3E9B94; --gold: #F4B740; --coral: #E8705F; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 18px 16px 40px; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  header img { width: 44px; height: 44px; }
+  header b { font-size: 17px; display: block; }
+  header span { font-size: 13px; color: var(--muted); }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 18px 16px; box-shadow: 0 4px 14px rgba(156,122,91,.12); }
+  .hint { display: inline-block; background: var(--card); color: var(--muted); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 700; }
+  h1 { font-size: 21px; line-height: 1.45; margin: 10px 0 14px; }
+  .opt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 12px 12px; margin: 8px 0; font: inherit; font-size: 16.5px; color: var(--ink); cursor: pointer; }
+  .opt .box { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid #CDB59C; background: #fff; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 15px; }
+  .opt.single .box { border-radius: 50%; }
+  .opt.on { border-color: var(--teal); background: #E8F5F3; }
+  .opt.on .box { background: var(--teal); border-color: var(--teal); }
+  textarea { width: 100%; min-height: 84px; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); resize: vertical; margin-top: 6px; }
+  textarea:focus { outline: none; border-color: var(--teal); }
+  label.tl { display: block; font-size: 14px; color: var(--muted); font-weight: 700; margin-top: 10px; }
+  .send { width: 100%; margin-top: 14px; border: 0; border-radius: 16px; background: var(--teal); color: #fff; font: inherit; font-size: 18px; font-weight: 900; padding: 14px; cursor: pointer; }
+  .send:disabled { background: #CDB59C; }
+  .msg { text-align: center; margin-top: 12px; font-size: 15px; min-height: 22px; }
+  .msg.ok { color: var(--teal); font-weight: 700; } .msg.err { color: var(--coral); font-weight: 700; }
+  .wait { text-align: center; padding: 38px 10px; }
+  .wait img { width: 120px; animation: bob 2.4s ease-in-out infinite; }
+  .wait b { display: block; font-size: 20px; margin-top: 10px; }
+  .wait span { color: var(--muted); font-size: 15px; }
+  @keyframes bob { 50% { transform: translateY(-8px) rotate(-3deg); } }
+  .done { color: var(--muted); font-size: 13px; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="duck_star.png" alt=""><div><b>GAS 線上互動</b><span>老師開放哪一題，這裡就出現哪一題</span></div></header>
+  <div id="app" class="card"><div class="wait"><img src="duck.png" alt=""><b>連線中…</b></div></div>
+  <div class="done">回答只記錄這支手機的隨機代號，不需要登入</div>
+</div>
+<script src="questions.js"></script>
+<script src="share.js"></script>
+<script>
+(function () {
+  const Q = window.SHARE_Q, app = document.getElementById('app');
+  const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+  let dev = store.get('gs-dev'); if (!dev) { dev = 'd' + Math.random().toString(36).slice(2, 10); store.set('gs-dev', dev); }
+  let cur, sel = [], busy = false;   // cur：undefined＝還沒連上，null＝等待中
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function wait() {
+    cur = null;
+    app.innerHTML = '<div class="wait"><img src="duck.png" alt=""><b>等老師開放題目…</b><span>題目開放後會自動出現，不用重新整理</span></div>';
+  }
+  function render(id) {
+    const q = Q[id]; if (!q) return wait();
+    cur = id; const saved = store.get('gs-ans-' + id) || {}; sel = saved.opts || [];
+    let h = '<span class="hint">' + esc(q.hint || '') + '</span><h1>' + esc(q.title) + '</h1>';
+    if (q.type !== 'text') h += q.options.map((o, i) => '<button class="opt ' + (q.type === 'single' ? 'single ' : '') + (sel.includes(o) ? 'on' : '') + '" data-i="' + i + '"><span class="box">✓</span><span>' + esc(o) + '</span></button>').join('');
+    h += '<label class="tl" for="tx">' + esc(q.other || '') + '</label><textarea id="tx" maxlength="300" placeholder="' + (q.type === 'text' ? '寫一句就好' : '可以不填') + '">' + esc(saved.text || '') + '</textarea>';
+    h += '<button class="send" id="send">' + (saved.sent ? '修改後再送出' : '送出') + '</button><div class="msg ' + (saved.sent ? 'ok' : '') + '" id="msg">' + (saved.sent ? '已送出 ✓ 想改的話，改完再按一次' : '') + '</div>';
+    app.innerHTML = h;
+    app.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
+      const o = q.options[+b.dataset.i];
+      if (q.type === 'single') sel = sel.includes(o) ? [] : [o]; else sel = sel.includes(o) ? sel.filter(x => x !== o) : sel.concat(o);
+      app.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', sel.includes(q.options[+x.dataset.i])));
+    }));
+    document.getElementById('send').addEventListener('click', send);
+  }
+  async function send() {
+    const q = Q[cur], text = document.getElementById('tx').value.trim(), msg = document.getElementById('msg'), btn = document.getElementById('send');
+    if (!sel.length && !text) { msg.className = 'msg err'; msg.textContent = q.type === 'text' ? '先寫一句再送出' : '先選一個選項'; return; }
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = '送出中…';
+    try {
+      const r = await ShareAPI.submit(cur, dev, sel, text);
+      if (!r.ok) throw new Error(r.error || '送出失敗');
+      store.set('gs-ans-' + cur, { opts: sel, text, sent: true });
+      msg.className = 'msg ok'; msg.textContent = '已送出 ✓ 想改的話，改完再按一次'; btn.textContent = '修改後再送出';
+    } catch (e) { msg.className = 'msg err'; msg.textContent = (e.message || '送出失敗') + '，請再試一次'; }
+    btn.disabled = false;
+  }
+  async function poll() {
+    if (!busy) {
+      busy = true;
+      try { const r = await ShareAPI.state(); const q = (r && r.state && r.state.q) || null; if (q !== cur) { if (q && Q[q]) render(q); else wait(); } }
+      catch (_) { if (cur === undefined) app.innerHTML = '<div class="wait"><img src="duck.png" alt=""><b>連線不穩</b><span>會自動再試一次</span></div>'; }
+      busy = false;
+    }
+    setTimeout(poll, 3500 + Math.random() * 1500);
+  }
+  poll();
+})();
+</script>
+</body>
+</html>
