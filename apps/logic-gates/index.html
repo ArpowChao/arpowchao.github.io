@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LOGIC 數位邏輯閘與 CPU 晶片實驗室 | Physics Lab</title>
+<meta name="description" content="互動教學實驗室：先親手操作 AND、OR、NOT、XOR 四大基礎邏輯閘與真值表，再進入 8 位元綠色電路板，觀察英文字母如何透過並排邏輯閘與 NPN 電晶體完成運算並顯示在點陣螢幕上。">
+<link rel="icon" href="../../assets/img/apps/logic-gates.svg" type="image/svg+xml">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#eef2ec,#0b1411);
+  --ink:light-dark(#13201a,#e4eee8);
+  --mut:light-dark(#4a5c53,#9db3a8);
+  --card:light-dark(#ffffff,#13201b);
+  --subcard:light-dark(#f6f9f7,#0d1914);
+  --line:light-dark(#cdd8d1,#25352e);
+  --line-soft:light-dark(#e3ebe6,#1c2b24);
+  --board:#11372b;
+  --cu:#f0a93b;
+  --cy:#4fd1c5;
+  --gr:#79f2b5;
+  --cuInk:#2a1900;
+  --on-bg:light-dark(#dcfce7,#113825);
+  --on-border:light-dark(#22c55e,#4ade80);
+  --on-ink:light-dark(#15803d,#79f2b5);
+  --off-bg:light-dark(#f1f5f9,#16241e);
+  --off-border:light-dark(#cbd5e1,#2d4238);
+  --off-ink:light-dark(#64748b,#7d978b);
+  --wire-off:light-dark(#cbd5e1,#2c4439);
+  --wire-on:light-dark(#22c55e,#4ade80);
+  --bulb-off:light-dark(#e2e8f0,#1c2e26);
+  --gate-fill:light-dark(#ffffff,#0f1e18);
+  --topbar-bg:light-dark(rgba(255,255,255,.88),rgba(14,27,22,.9));
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  overflow-x:clip;
+  min-height:100vh;
+}
+body.tab-cpu{padding-bottom:230px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Topbar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:10px max(4vw,16px);
+  background:var(--topbar-bg);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{
+  max-width:1240px;width:100%;margin:0 auto;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.home-link{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:38px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);
+  color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;
+  transition:border-color .2s,background .2s;
+}
+.home-link:hover{border-color:var(--cu)}
+.brand-title{
+  font-size:16px;font-weight:800;margin:0;letter-spacing:.01em;
+  display:flex;align-items:center;gap:8px;
+}
+.brand-badge{
+  font:700 11px ui-monospace,Menlo,Consolas,monospace;
+  padding:2px 7px;border-radius:6px;
+  background:var(--board);color:var(--gr);letter-spacing:.06em;
+}
+.main-tabs{
+  display:inline-flex;gap:4px;padding:3px;
+  border-radius:12px;border:1px solid var(--line);background:var(--subcard);
+  margin-left:auto;
+}
+.main-tabs button{
+  min-height:38px;padding:0 14px;border:0;border-radius:9px;
+  background:transparent;color:var(--mut);font-size:14px;font-weight:600;
+  transition:background .2s,color .2s;
+}
+.main-tabs button:hover{color:var(--ink)}
+.main-tabs button[aria-selected=true]{
+  background:var(--board);color:#e6f2eb;
+  box-shadow:0 2px 6px rgba(0,0,0,.15);
+}
+.top-actions{display:flex;align-items:center;gap:6px}
+.icon-btn{
+  min-height:38px;padding:0 11px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);
+  font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;
+}
+.icon-btn:hover{border-color:var(--cu)}
+
+.view-panel[hidden]{display:none!important}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+
+/* ================= TAB 1: LOGIC GATES LAB ================= */
+.lab-hero{text-align:center;margin-bottom:28px}
+.lab-hero h1{
+  font-size:clamp(28px,4vw,44px);line-height:1.12;margin:0 0 10px;font-weight:800;
+}
+.lab-hero p{margin:0 auto;max-width:680px;color:var(--mut);font-size:17px}
+.c-and{color:#2563eb;font-weight:700}
+.c-or{color:#9333ea;font-weight:700}
+.c-not{color:#dc2626;font-weight:700}
+.c-xor{color:#d97706;font-weight:700}
+:root[data-theme=dark] .c-and{color:#60a5fa}
+:root[data-theme=dark] .c-or{color:#c084fc}
+:root[data-theme=dark] .c-not{color:#f87171}
+:root[data-theme=dark] .c-xor{color:#fbbf24}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]) .c-and{color:#60a5fa}
+  :root:not([data-theme=light]) .c-or{color:#c084fc}
+  :root:not([data-theme=light]) .c-not{color:#f87171}
+  :root:not([data-theme=light]) .c-xor{color:#fbbf24}
+}
+
+.gates-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:24px;
+}
+@media(max-width:860px){.gates-grid{grid-template-columns:minmax(0,1fr)}}
+
+.gate-card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:22px;
+  box-shadow:0 4px 14px rgba(0,0,0,.05);
+  transition:border-color .2s,box-shadow .2s;
+  display:flex;flex-direction:column;gap:16px;
+}
+.gate-card:hover{
+  border-color:var(--on-border);
+  box-shadow:0 10px 24px rgba(0,0,0,.09);
+}
+.gate-head{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  border-bottom:1px solid var(--line-soft);padding-bottom:10px;
+}
+.gate-head h2{margin:0;font-size:21px;font-weight:800}
+.formula-pill{
+  font:700 12.5px ui-monospace,Menlo,Consolas,monospace;
+  padding:4px 10px;border-radius:8px;white-space:nowrap;
+}
+.pill-and{background:rgba(37,99,235,.12);color:#2563eb}
+.pill-or{background:rgba(147,51,234,.12);color:#9333ea}
+.pill-not{background:rgba(220,38,38,.12);color:#dc2626}
+.pill-xor{background:rgba(217,119,6,.14);color:#b45309}
+:root[data-theme=dark] .pill-and{background:rgba(96,165,250,.16);color:#93c5fd}
+:root[data-theme=dark] .pill-or{background:rgba(192,132,252,.16);color:#d8b4fe}
+:root[data-theme=dark] .pill-not{background:rgba(248,113,113,.16);color:#fca5a5}
+:root[data-theme=dark] .pill-xor{background:rgba(251,191,36,.16);color:#fcd34d}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]) .pill-and{background:rgba(96,165,250,.16);color:#93c5fd}
+  :root:not([data-theme=light]) .pill-or{background:rgba(192,132,252,.16);color:#d8b4fe}
+  :root:not([data-theme=light]) .pill-not{background:rgba(248,113,113,.16);color:#fca5a5}
+  :root:not([data-theme=light]) .pill-xor{background:rgba(251,191,36,.16);color:#fcd34d}
+}
+
+.gate-body{
+  display:flex;gap:18px;align-items:stretch;
+}
+@media(max-width:560px){.gate-body{flex-direction:column}}
+
+.sim-box{
+  flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--subcard);
+  border:1px solid var(--line-soft);
+  border-radius:14px;
+  padding:14px 12px;
+}
+/* Fixed-aspect interactive stage so buttons, SVG wires, and bulb ALWAYS stay aligned */
+.sim-stage{
+  position:relative;
+  width:270px;height:156px;
+  max-width:100%;
+  flex-shrink:0;
+}
+.sim-stage svg{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+}
+.toggle-btn{
+  position:absolute;z-index:5;
+  width:42px;height:42px;border-radius:50%;
+  border:2px solid var(--off-border);
+  background:var(--off-bg);color:var(--off-ink);
+  font:700 17px ui-monospace,Menlo,Consolas,monospace;
+  display:flex;align-items:center;justify-content:center;
+  user-select:none;transition:all .2s ease;
+  box-shadow:0 2px 5px rgba(0,0,0,.08);
+}
+.toggle-btn:hover{transform:scale(1.06)}
+.toggle-btn.is-on{
+  background:var(--on-bg);border-color:var(--on-border);color:var(--on-ink);
+  box-shadow:0 0 12px rgba(74,222,128,.55);
+}
+.input-label{
+  position:absolute;z-index:4;
+  font:700 11px ui-monospace,Menlo,Consolas,monospace;
+  color:var(--mut);pointer-events:none;
+}
+.out-node{
+  position:absolute;right:10px;top:59px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;z-index:5;
+}
+.bulb{
+  width:46px;height:46px;border-radius:50%;
+  background:var(--bulb-off);border:2px solid var(--off-border);
+  transition:all .25s ease;
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.12);
+}
+.bulb.is-on{
+  background:#4ade80;border-color:#22c55e;
+  box-shadow:0 0 18px #4ade80,inset 0 0 6px rgba(255,255,255,.5);
+}
+.out-val{
+  font:700 14px ui-monospace,Menlo,Consolas,monospace;
+  color:var(--mut);
+}
+.out-val.is-on{color:var(--on-ink)}
+
+.line-off{stroke:var(--wire-off);stroke-width:3.5;stroke-linecap:round;fill:none;transition:stroke .25s ease}
+.line-on{stroke:var(--wire-on);stroke-width:3.5;stroke-linecap:round;fill:none;filter:drop-shadow(0 0 3px #86efac);transition:stroke .25s ease}
+.gate-shape{fill:var(--gate-fill);stroke-width:3;stroke-linejoin:round}
+
+.sim-desc{
+  margin:8px 0 0;font-size:13.5px;color:var(--mut);text-align:center;
+}
+
+.truth-wrap{
+  width:156px;flex-shrink:0;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:12px;
+  overflow:hidden;
+  display:flex;flex-direction:column;justify-content:center;
+}
+@media(max-width:560px){.truth-wrap{width:100%}}
+.truth-table{
+  width:100%;border-collapse:collapse;text-align:center;font-size:14px;
+}
+.truth-table thead{
+  background:var(--subcard);color:var(--mut);
+  border-bottom:1px solid var(--line);
+}
+.truth-table th{padding:7px 4px;font-weight:700}
+.truth-table td{
+  padding:8px 4px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  border-bottom:1px solid var(--line-soft);
+}
+.truth-table tbody tr:last-child td{border-bottom:0}
+.truth-table tbody tr{cursor:pointer;transition:background .15s}
+.truth-table tbody tr:hover{background:var(--subcard)}
+.truth-table tbody tr.active-row{
+  background:var(--on-bg);color:var(--on-ink);font-weight:700;
+}
+
+.gate-foot{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  font-size:13px;color:var(--mut);
+}
+.jump-cpu-btn{
+  border:1px solid var(--line);background:var(--subcard);color:var(--ink);
+  padding:5px 11px;border-radius:8px;font-size:12.5px;font-weight:600;
+  transition:border-color .2s,background .2s;
+}
+.jump-cpu-btn:hover{border-color:var(--cu);background:var(--board);color:#e6f2eb}
+
+.bridge-banner{
+  margin-top:28px;
+  background:var(--board);color:#e6f2eb;
+  border-radius:18px;padding:22px 26px;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);
+  background-size:18px 18px;
+}
+.bridge-banner h3{margin:0 0 4px;font-size:20px;color:#fff}
+.bridge-banner p{margin:0;color:#c9ddd3;font-size:14.5px}
+.bridge-cta{
+  min-height:46px;padding:0 20px;border-radius:12px;border:0;
+  background:var(--cu);color:var(--cuInk);font-weight:800;font-size:15px;
+  white-space:nowrap;
+}
+.bridge-cta:hover{filter:brightness(1.06)}
+
+/* ================= TAB 2: CPU LETTER JOURNEY ================= */
+.hero h1{font-size:clamp(28px,4.2vw,44px);line-height:1.1;margin:0 0 6px;text-wrap:balance;font-weight:800}
+.hero p{margin:0;color:var(--mut)}
+.pick{display:flex;flex-wrap:wrap;gap:14px 28px;margin-top:18px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grp>span{font-size:14px;color:var(--mut);margin-right:2px}
+.chip{min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.chip[aria-pressed=true]{background:var(--board);color:#e6f2eb;border-color:var(--board)}
+.chip.l{font:500 19px ui-monospace,Menlo,Consolas,monospace}
+#own{width:60px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 19px ui-monospace,Menlo,Consolas,monospace;text-align:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--card)}
+.seg button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:none}
+.seg button[aria-pressed=true]{background:var(--cu);color:var(--cuInk);font-weight:700}
+#err{font-size:13px;color:#c0392b;width:100%}
+#err:empty{display:none}
+
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:18px;align-items:center}
+.board{background:var(--board);border-radius:18px;padding:12px 10px;background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);background-size:18px 18px}
+.bscroll{overflow-x:auto}
+#sv{display:block;width:100%;min-width:640px;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:#c9ddd3;padding:4px 10px 2px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.scr{text-align:center}
+.scr h3{font-size:14px;font-weight:500;margin:0 0 6px;color:var(--mut)}
+.px{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;background:#06130e;padding:9px;border-radius:12px;aspect-ratio:12/16;width:100%;border:2px solid #1e4a3a}
+.px i{background:#0f2219;border-radius:1px;transition:background .3s,box-shadow .3s}
+.px i.on{background:var(--gr);box-shadow:0 0 5px var(--gr)}
+.scr .cap{font-size:14px;margin-top:6px}
+.scr .cap b{font:700 22px ui-monospace,Menlo,Consolas,monospace}
+#info{font-size:15px;color:#c9ddd3;padding:6px 10px 0;min-height:1.6em}
+#info b{color:var(--gr);font-family:ui-monospace,Menlo,Consolas,monospace}
+.w{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
+.run .w.on{stroke-dasharray:7 9;animation:fl .55s linear infinite}
+@keyframes fl{to{stroke-dashoffset:-16}}
+.glow{filter:drop-shadow(0 0 7px #79f2b5)}
+.cell{cursor:pointer}
+@media(max-width:900px){.stage{grid-template-columns:repeat(2,minmax(0,1fr))}.stage .boardBox{grid-column:1/-1;order:3}.scr .px{max-width:150px;margin:0 auto}}
+
+/* Floating Dock for Tab 2 */
+.dock{position:fixed;bottom:16px;z-index:50;width:min(480px,calc(100vw - 24px));background:rgba(14,46,36,.97);color:#e6f2eb;border-radius:16px;padding:12px 14px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);border:1px solid #2f6a54}
+.dock[hidden]{display:none!important}
+.dock.r{right:16px}.dock.l{left:16px}
+.dock.folded{width:auto;padding:6px}
+.dock.folded .full,.dock:not(.folded) .mini{display:none}
+.dhead{display:flex;align-items:center;gap:10px}
+.dots{display:flex;gap:5px}.dots i{width:26px;height:6px;border-radius:3px;background:#2f6a54}.dots i.on{background:var(--cu)}
+#stn{font-size:13px;color:#8db4a3;flex:1}
+.dtools{display:flex;gap:4px}
+.ib{width:40px;height:40px;border-radius:10px;border:1px solid #2f6a54;background:#0c291f;color:#e6f2eb;font-size:17px;padding:0}
+#cap{font-size:clamp(17px,1.7vw,20px);line-height:1.5;margin:10px 0 12px;min-height:3em;font-weight:500}
+#cap b{font-family:ui-monospace,Menlo,Consolas,monospace;color:#f0a93b}
+#cap em{font-style:normal;font-family:ui-monospace,Menlo,Consolas,monospace;color:#4fd1c5}
+#cap u{text-decoration:none;font-family:ui-monospace,Menlo,Consolas,monospace;color:#79f2b5}
+.ctl{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px}
+.btn{min-height:50px;padding:0 10px;border-radius:12px;border:1px solid #2f6a54;background:#0c291f;color:#e6f2eb;font-size:16px}
+.btn.pri{background:var(--cu);border-color:var(--cu);color:var(--cuInk);font-weight:700}
+.mini{display:flex;align-items:center;gap:6px}
+.mini .btn{min-height:46px;min-width:50px;font-size:18px}
+#mstep{font:600 15px ui-monospace,Menlo,Consolas,monospace;padding:0 4px;color:#e6f2eb}
+#fsmsg{font-size:13px;color:#ffd58a;margin-top:8px}#fsmsg:empty{display:none}
+@media(max-width:600px){
+  .dock{bottom:8px;width:calc(100vw - 16px)}.dock.r{right:8px}.dock.l{left:8px}.dock.folded{width:auto}.dots i{width:18px}
+  .main-tabs{margin-left:0;width:100%}
+  .main-tabs button{flex:1}
+}
+
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;font-size:15px;color:var(--mut);border-top:1px solid var(--line);padding-top:20px}
+.notes h3{font-size:16px;color:var(--ink);margin:0 0 6px}.notes p{margin:0 0 8px}
+@media(max-width:700px){.notes{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<nav class="topbar" aria-label="主導覽列">
+  <div class="topbar-inner">
+    <a class="home-link" href="../index.html" title="回 Physics Lab">← Physics Lab</a>
+    <div class="brand-title">
+      <span class="brand-badge">LOGIC</span>
+      <span>數位邏輯閘與 CPU 晶片實驗室</span>
+    </div>
+    <div class="main-tabs" role="tablist" aria-label="實驗單元切換">
+      <button type="button" role="tab" id="tab-gates" data-tab="gates" aria-selected="true">① 基礎邏輯閘</button>
+      <button type="button" role="tab" id="tab-cpu" data-tab="cpu" aria-selected="false">② 字母在 CPU 裡的旅程</button>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="切換深淺色主題" title="切換深淺色主題">◐ 主題</button>
+      <button type="button" class="icon-btn" id="topFsBtn" aria-label="全螢幕" title="全螢幕">⛶ 全螢幕</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ==================== VIEW 1: 基礎邏輯閘 ==================== -->
+<div id="view-gates" class="view-panel">
+  <section class="band">
+    <div class="wrap">
+      <header class="lab-hero">
+        <h1>數位邏輯閘實驗室</h1>
+        <p>
+          點擊輸入開關 (0/1) 或直接點擊真值表列，觀察邏輯閘的運作原理。<br>
+          了解電腦底層如何處理 <span class="c-and">AND</span>、<span class="c-or">OR</span>、<span class="c-not">NOT</span> 與 <span class="c-xor">XOR</span> 訊號。
+        </p>
+      </header>
+
+      <div class="gates-grid">
+        <!-- AND GATE -->
+        <article class="gate-card">
+          <div class="gate-head">
+            <h2 class="c-and">AND Gate (及閘)</h2>
+            <span class="formula-pill pill-and">OUT = A × B</span>
+          </div>
+          <div class="gate-body">
+            <div class="sim-box">
+              <div class="sim-stage">
+                <span class="input-label" style="top:16px;left:16px">A</span>
+                <button id="and-btn-a" type="button" onclick="toggleInput('and','a')" style="top:31px;left:10px" class="toggle-btn" aria-label="AND 輸入 A">0</button>
+                <span class="input-label" style="top:76px;left:16px">B</span>
+                <button id="and-btn-b" type="button" onclick="toggleInput('and','b')" style="top:91px;left:10px" class="toggle-btn" aria-label="AND 輸入 B">0</button>
+
+                <svg viewBox="0 0 270 156" aria-hidden="true">
+                  <path id="and-wire-a" d="M 52 52 L 90 52" class="line-off"/>
+                  <path id="and-wire-b" d="M 52 112 L 90 112" class="line-off"/>
+                  <path d="M 90 30 L 140 30 C 174 30 174 134 140 134 L 90 134 Z" class="gate-shape" stroke="#3b82f6"/>
+                  <path id="and-wire-out" d="M 166 82 L 216 82" class="line-off"/>
+                </svg>
+
+                <div class="out-node">
+                  <div id="and-bulb" class="bulb"></div>
+                  <span id="and-out-text" class="out-val">0</span>
+                </div>
+              </div>
+              <p class="sim-desc">只有當 A 和 B <strong>都是 1</strong> 時，輸出才為 1。</p>
+            </div>
+
+            <div class="truth-wrap">
+              <table class="truth-table">
+                <thead><tr><th>A</th><th>B</th><th>Out</th></tr></thead>
+                <tbody id="and-table">
+                  <tr data-state="00" onclick="setGateState('and',0,0)"><td>0</td><td>0</td><td>0</td></tr>
+                  <tr data-state="01" onclick="setGateState('and',0,1)"><td>0</td><td>1</td><td>0</td></tr>
+                  <tr data-state="10" onclick="setGateState('and',1,0)"><td>1</td><td>0</td><td>0</td></tr>
+                  <tr data-state="11" onclick="setGateState('and',1,1)"><td>1</td><td>1</td><td>1</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="gate-foot">
+            <span>類比：兩顆電晶體串聯開關</span>
+            <button type="button" class="jump-cpu-btn" onclick="openCpuWithOp('AND')">在 CPU 看板看 8 個 AND 閘 →</button>
+          </div>
+        </article>
+
+        <!-- OR GATE -->
+        <article class="gate-card">
+          <div class="gate-head">
+            <h2 class="c-or">OR Gate (或閘)</h2>
+            <span class="formula-pill pill-or">OUT = A + B</span>
+          </div>
+          <div class="gate-body">
+            <div class="sim-box">
+              <div class="sim-stage">
+                <span class="input-label" style="top:16px;left:16px">A</span>
+                <button id="or-btn-a" type="button" onclick="toggleInput('or','a')" style="top:31px;left:10px" class="toggle-btn" aria-label="OR 輸入 A">0</button>
+                <span class="input-label" style="top:76px;left:16px">B</span>
+                <button id="or-btn-b" type="button" onclick="toggleInput('or','b')" style="top:91px;left:10px" class="toggle-btn" aria-label="OR 輸入 B">0</button>
+
+                <svg viewBox="0 0 270 156" aria-hidden="true">
+                  <path id="or-wire-a" d="M 52 52 L 94 52" class="line-off"/>
+                  <path id="or-wire-b" d="M 52 112 L 94 112" class="line-off"/>
+                  <path d="M 84 30 C 84 30 110 82 84 134 C 138 134 174 82 174 82 C 174 82 138 30 84 30 Z" class="gate-shape" stroke="#a855f7"/>
+                  <path id="or-wire-out" d="M 174 82 L 216 82" class="line-off"/>
+                </svg>
+
+                <div class="out-node">
+                  <div id="or-bulb" class="bulb"></div>
+                  <span id="or-out-text" class="out-val">0</span>
+                </div>
+              </div>
+              <p class="sim-desc">只要 A 或 B <strong>其中一個是 1</strong>，輸出就是 1。</p>
+            </div>
+
+            <div class="truth-wrap">
+              <table class="truth-table">
+                <thead><tr><th>A</th><th>B</th><th>Out</th></tr></thead>
+                <tbody id="or-table">
+                  <tr data-state="00" onclick="setGateState('or',0,0)"><td>0</td><td>0</td><td>0</td></tr>
+                  <tr data-state="01" onclick="setGateState('or',0,1)"><td>0</td><td>1</td><td>1</td></tr>
+                  <tr data-state="10" onclick="setGateState('or',1,0)"><td>1</td><td>0</td><td>1</td></tr>
+                  <tr data-state="11" onclick="setGateState('or',1,1)"><td>1</td><td>1</td><td>1</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="gate-foot">
+            <span>類比：兩顆電晶體並聯開關</span>
+            <button type="button" class="jump-cpu-btn" onclick="openCpuWithOp('OR')">在 CPU 看板看 8 個 OR 閘 →</button>
+          </div>
+        </article>
+
+        <!-- NOT GATE -->
+        <article class="gate-card">
+          <div class="gate-head">
+            <h2 class="c-not">NOT Gate (反閘)</h2>
+            <span class="formula-pill pill-not">OUT = !A</span>
+          </div>
+          <div class="gate-body">
+            <div class="sim-box">
+              <div class="sim-stage">
+                <span class="input-label" style="top:44px;left:16px">A</span>
+                <button id="not-btn-a" type="button" onclick="toggleInput('not','a')" style="top:61px;left:10px" class="toggle-btn" aria-label="NOT 輸入 A">0</button>
+
+                <svg viewBox="0 0 270 156" aria-hidden="true">
+                  <path id="not-wire-a" d="M 52 82 L 96 82" class="line-off"/>
+                  <path d="M 96 48 L 96 116 L 152 82 Z" class="gate-shape" stroke="#ef4444"/>
+                  <circle cx="159" cy="82" r="6" class="gate-shape" stroke="#ef4444"/>
+                  <path id="not-wire-out" d="M 165 82 L 216 82" class="line-off"/>
+                </svg>
+
+                <div class="out-node">
+                  <div id="not-bulb" class="bulb"></div>
+                  <span id="not-out-text" class="out-val">0</span>
+                </div>
+              </div>
+              <p class="sim-desc">輸出與輸入<strong>相反</strong>。若輸入為 0，輸出為 1。</p>
+            </div>
+
+            <div class="truth-wrap">
+              <table class="truth-table">
+                <thead><tr><th>A</th><th>Out</th></tr></thead>
+                <tbody id="not-table">
+                  <tr data-state="0" onclick="setGateState('not',0)"><td>0</td><td>1</td></tr>
+                  <tr data-state="1" onclick="setGateState('not',1)"><td>1</td><td>0</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="gate-foot">
+            <span>單一輸入訊號反相器（Inverter）</span>
+            <span>0 ⇄ 1</span>
+          </div>
+        </article>
+
+        <!-- XOR GATE -->
+        <article class="gate-card">
+          <div class="gate-head">
+            <h2 class="c-xor">XOR Gate (互斥或閘)</h2>
+            <span class="formula-pill pill-xor">OUT = A ⊕ B</span>
+          </div>
+          <div class="gate-body">
+            <div class="sim-box">
+              <div class="sim-stage">
+                <span class="input-label" style="top:16px;left:16px">A</span>
+                <button id="xor-btn-a" type="button" onclick="toggleInput('xor','a')" style="top:31px;left:10px" class="toggle-btn" aria-label="XOR 輸入 A">0</button>
+                <span class="input-label" style="top:76px;left:16px">B</span>
+                <button id="xor-btn-b" type="button" onclick="toggleInput('xor','b')" style="top:91px;left:10px" class="toggle-btn" aria-label="XOR 輸入 B">0</button>
+
+                <svg viewBox="0 0 270 156" aria-hidden="true">
+                  <path id="xor-wire-a" d="M 52 52 L 85 52" class="line-off"/>
+                  <path id="xor-wire-b" d="M 52 112 L 85 112" class="line-off"/>
+                  <path d="M 74 30 C 74 30 100 82 74 134" fill="none" stroke="#eab308" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M 85 30 C 85 30 111 82 85 134 C 139 134 175 82 175 82 C 175 82 139 30 85 30 Z" class="gate-shape" stroke="#eab308"/>
+                  <path id="xor-wire-out" d="M 175 82 L 216 82" class="line-off"/>
+                </svg>
+
+                <div class="out-node">
+                  <div id="xor-bulb" class="bulb"></div>
+                  <span id="xor-out-text" class="out-val">0</span>
+                </div>
+              </div>
+              <p class="sim-desc">當 A 與 B <strong>不同</strong>時，輸出為 1。</p>
+            </div>
+
+            <div class="truth-wrap">
+              <table class="truth-table">
+                <thead><tr><th>A</th><th>B</th><th>Out</th></tr></thead>
+                <tbody id="xor-table">
+                  <tr data-state="00" onclick="setGateState('xor',0,0)"><td>0</td><td>0</td><td>0</td></tr>
+                  <tr data-state="01" onclick="setGateState('xor',0,1)"><td>0</td><td>1</td><td>1</td></tr>
+                  <tr data-state="10" onclick="setGateState('xor',1,0)"><td>1</td><td>0</td><td>1</td></tr>
+                  <tr data-state="11" onclick="setGateState('xor',1,1)"><td>1</td><td>1</td><td>0</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="gate-foot">
+            <span>常用於位元翻轉與二進位加法器</span>
+            <button type="button" class="jump-cpu-btn" onclick="openCpuWithOp('XOR')">在 CPU 看板看 8 個 XOR 閘 →</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="bridge-banner">
+        <div>
+          <h3>下一站：把 8 個邏輯閘並排起來，看看 CPU 怎麼處理一個字母！</h3>
+          <p>選一個英文字母，一步步觀察 8 個位元流過 AND／OR／XOR 邏輯閘與 NPN 電晶體，最後在點陣螢幕上轉換大小寫。</p>
+        </div>
+        <button type="button" class="bridge-cta" onclick="switchTab('cpu')">進入「字母在 CPU 裡的旅程」 →</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ==================== VIEW 2: 字母在 CPU 裡的旅程 ==================== -->
+<div id="view-cpu" class="view-panel" hidden>
+  <header class="band hero" style="padding-bottom:10px"><div class="wrap">
+    <h1>一個字母，怎麼被晶片處理？</h1>
+    <p>選字母、選運算，按「播放」看訊號一路流到螢幕。切到「電路版」，每一格就變成真的電晶體。</p>
+    <div class="pick">
+      <div class="grp" id="letters"><span>字母</span></div>
+      <div class="grp" id="ops"><span>運算</span></div>
+      <div class="grp"><span>畫面</span><div class="seg" id="mode"><button type="button" data-m="s">簡化版</button><button type="button" data-m="c">電路版</button></div></div>
+      <div id="err" role="alert"></div>
+    </div>
+  </div></header>
+
+  <section class="band" style="padding-top:6px"><div class="wrap stage">
+    <div class="scr"><h3>鍵盤輸入</h3><div class="px" id="pxIn"></div><div class="cap" id="capIn"></div></div>
+    <div class="boardBox">
+      <div class="board">
+        <div class="legend"><span><i style="background:var(--cu)"></i>字母的位元</span><span><i style="background:var(--cy)"></i>固定位元（可點來改）</span><span><i style="background:var(--gr)"></i>結果</span><span style="opacity:.8">每一直排各算各的，點一排看細節</span></div>
+        <div class="bscroll"><svg id="sv" viewBox="0 0 840 400" role="img" aria-label="8 欄並排的邏輯運算電路板"></svg></div>
+        <div id="info"></div>
+      </div>
+    </div>
+    <div class="scr"><h3>螢幕顯示</h3><div class="px" id="pxOut"></div><div class="cap" id="capOut"></div></div>
+  </div></section>
+
+  <footer class="band" style="padding-top:0"><div class="wrap notes">
+    <div><h3>跟課堂接起來</h3><p>電路版每一排的青色、橘色導線，就是 Tinkercad 裡從滑動開關接到電晶體 B 極的那條綠線。晶片把這種線並排 8、32、64 條，同時算。</p><p>固定位元怎麼來：讓學生比對 A／a、B／b，發現只差左數第 3 格（代表 32），再推出「全部變大寫」要配 11011111。</p></div>
+    <div><h3>誠實註記</h3><p>真實 CPU 的運算器裡，AND、OR、XOR 會同時算好，再由選擇器挑一個輸出；這裡省略選擇器，直接畫選到的那一種。現代鍵盤的 Shift 是作業系統查對照表，不是做這個運算。</p><p>真正晶片用 CMOS 的 MOS 電晶體，一個 AND 閘約 6 顆；電路版用課堂上的 NPN 來畫，原理相同。</p></div>
+  </div></footer>
+</div>
+
+<!-- Floating Dock (only visible in Tab 2) -->
+<div class="dock r" id="dock" role="region" aria-label="操作面板" hidden>
+  <div class="full">
+    <div class="dhead">
+      <div class="dots" id="dots"></div>
+      <span id="stn"></span>
+      <div class="dtools">
+        <button type="button" class="ib" id="side" aria-label="移到另一邊" title="移到另一邊">⇄</button>
+        <button type="button" class="ib" id="fs" aria-label="全螢幕" title="全螢幕">⛶</button>
+        <button type="button" class="ib" id="fold" aria-label="收合面板" title="收合">⌄</button>
+      </div>
+    </div>
+    <p id="cap" aria-live="polite"></p>
+    <div class="ctl">
+      <button type="button" class="btn pri" id="play">▶ 播放</button>
+      <button type="button" class="btn" id="prev">上一步</button>
+      <button type="button" class="btn" id="next">下一步</button>
+      <button type="button" class="btn" id="reset">重來</button>
+    </div>
+    <div id="fsmsg"></div>
+  </div>
+  <div class="mini">
+    <button type="button" class="btn" id="mprev" aria-label="上一步">◀</button>
+    <span id="mstep">1/5</span>
+    <button type="button" class="btn pri" id="mnext" aria-label="下一步">▶</button>
+    <button type="button" class="btn" id="mplay" aria-label="播放">播放</button>
+    <button type="button" class="ib" id="unfold" aria-label="展開面板" title="展開">⌃</button>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+
+/* ========== THEME & FULLSCREEN ========== */
+let themeMode=load('logic-theme')||'auto';
+function applyTheme(m){
+  themeMode=m;
+  const root=document.documentElement;
+  if(m==='light'){root.setAttribute('data-theme','light');$('themeBtn').textContent='☀ 淺色'}
+  else if(m==='dark'){root.setAttribute('data-theme','dark');$('themeBtn').textContent='🌙 深色'}
+  else{root.removeAttribute('data-theme');$('themeBtn').textContent='◐ 主題'}
+  save('logic-theme',m);
+}
+$('themeBtn').onclick=()=>{
+  const next=themeMode==='auto'?'dark':(themeMode==='dark'?'light':'auto');
+  applyTheme(next);
+};
+applyTheme(themeMode);
+
+let msgT;
+function fsmsg(){
+  $('fsmsg').textContent='這裡無法切換全螢幕，請改用瀏覽器的全螢幕（電腦按 F11）。';
+  clearTimeout(msgT);
+  msgT=setTimeout(()=>$('fsmsg').textContent='',5000);
+}
+function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return}
+    const el=document.documentElement;
+    if(!el.requestFullscreen){fsmsg();return}
+    const pr=el.requestFullscreen();if(pr&&pr.catch)pr.catch(fsmsg);
+  }catch(e){fsmsg()}
+}
+$('topFsBtn').onclick=toggleFullscreen;
+$('fs').onclick=toggleFullscreen;
+document.addEventListener('fullscreenchange',()=>{
+  const isFs=!!document.fullscreenElement;
+  $('fs').textContent=isFs?'⤡':'⛶';
+  $('fs').setAttribute('aria-label',isFs?'離開全螢幕':'全螢幕');
+  $('topFsBtn').textContent=isFs?'⤡ 離開':'⛶ 全螢幕';
+});
+
+/* ========== TAB NAVIGATION ========== */
+let activeTab='gates';
+function switchTab(tab){
+  activeTab=tab;
+  const isCpu=tab==='cpu';
+  $('view-gates').hidden=isCpu;
+  $('view-cpu').hidden=!isCpu;
+  $('dock').hidden=!isCpu;
+  document.body.classList.toggle('tab-cpu',isCpu);
+  $('tab-gates').setAttribute('aria-selected',String(!isCpu));
+  $('tab-cpu').setAttribute('aria-selected',String(isCpu));
+  if(!isCpu && typeof window.cpuStop==='function') window.cpuStop();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$('tab-gates').onclick=()=>switchTab('gates');
+$('tab-cpu').onclick=()=>switchTab('cpu');
+
+/* ========== PART 1: BASIC LOGIC GATES ========== */
+const gateState={
+  and:{a:0,b:0},
+  or:{a:0,b:0},
+  not:{a:0},
+  xor:{a:0,b:0}
+};
+function calcGate(type,inp){
+  const {a,b}=inp;
+  if(type==='and')return (a&&b)?1:0;
+  if(type==='or')return (a||b)?1:0;
+  if(type==='not')return a?0:1;
+  if(type==='xor')return (a!==b)?1:0;
+  return 0;
+}
+function toggleInput(type,key){
+  gateState[type][key]=gateState[type][key]===0?1:0;
+  updateGate(type);
+}
+function setGateState(type,a,b){
+  gateState[type].a=a;
+  if(type!=='not') gateState[type].b=b;
+  updateGate(type);
+}
+function updateGate(type){
+  const inp=gateState[type];
+  const out=calcGate(type,inp);
+  for(const key in inp){
+    const btn=$(`${type}-btn-${key}`);
+    const wire=$(`${type}-wire-${key}`);
+    const on=inp[key]===1;
+    btn.textContent=on?'1':'0';
+    btn.classList.toggle('is-on',on);
+    wire.classList.toggle('line-on',on);
+    wire.classList.toggle('line-off',!on);
+  }
+  const bulb=$(`${type}-bulb`);
+  const outText=$(`${type}-out-text`);
+  const wireOut=$(`${type}-wire-out`);
+  const outOn=out===1;
+  outText.textContent=String(out);
+  outText.classList.toggle('is-on',outOn);
+  bulb.classList.toggle('is-on',outOn);
+  if(wireOut){
+    wireOut.classList.toggle('line-on',outOn);
+    wireOut.classList.toggle('line-off',!outOn);
+  }
+  const stateKey=type==='not'?`${inp.a}`:`${inp.a}${inp.b}`;
+  const tbody=$(`${type}-table`);
+  tbody.querySelectorAll('tr').forEach(r=>{
+    r.classList.toggle('active-row',r.dataset.state===stateKey);
+  });
+}
+['and','or','not','xor'].forEach(updateGate);
+
+/* ========== PART 2: CPU LETTER JOURNEY ========== */
+{
+const OPS={
+  AND:{name:'全部變大寫',imm:'11011111',rule:'兩個都是 1，才得 1',f:(a,b)=>a&b},
+  OR:{name:'全部變小寫',imm:'00100000',rule:'只要有一個是 1，就得 1',f:(a,b)=>a|b},
+  XOR:{name:'大小寫互換',imm:'00100000',rule:'兩個不一樣，才得 1',f:(a,b)=>a^b}
+};
+const LET=['A','a','H','i','B','z'];
+const S={ch:'A',op:'AND',imm:OPS.AND.imm.split('').map(Number),st:0,z:2,mode:'s'};
+const STEPS=5;
+const CA='#f0a93b',CB='#4fd1c5',CO='#79f2b5',OFF='#2f6a54',TX='#e6f2eb',MU='#8db4a3',DK='#0c291f',INK='#13201a';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bits=ch=>ch.charCodeAt(0).toString(2).padStart(8,'0').split('').map(Number);
+const printable=n=>n>32&&n<127;
+
+$('letters').insertAdjacentHTML('beforeend',LET.map(c=>`<button type="button" class="chip l" data-l="${c}">${c}</button>`).join('')+`<input id="own" maxlength="1" aria-label="自己輸入一個字" placeholder="?">`);
+$('ops').insertAdjacentHTML('beforeend',Object.keys(OPS).map(k=>`<button type="button" class="chip" data-op="${k}">${OPS[k].name}（${k}）</button>`).join(''));
+
+const cv=document.createElement('canvas');cv.width=12;cv.height=16;
+const g2=cv.getContext('2d',{willReadFrequently:true});
+function glyph(ch){
+  g2.clearRect(0,0,12,16);if(!ch)return Array(192).fill(false);
+  g2.fillStyle='#000';g2.font='bold 15px ui-monospace,Menlo,Consolas,monospace';g2.textAlign='center';g2.textBaseline='alphabetic';
+  g2.fillText(ch,6,12);const d=g2.getImageData(0,0,12,16).data,o=[];
+  for(let i=0;i<192;i++)o.push(d[i*4+3]>110);return o;
+}
+const pxHTML=arr=>arr.map(v=>`<i class="${v?'on':''}"></i>`).join('');
+
+const T=(x,y,t,col,sz,anc,w)=>`<text x="${x}" y="${y}" font-size="${sz||14}" fill="${col}" text-anchor="${anc||'middle'}" ${w?'font-weight="700"':''} font-family="ui-monospace,Menlo,Consolas,monospace">${t}</text>`;
+const TC=(x,y,t,col,sz,anc)=>`<text x="${x}" y="${y}" font-size="${sz||14}" fill="${col}" text-anchor="${anc||'middle'}">${t}</text>`;
+const P=(d,col,on,w)=>`<path class="w ${on?'on':''}" d="${d}" stroke="${on?col:OFF}" ${w?`stroke-width="${w}"`:''}/>`;
+function npn(x,y,on,d,col){const c=on?col:OFF,w=on?2.6:1.6;return `<circle cx="${x}" cy="${y}" r="12" fill="${on?'rgba(121,242,181,.12)':'none'}" stroke="${c}" stroke-width="${w}"/><path d="M${x-4*d},${y-8}V${y+8}M${x-4*d},${y-4}L${x+6*d},${y-11}M${x-4*d},${y+4}L${x+6*d},${y+11}M${x-4*d},${y}H${x-14*d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`}
+const gnd=(x,y)=>`<path d="M${x-10},${y}H${x+10}M${x-6},${y+4}H${x+6}M${x-2},${y+8}H${x+2}" stroke="${MU}" stroke-width="1.6"/>`;
+function led(x,y,on){return `<g class="${on?'glow':''}"><polygon points="${x-9},${y} ${x+9},${y} ${x},${y+14}" fill="${on?CO:'none'}" stroke="${on?CO:OFF}" stroke-width="2"/><path d="M${x-9},${y+14}H${x+9}" stroke="${on?CO:OFF}" stroke-width="2"/></g>`}
+const SHAPES={
+  AND:'M0,0H20A20,20 0 0 1 20,40H0Z',
+  OR:'M0,0Q14,20 0,40Q28,40 42,20Q28,0 0,0Z',
+  XOR:'M0,0Q14,20 0,40Q28,40 42,20Q28,0 0,0Z'
+};
+function gate(cx,y0,op,lit,run){
+  const fill=run?(lit?CO:DK):DK,st=run?(lit?CO:MU):OFF;
+  let s=`<g transform="translate(${cx+26},${y0}) rotate(90) scale(1.3)" class="${run&&lit?'glow':''}"><path d="${SHAPES[op]}" fill="${fill}" stroke="${st}" stroke-width="1.6"/>${op==='XOR'?`<path d="M-6,0Q8,20 -6,40" fill="none" stroke="${st}" stroke-width="1.6"/>`:''}</g>`;
+  s+=TC(cx,y0+(op==='AND'?24:20),op,run&&lit?INK:MU,12);
+  return s;
+}
+
+function board(a,b,out){
+  const st=S.st,sa=st>=1,sb=st>=2,run=st>=3,so=st>=4,op=S.op,m=S.mode;
+  const circ=m==='c'&&op!=='XOR';
+  let s='';
+  s+=TC(14,48,'字母',CA,14,'start')+TC(14,96,'固定',CB,14,'start')+TC(14,circ?232:240,circ?'電晶體':'邏輯閘',MU,14,'start')+(circ?'':TC(14,300,'LED',MU,14,'start'))+TC(14,365,'結果',CO,14,'start');
+  for(let i=0;i<8;i++){
+    const cx=135+90*i,A=a[i],B=b[i],O=out[i];
+    if(i===S.z)s+=`<rect x="${cx-44}" y="3" width="88" height="390" rx="12" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.25)" stroke-dasharray="4 4"/>`;
+    s+=T(cx,15,2**(7-i),MU,11);
+    s+=`<g class="cell" data-col="${i}" data-row="a"><rect x="${cx-20}" y="24" width="40" height="40" rx="7" fill="${sa&&A?CA:DK}" stroke="${sa&&A?CA:OFF}"/>${T(cx,51,sa?A:'·',sa&&A?INK:MU,20,'middle',1)}</g>`;
+    s+=`<g class="cell" data-col="${i}" data-row="b"><rect x="${cx-20}" y="72" width="40" height="40" rx="7" fill="${sb&&B?CB:DK}" stroke="${sb&&B?CB:OFF}"/>${T(cx,99,sb?B:'·',sb&&B?INK:MU,20,'middle',1)}</g>`;
+    const aOn=run&&A,bOn=run&&B,flow=run&&O;
+    if(!circ){
+      s+=P(`M${cx-20},44H${cx-32}V170H${cx-10}V200`,CA,aOn)+P(`M${cx+10},112V200`,CB,bOn);
+      s+=gate(cx,200,op,O,run);
+      s+=P(`M${cx},255V279`,CO,flow);
+      s+=`<circle cx="${cx}" cy="295" r="15" fill="${flow?CO:'none'}" stroke="${flow?CO:OFF}" stroke-width="2.4" class="${flow?'glow':''}"/>`;
+      s+=P(`M${cx},310V336`,CO,so&&O);
+    }else if(op==='AND'){
+      s+=`<circle cx="${cx}" cy="144" r="4" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(cx+8,140,'+',TX,12,'start');
+      s+=P(`M${cx},148V158`,CO,flow,2.4)+led(cx,158,flow)+P(`M${cx},172V199`,CO,flow,2.4);
+      s+=npn(cx-6,210,aOn,1,CA)+P(`M${cx},221V254`,CO,flow,2.4)+npn(cx+6,265,bOn,-1,CB)+P(`M${cx},276V290`,CO,flow,2.4)+gnd(cx,290);
+      s+=P(`M${cx-20},44H${cx-32}V210H${cx-20}`,CA,aOn)+P(`M${cx+10},112V124H${cx+24}V265H${cx+20}`,CB,bOn);
+      s+=P(`M${cx},306V336`,CO,so&&O,2);
+    }else{
+      s+=`<circle cx="${cx}" cy="144" r="4" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(cx+8,140,'+',TX,12,'start');
+      s+=P(`M${cx},148V158`,CO,flow,2.4)+led(cx,158,flow)+P(`M${cx},172V182`,CO,flow,2.4)+P(`M${cx-10},182H${cx+10}`,CO,flow,2.4);
+      s+=P(`M${cx-10},182V199`,CO,aOn,2.4)+P(`M${cx+10},182V199`,CO,bOn,2.4);
+      s+=npn(cx-16,210,aOn,1,CA)+npn(cx+16,210,bOn,-1,CB);
+      s+=P(`M${cx-10},221V242`,CO,aOn,2.4)+P(`M${cx+10},221V242`,CO,bOn,2.4)+P(`M${cx-10},242H${cx+10}`,CO,flow,2.4)+P(`M${cx},242V254`,CO,flow,2.4)+gnd(cx,254);
+      s+=P(`M${cx-20},44H${cx-36}V210H${cx-30}`,CA,aOn)+P(`M${cx+10},112V124H${cx+36}V210H${cx+30}`,CB,bOn);
+      s+=P(`M${cx},272V336`,CO,so&&O,2);
+    }
+    s+=`<g class="cell" data-col="${i}" data-row="o"><rect x="${cx-26}" y="338" width="52" height="44" rx="8" fill="${so&&O?CO:DK}" stroke="${so&&O?CO:OFF}" class="${so&&O?'glow':''}"/>${T(cx,368,so?O:'·',so&&O?INK:MU,22,'middle',1)}</g>`;
+  }
+  return s;
+}
+
+function caption(a,b,out){
+  const A=a.join(''),B=b.join(''),O=out.join(''),code=S.ch.charCodeAt(0),oc=parseInt(O,2),och=printable(oc)?String.fromCharCode(oc):null,op=S.op,C=esc(S.ch);
+  let s3;
+  if(S.mode==='c'&&op==='AND')s3=`每一排是兩顆電晶體<b>串聯</b>：字母位元和固定位元都送電到 B 極，電流才流得到 LED，燈亮就是 1。`;
+  else if(S.mode==='c'&&op==='OR')s3=`每一排是兩顆電晶體<b>並聯</b>：只要一顆導通，電流就有路走，LED 就亮。`;
+  else if(S.mode==='c')s3=`XOR 要好幾個閘組起來（大約 10 顆電晶體），這裡用符號代表。規則：兩個不一樣，才得 1。`;
+  else s3=`每一排的兩個位元一起送進自己的 <b>${op}</b> 閘：「${OPS[op].rule}」。8 排同時算，各算各的。`;
+  return [
+    `你按下「<b>${C}</b>」。可是晶片裡只有電晶體，只認得有電、沒電。`,
+    `「<b>${C}</b>」是第 ${code} 號，寫成二進位 <b>${A}</b>。每一格就是一個開關：亮＝1，暗＝0。`,
+    `程式給 8 個固定位元 <em>${B}</em>，對齊放在每格下面。「${OPS[op].name}」用的是 <b>${op}</b>。`,
+    s3,
+    och?`8 顆燈的亮暗組成 <u>${O}</u>，是第 ${oc} 號，螢幕顯示「<u>${esc(och)}</u>」。`:`結果 <u>${O}</u> 是第 ${oc} 號，不是能顯示的字。試著把固定位元改回來。`
+  ][S.st];
+}
+
+function render(){
+  const a=bits(S.ch),b=S.imm,out=a.map((v,i)=>OPS[S.op].f(v,b[i])),st=S.st;
+  const sv=$('sv');sv.innerHTML=board(a,b,out);sv.classList.toggle('run',st>=3);
+  $('pxIn').innerHTML=pxHTML(glyph(S.ch));
+  $('capIn').innerHTML=`<b>${esc(S.ch)}</b>　第 ${S.ch.charCodeAt(0)} 號`;
+  const oc=parseInt(out.join(''),2),och=printable(oc)?String.fromCharCode(oc):'';
+  $('pxOut').innerHTML=pxHTML(glyph(st>=4?och:''));
+  $('capOut').innerHTML=st>=4?(och?`<b style="color:light-dark(#11804f,#79f2b5)">${esc(och)}</b>　第 ${oc} 號`:`第 ${oc} 號，無法顯示`):'等待結果';
+  const i=S.z;
+  $('info').innerHTML=st>=3?`第 ${i+1} 排（代表 ${2**(7-i)}）：字母 <b>${a[i]}</b>、固定 <b>${b[i]}</b> → ${S.op} →「${OPS[S.op].rule}」→ 得 <b>${out[i]}</b>`:'點任何一排，播放到第 4 步就會顯示那一排怎麼算。';
+  $('dots').innerHTML=Array.from({length:STEPS},(_,k)=>`<i class="${k<=st?'on':''}"></i>`).join('');
+  $('stn').textContent=`第 ${st+1} 步，共 ${STEPS} 步`;$('mstep').textContent=`${st+1}/${STEPS}`;
+  $('cap').innerHTML=caption(a,b,out);
+  document.querySelectorAll('[data-l]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.l===S.ch));
+  document.querySelectorAll('[data-op]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.op===S.op));
+  document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===S.mode));
+}
+
+let timer=null;
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 播放';$('mplay').textContent='播放'}
+window.cpuStop=stop;
+function play(){
+  if(timer){stop();return}
+  if(S.st>=STEPS-1)S.st=0;render();
+  $('play').textContent='❚❚ 暫停';$('mplay').textContent='暫停';
+  timer=setInterval(()=>{if(S.st>=STEPS-1){stop();return}S.st++;render();if(S.st>=STEPS-1)stop()},1600);
+}
+const go=d=>{stop();S.st=Math.max(0,Math.min(STEPS-1,S.st+d));render()};
+$('play').onclick=play;$('next').onclick=()=>go(1);$('prev').onclick=()=>go(-1);$('reset').onclick=()=>{stop();S.st=0;render()};
+document.addEventListener('keydown',e=>{
+  if(activeTab!=='cpu')return;
+  const tg=e.target.tagName;if(tg==='INPUT')return;
+  if(e.key==='ArrowRight'||e.key==='PageDown')go(1);
+  if(e.key==='ArrowLeft'||e.key==='PageUp')go(-1);
+  if(e.key===' '&&tg!=='BUTTON'){e.preventDefault();go(1)}
+  if(e.key==='p'||e.key==='P')play();
+});
+$('mprev').onclick=()=>go(-1);$('mnext').onclick=()=>go(1);$('mplay').onclick=play;
+const dock=$('dock');
+function setFold(f){dock.classList.toggle('folded',f);save('lcpu-fold',f?'1':'0');(f?$('unfold'):$('fold')).focus()}
+function setSide(sd){dock.classList.toggle('r',sd==='r');dock.classList.toggle('l',sd==='l');save('lcpu-side',sd)}
+$('fold').onclick=()=>setFold(true);$('unfold').onclick=()=>setFold(false);
+$('side').onclick=()=>setSide(dock.classList.contains('r')?'l':'r');
+if(load('lcpu-fold')==='1')dock.classList.add('folded');
+if(load('lcpu-side')==='l')setSide('l');
+
+$('letters').addEventListener('click',e=>{const t=e.target.closest('[data-l]');if(!t)return;S.ch=t.dataset.l;$('own').value='';$('err').textContent='';render()});
+$('own').addEventListener('input',e=>{const v=e.target.value;if(!v){$('err').textContent='';return}if(!printable(v.charCodeAt(0))){$('err').textContent='請輸入一個英文字母、數字或符號';return}$('err').textContent='';S.ch=v;render()});
+$('ops').addEventListener('click',e=>{const t=e.target.closest('[data-op]');if(!t)return;S.op=t.dataset.op;S.imm=OPS[S.op].imm.split('').map(Number);render()});
+$('mode').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;S.mode=t.dataset.m;render()});
+$('sv').addEventListener('click',e=>{const t=e.target.closest('[data-col]');if(!t)return;const i=+t.dataset.col;if(t.dataset.row==='b'&&S.st>=2)S.imm[i]=S.imm[i]?0:1;S.z=i;render()});
+
+window.openCpuWithOp=op=>{
+  if(OPS[op]){
+    S.op=op;
+    S.imm=OPS[op].imm.split('').map(Number);
+    if(op==='AND'&&S.ch==='A') S.ch='a';
+    if(op==='OR'&&S.ch==='a') S.ch='A';
+    render();
+  }
+  switchTab('cpu');
+};
+
+render();
+}
+</script>
+</body>
+</html>

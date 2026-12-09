@@ -1,4 +1,6 @@
 changelog:
+  - date: "2026年12月9日"
+    entry: "新增「LOGIC 數位邏輯閘與 CPU 晶片實驗室」：整合兩大互動單元——① 基礎邏輯閘實驗室，親手切換 AND、OR、NOT、XOR 開關與即時真值表高亮；② 字母在 CPU 裡的旅程，以 8 位元綠色電路板五步演示英文字母經過並排邏輯閘或 NPN 電晶體串／並聯運算，並在點陣螢幕顯示結果。"
   - date: "2026年11月26日"
     entry: "新增「幸運籤籤所」班級抽籤工具，可匯入 Excel 名單、一次抽多位，並用日期或當下時間設定數學規則。全螢幕轉盤附可收合的操作卡。"
   - date: "2026年11月19日"
@@ -67,6 +69,12 @@ changelog:
     entry: "為首頁增加了淺色/深色模式切換功能。"
 
 projects:
+  - title: "LOGIC 數位邏輯閘與 CPU 晶片實驗室"
+    image: "/assets/img/apps/logic-gates.svg"
+    description: "從單顆邏輯閘一路看到 8 位元晶片運算：先在「基礎邏輯閘」親手撥動 AND、OR、NOT、XOR 開關與真值表，再進入「字母在 CPU 裡的旅程」，分五步觀察英文字母轉成 8 個位元、流過並排邏輯閘或 NPN 電晶體串／並聯電路，最後點亮 LED 並在點陣螢幕顯示新字母。"
+    url: "/apps/logic-gates/index.html"
+    category: "現代物理"
+    tags: ["Digital Logic", "CPU", "AND/OR/NOT/XOR", "Transistor", "Interactive"]
   - title: "DIODE 二極體單行道實驗室"
     image: "/assets/img/apps/pn-diode.svg"
     description: "不用空乏區也能看懂二極體：P、N 接觸後 P 型帶負電、N 型帶正電；順向偏壓時電池把電洞、電子推向中間相遇而導通，逆向時拉向兩端而不通。從電阻與二極體的 V–I 實驗、工作曲線、PN 粒子動畫、LED 發光到電路中的 0.7 V，一鍵上課全螢幕。"
