@@ -17,7 +17,7 @@
     publicUrl: '',
 
     // 貼上 Google Apps Script Web App 部署網址（以 /exec 結尾），留空為展示模式
-    gasUrl: '',
+    gasUrl: 'https://script.google.com/macros/s/AKfycbznMPw-kJlvkEk3r_Dnyk-CQz0j4hr92lQhPjwjOWP3qryyu1baWR2TlXI20T_H716B/exec',
 
     // 大螢幕背景輪詢間隔（毫秒）
     pollIntervalMs: 6000,
