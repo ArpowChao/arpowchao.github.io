@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d2c22"/>
+      <stop offset="1" stop-color="#144233"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="rgba(255,255,255,0.08)"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="480" fill="url(#bg)"/>
+  <rect width="800" height="480" fill="url(#grid)"/>
+
+  <rect x="44" y="34" width="102" height="30" rx="8" fill="#f0a93b"/>
+  <text x="95" y="55" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="16" font-weight="800" fill="#2a1900" text-anchor="middle">SAFETY</text>
+  <text x="160" y="58" font-family="sans-serif" font-size="30" font-weight="800" fill="#e6f2eb">煞車距離與汽車安全探究室</text>
+
+  <!-- Left: Crash test car + safety cage -->
+  <g transform="translate(44,102)">
+    <rect width="410" height="278" rx="18" fill="#0b221a" stroke="#2f6a54" stroke-width="2"/>
+    <!-- Concrete Wall -->
+    <rect x="26" y="52" width="38" height="176" fill="#475569" stroke="#94a3b8" stroke-width="2"/>
+    <!-- Ground -->
+    <line x1="20" y1="228" x2="390" y2="228" stroke="#2f6a54" stroke-width="3"/>
+    <!-- Car Hood (crumple) -->
+    <rect x="66" y="144" width="60" height="58" rx="6" fill="#eab308"/>
+    <path d="M74 148 L88 172 L76 198" stroke="#713f12" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <!-- Car Cabin + Purple Safety Cage -->
+    <rect x="126" y="96" width="144" height="106" rx="10" fill="#facc15" stroke="#c084fc" stroke-width="6"/>
+    <rect x="142" y="110" width="112" height="46" rx="6" fill="#0b221a"/>
+    <line x1="138" y1="176" x2="258" y2="176" stroke="#c084fc" stroke-width="6" stroke-linecap="round"/>
+    <!-- Car Rear -->
+    <rect x="270" y="132" width="52" height="70" rx="8" fill="#eab308"/>
+    <!-- Airbag + Dummy -->
+    <circle cx="164" cy="134" r="18" fill="#ffffff" opacity="0.92"/>
+    <circle cx="206" cy="128" r="12" fill="#f0a93b"/>
+    <line x1="208" y1="140" x2="222" y2="168" stroke="#f0a93b" stroke-width="7" stroke-linecap="round"/>
+    <line x1="230" y1="122" x2="202" y2="156" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+    <!-- Wheels -->
+    <circle cx="106" cy="208" r="22" fill="#1e293b" stroke="#94a3b8" stroke-width="4"/>
+    <circle cx="294" cy="208" r="22" fill="#1e293b" stroke="#94a3b8" stroke-width="4"/>
+    <text x="26" y="260" font-family="sans-serif" font-size="15" fill="#9db3a8">潰縮區 × 安全帶 × 安全氣囊 × 剛性安全籠</text>
+  </g>
+
+  <!-- Right: F-t curve comparison -->
+  <g transform="translate(474,102)">
+    <rect width="282" height="278" rx="18" fill="#0b221a" stroke="#2f6a54" stroke-width="2"/>
+    <text x="20" y="34" font-family="sans-serif" font-size="16" font-weight="700" fill="#4fd1c5">衝擊力 F–t 曲線對照</text>
+    <rect x="20" y="48" width="242" height="174" rx="8" fill="#061610" stroke="#245242"/>
+    <!-- High sharp peak (no crumple) -->
+    <path d="M36 222 Q56 64 76 222 Z" fill="rgba(239,68,68,0.32)" stroke="#ef4444" stroke-width="3"/>
+    <!-- Low wide peak (with safety) -->
+    <path d="M36 222 Q132 130 228 222 Z" fill="rgba(121,242,181,0.3)" stroke="#79f2b5" stroke-width="3"/>
+    <text x="20" y="256" font-family="sans-serif" font-size="15" fill="#9db3a8">拉長 Δt → 降低峰值力 F</text>
+  </g>
+
+  <text x="44" y="438" font-family="sans-serif" font-size="20" fill="#9db3a8">先互動實驗與預測，不提前劇透，最後一次對答案！</text>
+</svg>

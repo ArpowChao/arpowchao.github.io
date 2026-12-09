@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SAFETY 反應時間、煞車距離與汽車安全實驗室 | Physics Lab</title>
+<meta name="description" content="互動式物理探究實驗室：親手做接尺反應時間實驗、操控煞車跑道探索車速與摩擦力、操作撞擊測試台與 F-t 曲線比較潰縮區、安全帶、安全氣囊與安全籠，先預測探究、最後統一對答案。">
+<link rel="icon" href="../../assets/img/apps/car-safety.svg" type="image/svg+xml">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#eef2ec,#0b1411);
+  --ink:light-dark(#13201a,#e4eee8);
+  --mut:light-dark(#4a5c53,#9db3a8);
+  --card:light-dark(#ffffff,#13201b);
+  --subcard:light-dark(#f6f9f7,#0d1914);
+  --line:light-dark(#cdd8d1,#25352e);
+  --line-soft:light-dark(#e3ebe6,#1c2b24);
+  --board:#11372b;
+  --cu:#f0a93b;
+  --cy:#4fd1c5;
+  --gr:#79f2b5;
+  --rd:#ef4444;
+  --pu:#a855f7;
+  --cuInk:#2a1900;
+  --ok-bg:light-dark(#dcfce7,#113825);
+  --ok-border:light-dark(#22c55e,#4ade80);
+  --ok-ink:light-dark(#15803d,#79f2b5);
+  --bad-bg:light-dark(#fee2e2,#3b1518);
+  --bad-border:light-dark(#ef4444,#f87171);
+  --bad-ink:light-dark(#b91c1c,#fca5a5);
+  --topbar-bg:light-dark(rgba(255,255,255,.88),rgba(14,27,22,.9));
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  overflow-x:clip;min-height:100vh;
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Topbar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  padding:10px max(4vw,16px);
+  background:var(--topbar-bg);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{
+  max-width:1280px;width:100%;margin:0 auto;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.home-link{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:38px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);
+  color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;
+}
+.home-link:hover{border-color:var(--cu)}
+.brand-title{font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:8px}
+.brand-badge{
+  font:700 11px ui-monospace,Menlo,Consolas,monospace;
+  padding:2px 7px;border-radius:6px;
+  background:var(--board);color:var(--cu);letter-spacing:.06em;
+}
+.main-tabs{
+  display:inline-flex;gap:4px;padding:3px;flex-wrap:wrap;
+  border-radius:12px;border:1px solid var(--line);background:var(--subcard);
+  margin-left:auto;
+}
+.main-tabs button{
+  min-height:36px;padding:0 12px;border:0;border-radius:9px;
+  background:transparent;color:var(--mut);font-size:13.5px;font-weight:600;
+  transition:background .2s,color .2s;display:inline-flex;align-items:center;gap:5px;
+}
+.main-tabs button:hover{color:var(--ink)}
+.main-tabs button[aria-selected=true]{
+  background:var(--board);color:#e6f2eb;box-shadow:0 2px 6px rgba(0,0,0,.15);
+}
+.tab-badge{
+  font:700 11px ui-monospace,Menlo,Consolas,monospace;
+  padding:1px 6px;border-radius:999px;background:rgba(240,169,59,.2);color:var(--cu);
+}
+.top-actions{display:flex;align-items:center;gap:6px}
+.icon-btn{
+  min-height:36px;padding:0 11px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);
+  font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:5px;
+}
+.icon-btn:hover{border-color:var(--cu)}
+
+.view-panel[hidden]{display:none!important}
+.band{padding:clamp(16px,2.6vw,30px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+
+/* Fullscreen projection optimization */
+body.is-fs .topbar{padding:6px 16px}
+body.is-fs .topbar-inner,body.is-fs .wrap{max-width:100%}
+body.is-fs .home-link{display:none}
+body.is-fs .band{padding:12px 20px}
+body.is-fs .sec-hero{margin-bottom:12px}
+body.is-fs .sec-hero h1{font-size:clamp(22px,2.5vw,32px);margin-bottom:2px}
+body.is-fs .sec-hero p{font-size:14.5px}
+
+.fs-toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;
+  background:rgba(14,46,36,.96);color:#ffd58a;
+  border:1px solid #2f6a54;border-radius:12px;
+  padding:10px 18px;font-size:14px;font-weight:600;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.fs-toast[hidden]{display:none!important}
+
+/* Shared cards & controls */
+.sec-hero{margin-bottom:20px}
+.sec-hero h1{font-size:clamp(24px,3.6vw,38px);line-height:1.15;margin:0 0 6px;font-weight:800}
+.sec-hero p{margin:0;color:var(--mut);font-size:15.5px}
+
+.grid-2{display:grid;grid-template-columns:1.2fr .8fr;gap:20px;align-items:start}
+.grid-eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media(max-width:920px){.grid-2,.grid-eq{grid-template-columns:minmax(0,1fr)}}
+
+.card{
+  background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:20px;
+  box-shadow:0 4px 14px rgba(0,0,0,.05);
+}
+.card h2{margin:0 0 10px;font-size:19px;font-weight:800;display:flex;align-items:center;gap:8px}
+.card h3{margin:0 0 8px;font-size:16px;font-weight:700}
+
+.pcb-stage{
+  background:var(--board);color:#e6f2eb;
+  border-radius:16px;padding:16px;
+  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);
+  background-size:18px 18px;
+  border:1px solid #215241;
+}
+.pcb-stage canvas{display:block;width:100%;height:auto;border-radius:10px;background:#091e17}
+
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{
+  min-height:42px;padding:0 16px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);
+  font-weight:700;font-size:14.5px;transition:all .15s;
+}
+.btn:hover{border-color:var(--cu)}
+.btn.pri{background:var(--cu);border-color:var(--cu);color:var(--cuInk)}
+.btn.pri:hover{filter:brightness(1.06)}
+.btn.dark{background:var(--board);border-color:#2f6a54;color:#e6f2eb}
+.btn.dark[aria-pressed=true]{background:var(--cu);border-color:var(--cu);color:var(--cuInk)}
+.btn.big-catch{
+  width:100%;min-height:58px;font-size:20px;border-radius:14px;
+  background:var(--cu);border:0;color:var(--cuInk);font-weight:800;
+}
+.btn.big-catch:disabled{opacity:.45;cursor:not-allowed}
+
+.chip{
+  min-height:38px;padding:0 13px;border-radius:10px;
+  border:1px solid var(--line);background:var(--subcard);font-size:14px;font-weight:600;
+}
+.chip[aria-pressed=true]{background:var(--board);color:#e6f2eb;border-color:var(--board)}
+
+.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.stat{
+  background:#0a221a;border:1px solid #245242;border-radius:12px;padding:10px 12px;text-align:center;
+}
+.stat .k{font-size:12px;color:#8db4a3}
+.stat .v{font:800 21px ui-monospace,Menlo,Consolas,monospace;color:var(--gr);margin-top:2px}
+.stat .v.cu{color:var(--cu)}
+.stat .v.cy{color:var(--cy)}
+
+/* Prediction / Inquiry Box (No answers shown until final check!) */
+.q-box{
+  background:var(--subcard);border:1px solid var(--line);
+  border-radius:14px;padding:16px;margin-top:14px;
+}
+.q-tag{
+  display:inline-block;font:700 11.5px ui-monospace,Menlo,Consolas,monospace;
+  padding:2px 8px;border-radius:6px;background:rgba(240,169,59,.18);color:light-dark(#9a5b00,#f0a93b);
+  margin-bottom:6px;
+}
+.q-title{font-size:15.5px;font-weight:700;margin:0 0 10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt-btn{
+  text-align:left;padding:10px 13px;border-radius:10px;
+  border:1.5px solid var(--line);background:var(--card);
+  font-size:14.5px;transition:all .15s;display:flex;align-items:center;gap:10px;
+}
+.opt-btn:hover{border-color:var(--cu)}
+.opt-btn[aria-pressed=true]{
+  border-color:var(--board);background:rgba(17,55,43,.12);font-weight:700;
+}
+:root[data-theme=dark] .opt-btn[aria-pressed=true]{
+  border-color:var(--cu);background:rgba(240,169,59,.15);
+}
+.opt-dot{
+  width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;
+}
+.opt-btn[aria-pressed=true] .opt-dot{
+  background:var(--cu);border-color:var(--cu);color:var(--cuInk);
+}
+.saved-note{font-size:12.5px;color:var(--mut);margin-top:8px}
+
+/* Sliders & controls */
+.ctrl-row{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.ctrl-row label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.ctrl-row input[type=range]{width:100%;accent-color:var(--cu)}
+
+.log-table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px}
+.log-table th,.log-table td{
+  padding:7px 8px;border-bottom:1px solid var(--line-soft);text-align:center;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.log-table th{color:var(--mut);font-family:inherit;font-weight:700;background:var(--subcard)}
+
+/* Toggle switches for car safety features */
+.feat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+@media(max-width:560px){.feat-grid{grid-template-columns:minmax(0,1fr)}}
+.feat-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--subcard);
+  text-align:left;transition:all .15s;
+}
+.feat-toggle[aria-pressed=true]{
+  border-color:var(--ok-border);background:var(--ok-bg);
+}
+.feat-toggle strong{display:block;font-size:14.5px}
+.feat-toggle span{display:block;font-size:12px;color:var(--mut)}
+.pill-state{
+  font:700 12px ui-monospace,Menlo,Consolas,monospace;
+  padding:3px 8px;border-radius:999px;background:var(--line);color:var(--ink);flex-shrink:0;
+}
+.feat-toggle[aria-pressed=true] .pill-state{background:var(--ok-border);color:#062111}
+
+/* Interactive Car Anatomy Matching */
+.match-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:560px){.match-list{grid-template-columns:minmax(0,1fr)}}
+.match-item{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+}
+.match-item .part-name{font-weight:700;font-size:14px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.match-btns{display:flex;gap:6px}
+.match-btns button{
+  flex:1;min-height:34px;border-radius:8px;border:1px solid var(--line);background:var(--subcard);
+  font-size:12.5px;font-weight:600;padding:4px 6px;
+}
+.match-btns button[aria-pressed=true]{
+  background:var(--board);color:#e6f2eb;border-color:var(--board);
+}
+
+/* Step 4: Final Check */
+.score-banner{
+  background:var(--board);color:#e6f2eb;border-radius:18px;padding:22px 24px;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+  margin-bottom:20px;
+}
+.score-banner h2{margin:0 0 4px;font-size:22px;color:#fff}
+.score-banner p{margin:0;color:#c9ddd3;font-size:14.5px}
+.score-num{font:800 36px ui-monospace,Menlo,Consolas,monospace;color:var(--gr)}
+
+.review-card{
+  background:var(--card);border:1.5px solid var(--line);border-radius:16px;
+  padding:16px 18px;margin-bottom:14px;
+}
+.review-card.correct{border-color:var(--ok-border)}
+.review-card.wrong{border-color:var(--bad-border)}
+.rev-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.rev-badge{
+  font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:999px;
+}
+.rev-badge.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.rev-badge.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.rev-badge.wait{background:var(--subcard);color:var(--mut);border:1px solid var(--line)}
+.rev-exp{
+  margin-top:10px;padding:12px 14px;border-radius:10px;
+  background:var(--subcard);border-left:4px solid var(--cu);font-size:14px;
+}
+.next-step-bar{
+  margin-top:18px;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;
+}
+@media(max-width:640px){
+  .main-tabs{margin-left:0;width:100%}
+  .main-tabs button{flex:1;justify-content:center}
+}
+</style>
+</head>
+<body>
+
+<nav class="topbar" aria-label="主導覽列">
+  <div class="topbar-inner">
+    <a class="home-link" href="../index.html" title="回 Physics Lab">← Physics Lab</a>
+    <div class="brand-title">
+      <span class="brand-badge">SAFETY</span>
+      <span>煞車距離與汽車安全探究室</span>
+    </div>
+    <div class="main-tabs" role="tablist" aria-label="探究關卡">
+      <button type="button" role="tab" id="tab-react" data-tab="react" aria-selected="true">① 反應時間</button>
+      <button type="button" role="tab" id="tab-brake" data-tab="brake" aria-selected="false">② 煞車距離</button>
+      <button type="button" role="tab" id="tab-crash" data-tab="crash" aria-selected="false">③ 撞擊與安全籠</button>
+      <button type="button" role="tab" id="tab-check" data-tab="check" aria-selected="false">④ 最後對答案 <span class="tab-badge" id="ansProgress">0/6</span></button>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="themeBtn" title="切換深淺色">◐ 主題</button>
+      <button type="button" class="icon-btn" id="topFsBtn" title="上課全螢幕（F）">⛶ 上課全螢幕</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ==================== TAB 1: 反應時間 ==================== -->
+<div id="view-react" class="view-panel">
+  <section class="band"><div class="wrap">
+    <header class="sec-hero">
+      <h1>① 反應時間：接尺實驗室</h1>
+      <p>不先看課本結論！親手測測看你的反應時間，再切換「滑手機分心／疲勞」狀態比較掉落距離與行車位移。</p>
+    </header>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>📏 互動接尺實驗</h2>
+        <div class="btn-row" style="margin-bottom:12px" id="condBtns">
+          <span style="font-size:14px;color:var(--mut)">駕駛狀態：</span>
+          <button type="button" class="chip" data-cond="normal" aria-pressed="true">清醒專心</button>
+          <button type="button" class="chip" data-cond="phone" aria-pressed="false">滑手機分心</button>
+          <button type="button" class="chip" data-cond="tired" aria-pressed="false">疲勞／酒駕模擬</button>
+        </div>
+
+        <div class="pcb-stage">
+          <canvas id="rulerCv" width="640" height="290" aria-label="接尺反應時間實驗畫布"></canvas>
+          <div class="stat-grid">
+            <div class="stat"><div class="k">直尺掉落距離</div><div class="v cu" id="rDist">-- cm</div></div>
+            <div class="stat"><div class="k">換算反應時間</div><div class="v" id="rTime">-- s</div></div>
+            <div class="stat"><div class="k">時速 72 km/h 反應位移</div><div class="v cy" id="rCarDist">-- m</div></div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1.6fr;gap:10px">
+          <button type="button" class="btn dark" id="rStartBtn">▶ 準備放尺</button>
+          <button type="button" class="btn big-catch" id="rCatchBtn" disabled>🖐 接住直尺！（或按空白鍵）</button>
+        </div>
+        <p id="rHint" style="margin:8px 0 0;font-size:14px;color:var(--mut)">按下「準備放尺」後，直尺會在隨機時間落下，看到落下立刻按「接住直尺」或空白鍵。</p>
+
+        <table class="log-table" aria-label="接尺紀錄表">
+          <thead><tr><th>#</th><th>狀態</th><th>掉落距離</th><th>反應時間</th><th>72 km/h 未煞車前進</th></tr></thead>
+          <tbody id="rLog"><tr><td colspan="5" style="color:var(--mut);font-family:inherit">尚無實驗紀錄，先試接一次看看！</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>🤔 邊做邊推理（先鎖定，最後對答案）</h2>
+        <p style="font-size:14px;color:var(--mut);margin:0 0 8px">做完幾次接尺實驗後，根據你的觀察回答下面兩題。現在不會顯示對錯，等全部關卡完成再到「④ 最後對答案」揭曉！</p>
+
+        <div class="q-box" data-qid="q1">
+          <span class="q-tag">預測題 1</span>
+          <p class="q-title">根據自由落體 <i>d</i> = ½<i>gt</i>²，如果兩位同學做接尺實驗，誰的反應比較快？</p>
+          <div class="opts">
+            <button type="button" class="opt-btn" data-val="a"><span class="opt-dot">A</span>直尺掉落公分數越「少」，代表反應越快</button>
+            <button type="button" class="opt-btn" data-val="b"><span class="opt-dot">B</span>直尺掉落公分數越「多」，代表反應越快</button>
+            <button type="button" class="opt-btn" data-val="c"><span class="opt-dot">C</span>掉落距離跟反應時間無關，只跟手握力有關</button>
+          </div>
+          <div class="saved-note" id="note-q1">尚未作答</div>
+        </div>
+
+        <div class="q-box" data-qid="q2">
+          <span class="q-tag">預測題 2</span>
+          <p class="q-title">一般駕駛清醒時對危險做出反應約需多久？若疲勞、飲酒或滑手機分心，可能拉長到幾倍？</p>
+          <div class="opts">
+            <button type="button" class="opt-btn" data-val="a"><span class="opt-dot">A</span>約 0.05 秒；分心時幾乎不變</button>
+            <button type="button" class="opt-btn" data-val="b"><span class="opt-dot">B</span>約 0.7 秒；分心或疲勞可能拉長至 3 倍以上</button>
+            <button type="button" class="opt-btn" data-val="c"><span class="opt-dot">C</span>約 3.0 秒；分心時會縮短一半</button>
+          </div>
+          <div class="saved-note" id="note-q2">尚未作答</div>
+        </div>
+
+        <div class="next-step-bar">
+          <button type="button" class="btn pri" onclick="switchTab('brake')">下一關：② 煞車距離實驗 →</button>
+        </div>
+      </div>
+    </div>
+  </div></section>
+</div>
+
+<!-- ==================== TAB 2: 煞車距離 ==================== -->
+<div id="view-brake" class="view-panel" hidden>
+  <section class="band"><div class="wrap">
+    <header class="sec-hero">
+      <h1>② 影響煞車距離的因素：煞車跑道實驗室</h1>
+      <p>調整車速、車型重量、輪胎與路面狀況，按「煞車測試」收集數據，自己找出「速度加倍時，煞車距離會怎麼變」！</p>
+    </header>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>🛣️ 互動煞車跑道</h2>
+        <div class="btn-row" style="margin-bottom:10px">
+          <span style="font-size:14px;color:var(--mut)">車種：</span>
+          <button type="button" class="chip" data-veh="car" aria-pressed="true">🚗 小汽車 (1.5t)</button>
+          <button type="button" class="chip" data-veh="truck" aria-pressed="false">🚚 大型貨車 (12t)</button>
+          <button type="button" class="chip" data-veh="sport" aria-pressed="false">🏎️ 高速跑車</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:12px">
+          <span style="font-size:14px;color:var(--mut)">路面與輪胎：</span>
+          <button type="button" class="chip" data-road="dry" aria-pressed="true">☀️ 乾燥柏油＋良好輪胎</button>
+          <button type="button" class="chip" data-road="worn" aria-pressed="false">🛞 乾燥＋輪胎磨損</button>
+          <button type="button" class="chip" data-road="wet" aria-pressed="false">🌧️ 濕滑路面</button>
+        </div>
+
+        <div class="ctrl-row">
+          <label><span>行車初速 <i>v</i></span><b id="bSpeedLbl" style="font-family:ui-monospace,monospace">50 km/h</b></label>
+          <input type="range" id="bSpeed" min="25" max="150" step="25" value="50">
+        </div>
+
+        <div class="pcb-stage">
+          <canvas id="brakeCv" width="660" height="230" aria-label="煞車距離跑道模擬"></canvas>
+          <div class="stat-grid">
+            <div class="stat"><div class="k">反應距離（未煞車）</div><div class="v cu" id="bReactD">-- m</div></div>
+            <div class="stat"><div class="k">煞車距離（滑行）</div><div class="v cy" id="bBrakeD">-- m</div></div>
+            <div class="stat"><div class="k">總停止距離</div><div class="v" id="bTotalD">-- m</div></div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px">
+          <button type="button" class="btn pri" id="bRunBtn">🚨 遇到危險！開始煞車測試</button>
+          <button type="button" class="btn" id="bClearBtn">清除紀錄</button>
+        </div>
+
+        <table class="log-table" aria-label="煞車實驗紀錄表">
+          <thead><tr><th>車種</th><th>路面</th><th>初速</th><th>反應距離</th><th>煞車距離</th><th>總距離</th></tr></thead>
+          <tbody id="bLog"><tr><td colspan="6" style="color:var(--mut);font-family:inherit">試著在相同條件下測 50 km/h 和 100 km/h，比較「煞車距離」的倍數！</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>🔍 數據歸納挑戰（先作答，最後對答案）</h2>
+        <p style="font-size:14px;color:var(--mut);margin:0 0 8px">建議操作：固定車種與路面，分別測試 <strong>50 km/h</strong> 與 <strong>100 km/h</strong>，觀察表格中「煞車距離」的倍數關係！</p>
+
+        <div class="q-box" data-qid="q3">
+          <span class="q-tag">預測題 3</span>
+          <p class="q-title">在相同車況與路況下，當汽車速度「加倍」（例如 50 → 100 km/h），它的「煞車距離」會變成原本的幾倍？</p>
+          <div class="opts">
+            <button type="button" class="opt-btn" data-val="a"><span class="opt-dot">A</span>變成 2 倍（與速度成正比）</button>
+            <button type="button" class="opt-btn" data-val="b"><span class="opt-dot">B</span>變成 4 倍（與速度的平方成正比）</button>
+            <button type="button" class="opt-btn" data-val="c"><span class="opt-dot">C</span>變成 8 倍（與速度的三次方成正比）</button>
+          </div>
+          <div class="saved-note" id="note-q3">尚未作答</div>
+        </div>
+
+        <div class="q-box" data-qid="q4">
+          <span class="q-tag">預測題 4</span>
+          <p class="q-title">以下哪一組情況會讓「煞車距離」變得最長？（可由實驗數據驗證）</p>
+          <div class="opts">
+            <button type="button" class="opt-btn" data-val="a"><span class="opt-dot">A</span>輕型小車、低速、乾燥柏油路</button>
+            <button type="button" class="opt-btn" data-val="b"><span class="opt-dot">B</span>大型重車、高速、輪胎磨損或濕滑路面</button>
+            <button type="button" class="opt-btn" data-val="c"><span class="opt-dot">C</span>只要煞車踏板踩到底，所有車的煞車距離都一樣</button>
+          </div>
+          <div class="saved-note" id="note-q4">尚未作答</div>
+        </div>
+
+        <div class="next-step-bar">
+          <button type="button" class="btn" onclick="switchTab('react')">← 回上一關</button>
+          <button type="button" class="btn pri" onclick="switchTab('crash')">下一關：③ 撞擊與安全籠 →</button>
+        </div>
+      </div>
+    </div>
+  </div></section>
+</div>
+
+<!-- ==================== TAB 3: 撞擊測試與安全籠 ==================== -->
+<div id="view-crash" class="view-panel" hidden>
+  <section class="band"><div class="wrap">
+    <header class="sec-hero">
+      <h1>③ 汽車安全功能：撞擊測試台與安全籠</h1>
+      <p>自由開關「潰縮區、安全帶、安全氣囊、剛性安全籠」，啟動慢動作撞擊測試，觀察假人與 <i>F–t</i> 曲線的變化！</p>
+    </header>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>💥 慢動作撞擊測試台</h2>
+        <div class="feat-grid">
+          <button type="button" class="feat-toggle" id="ft-crumple" aria-pressed="true">
+            <div><strong>前後潰縮區</strong><span>車頭在碰撞中變形</span></div>
+            <span class="pill-state">ON</span>
+          </button>
+          <button type="button" class="feat-toggle" id="ft-belt" aria-pressed="true">
+            <div><strong>安全帶</strong><span>拉住乘客並微幅伸展</span></div>
+            <span class="pill-state">ON</span>
+          </button>
+          <button type="button" class="feat-toggle" id="ft-airbag" aria-pressed="true">
+            <div><strong>安全氣囊</strong><span>碰撞瞬間膨脹緩衝</span></div>
+            <span class="pill-state">ON</span>
+          </button>
+          <button type="button" class="feat-toggle" id="ft-cage" aria-pressed="true">
+            <div><strong>剛性安全籠</strong><span>座艙鋼架＋車門側撞桿</span></div>
+            <span class="pill-state">ON</span>
+          </button>
+        </div>
+
+        <div class="pcb-stage">
+          <canvas id="crashCv" width="660" height="310" aria-label="汽車撞擊測試與力時間曲線畫布"></canvas>
+          <div class="stat-grid">
+            <div class="stat"><div class="k">停止時間 Δt</div><div class="v cy" id="cDt">-- ms</div></div>
+            <div class="stat"><div class="k">乘客承受峰值力</div><div class="v cu" id="cForce">-- kN</div></div>
+            <div class="stat"><div class="k">座艙生存空間</div><div class="v" id="cSpace">待測試</div></div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px">
+          <button type="button" class="btn pri" id="cRunBtn">▶ 開始慢動作撞擊測試</button>
+          <button type="button" class="btn" id="cResetBtn">重置車輛</button>
+          <button type="button" class="btn" id="cNoneBtn">全部關閉（危險對照）</button>
+          <button type="button" class="btn" id="cAllBtn">全部開啟（完整防護）</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🧩 安全設計分類挑戰（先配對，最後對答案）</h2>
+        <p style="font-size:14px;color:var(--mut);margin:0 0 8px">比較「全部關閉」與「全部開啟」的 <i>F–t</i> 圖與車身變形，完成下面兩項挑戰！</p>
+
+        <div class="q-box" data-qid="q5">
+          <span class="q-tag">預測題 5</span>
+          <p class="q-title">潰縮區、安全帶與安全氣囊都能大幅降低乘客受到的衝擊力，它們共同的物理原理是什麼？</p>
+          <div class="opts">
+            <button type="button" class="opt-btn" data-val="a"><span class="opt-dot">A</span>讓乘客的動量變化量 Δp 變成零</button>
+            <button type="button" class="opt-btn" data-val="b"><span class="opt-dot">B</span>拉長停止所需的時間 Δt，減緩動量變化速率，進而減少作用力</button>
+            <button type="button" class="opt-btn" data-val="c"><span class="opt-dot">C</span>縮短停止時間 Δt，讓碰撞越快結束越安全</button>
+          </div>
+          <div class="saved-note" id="note-q5">尚未作答</div>
+        </div>
+
+        <div class="q-box" data-qid="q6">
+          <span class="q-tag">配對題 6（車體各部位設計目的）</span>
+          <p class="q-title">請判斷這四個部位，在碰撞時應該「刻意變形／緩衝」還是「堅硬不可壓扁」？</p>
+          <div class="match-list" id="matchList">
+            <div class="match-item" data-part="crumple">
+              <div class="part-name">🟡 車頭與車尾（潰縮區）</div>
+              <div class="match-btns">
+                <button type="button" data-choice="soft">刻意變形／緩衝</button>
+                <button type="button" data-choice="rigid">堅硬不可壓扁</button>
+              </div>
+            </div>
+            <div class="match-item" data-part="airbag">
+              <div class="part-name">⚪ 安全氣囊與安全帶</div>
+              <div class="match-btns">
+                <button type="button" data-choice="soft">刻意變形／緩衝</button>
+                <button type="button" data-choice="rigid">堅硬不可壓扁</button>
+              </div>
+            </div>
+            <div class="match-item" data-part="cage">
+              <div class="part-name">🟣 乘員座艙鋼架（安全籠）</div>
+              <div class="match-btns">
+                <button type="button" data-choice="soft">刻意變形／緩衝</button>
+                <button type="button" data-choice="rigid">堅硬不可壓扁</button>
+              </div>
+            </div>
+            <div class="match-item" data-part="sidebar">
+              <div class="part-name">🟣 車門側撞桿／電池油箱框架</div>
+              <div class="match-btns">
+                <button type="button" data-choice="soft">刻意變形／緩衝</button>
+                <button type="button" data-choice="rigid">堅硬不可壓扁</button>
+              </div>
+            </div>
+          </div>
+          <div class="saved-note" id="note-q6">尚有 4 個部位未配對</div>
+        </div>
+
+        <div class="next-step-bar">
+          <button type="button" class="btn" onclick="switchTab('brake')">← 回上一關</button>
+          <button type="button" class="btn pri" onclick="switchTab('check')">前往「④ 最後對答案」 →</button>
+        </div>
+      </div>
+    </div>
+  </div></section>
+</div>
+
+<!-- ==================== TAB 4: 最後對答案 ==================== -->
+<div id="view-check" class="view-panel" hidden>
+  <section class="band"><div class="wrap">
+    <div class="score-banner">
+      <div>
+        <h2 id="chkTitle">📋 準備好對答案了嗎？</h2>
+        <p id="chkSub">完成前面三個互動實驗的 6 題預測與配對後，按下右側按鈕一次揭曉課本重點與物理解析！</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div class="score-num" id="scoreNum">-- / 6</div>
+        <button type="button" class="btn pri" id="revealAllBtn">✅ 揭曉答案與詳解</button>
+        <button type="button" class="btn dark" id="resetAllBtn">↺ 清空重測</button>
+      </div>
+    </div>
+
+    <div id="reviewContainer"></div>
+  </div></section>
+</div>
+
+<div id="fsToast" class="fs-toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+
+/* ========== THEME & FULLSCREEN ========== */
+let themeMode=load('safety-theme')||'auto';
+function applyTheme(m){
+  themeMode=m;
+  const r=document.documentElement;
+  if(m==='light'){r.setAttribute('data-theme','light');$('themeBtn').textContent='☀ 淺色'}
+  else if(m==='dark'){r.setAttribute('data-theme','dark');$('themeBtn').textContent='🌙 深色'}
+  else{r.removeAttribute('data-theme');$('themeBtn').textContent='◐ 主題'}
+  save('safety-theme',m);
+}
+$('themeBtn').onclick=()=>applyTheme(themeMode==='auto'?'dark':(themeMode==='dark'?'light':'auto'));
+applyTheme(themeMode);
+
+let toastT;
+function showToast(txt){
+  $('fsToast').textContent=txt;$('fsToast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>$('fsToast').hidden=true,4500);
+}
+function getFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function toggleFullscreen(){
+  try{
+    if(getFsEl()){
+      const ex=document.exitFullscreen||document.webkitExitFullscreen;
+      if(ex){const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}
+      return;
+    }
+    const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(!req){showToast('此環境無法切換全螢幕，請按瀏覽器 F11。');return}
+    const pr=req.call(el);if(pr&&pr.catch)pr.catch(()=>showToast('此環境無法切換全螢幕，請按瀏覽器 F11。'));
+  }catch(e){showToast('此環境無法切換全螢幕，請按瀏覽器 F11。')}
+}
+function syncFsUI(){
+  const on=!!getFsEl();
+  document.body.classList.toggle('is-fs',on);
+  $('topFsBtn').textContent=on?'⤡ 離開全螢幕':'⛶ 上課全螢幕';
+}
+$('topFsBtn').onclick=toggleFullscreen;
+document.addEventListener('fullscreenchange',syncFsUI);
+document.addEventListener('webkitfullscreenchange',syncFsUI);
+
+/* ========== TABS ========== */
+let activeTab='react';
+const TABS=['react','brake','crash','check'];
+function switchTab(t){
+  activeTab=t;
+  TABS.forEach(k=>{
+    $('view-'+k).hidden=(k!==t);
+    $('tab-'+k).setAttribute('aria-selected',String(k===t));
+  });
+  if(t==='check') renderReview();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+TABS.forEach(k=>$('tab-'+k).onclick=()=>switchTab(k));
+
+/* ========== ANSWERS STATE (NO SPOILERS BEFORE REVEAL) ========== */
+const ans={q1:null,q2:null,q3:null,q4:null,q5:null,q6:{crumple:null,airbag:null,cage:null,sidebar:null}};
+let revealed=false;
+
+const Q_META=[
+  {
+    id:'q1',title:'題 1｜接尺反應時間與掉落距離',
+    opts:{a:'直尺掉落公分數越「少」，代表反應越快',b:'直尺掉落公分數越「多」，代表反應越快',c:'掉落距離跟反應時間無關，只跟手握力有關'},
+    correct:'a',
+    exp:'自由落體距離 d = ½gt²，掉落時間越短，直尺落下的距離 d 就越少。所以接住的位置越接近 0 cm，反應時間越短、反應越快！'
+  },
+  {
+    id:'q2',title:'題 2｜一般駕駛的反應時間與分心影響',
+    opts:{a:'約 0.05 秒；分心時幾乎不變',b:'約 0.7 秒；分心或疲勞可能拉長至 3 倍以上',c:'約 3.0 秒；分心時會縮短一半'},
+    correct:'b',
+    exp:'大多數駕駛對危險做出反應大約需要 0.7 秒；若疲勞、飲酒、使用藥物或滑手機分心，反應時間可能會拉長到 3 倍以上（超過 2 秒），在高速行駛時光反應期間就會滑出數十公尺！'
+  },
+  {
+    id:'q3',title:'題 3｜速度加倍與煞車距離的關係',
+    opts:{a:'變成 2 倍（與速度成正比）',b:'變成 4 倍（與速度的平方成正比）',c:'變成 8 倍（與速度的三次方成正比）'},
+    correct:'b',
+    exp:'動能 Ek = ½mv²，而煞車摩擦力作功 W = f·d = ½mv²，因此煞車距離 d 與速度的平方成正比（d ∝ v²）。速度加倍，煞車距離會變成 4 倍！超音速汽車 Bloodhound LSR 即使有減速傘，煞車距離仍高達約 7.2 公里。'
+  },
+  {
+    id:'q4',title:'題 4｜影響煞車距離的四大因素',
+    opts:{a:'輕型小車、低速、乾燥柏油路',b:'大型重車、高速、輪胎磨損或濕滑路面',c:'只要煞車踏板踩到底，所有車的煞車距離都一樣'},
+    correct:'b',
+    exp:'車重越大（動能越大）、車速越快（d ∝ v²）、輪胎／煞車磨損（摩擦力變小）、路面濕滑（摩擦力變小），都會大幅拉長煞車距離。'
+  },
+  {
+    id:'q5',title:'題 5｜潰縮區、安全帶與安全氣囊的共同物理原理',
+    opts:{a:'讓乘客的動量變化量 Δp 變成零',b:'拉長停止所需的時間 Δt，減緩動量變化速率，進而減少作用力',c:'縮短停止時間 Δt，讓碰撞越快結束越安全'},
+    correct:'b',
+    exp:'碰撞時車與乘客從高速減為靜止，動量變化量 Δp 固定（F·Δt = Δp）。安全帶（微幅伸展）、安全氣囊（瞬間充氣緩衝）與前後潰縮區（刻意變形）都是為了「拉長停止時間 Δt」，讓 F–t 圖變扁平，大幅降低峰值衝擊力！'
+  },
+  {
+    id:'q6',title:'題 6｜車體各部位設計配對（緩衝變形 vs 剛性保護）',
+    correct:{crumple:'soft',airbag:'soft',cage:'rigid',sidebar:'rigid'},
+    labels:{crumple:'車頭與車尾（潰縮區）',airbag:'安全氣囊與安全帶',cage:'乘員座艙鋼架（安全籠）',sidebar:'車門側撞桿／電池油箱框架'},
+    choiceName:{soft:'刻意變形／緩衝',rigid:'堅硬不可壓扁'},
+    exp:'現代汽車是「外軟內硬」：前後潰縮區、安全帶與安全氣囊負責在碰撞中變形緩衝、拉長停止時間 Δt；而乘員座艙鋼架、車門側撞桿與油箱／電池區則構成「安全籠」，必須極度堅硬不可壓扁，才能承受巨大力量並保留生存空間！'
+  }
+];
+
+function countAnswered(){
+  let n=0;
+  ['q1','q2','q3','q4','q5'].forEach(k=>{if(ans[k])n++});
+  if(Object.values(ans.q6).every(Boolean))n++;
+  return n;
+}
+function updateProgress(){
+  $('ansProgress').textContent=`${countAnswered()}/6`;
+}
+
+document.querySelectorAll('.q-box[data-qid]').forEach(box=>{
+  const qid=box.dataset.qid;
+  if(qid==='q6')return;
+  box.querySelectorAll('.opt-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      ans[qid]=btn.dataset.val;
+      box.querySelectorAll('.opt-btn').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+      $('note-'+qid).textContent=`已暫存你的預測（選項 ${btn.dataset.val.toUpperCase()}），稍後至「④ 最後對答案」揭曉`;
+      updateProgress();
+    };
+  });
+});
+
+$('matchList').querySelectorAll('.match-item').forEach(item=>{
+  const part=item.dataset.part;
+  item.querySelectorAll('button').forEach(btn=>{
+    btn.onclick=()=>{
+      ans.q6[part]=btn.dataset.choice;
+      item.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+      const left=Object.values(ans.q6).filter(v=>!v).length;
+      $('note-q6').textContent=left===0?'已完成 4 個部位配對！可前往「④ 最後對答案」揭曉':`已暫存，尚有 ${left} 個部位未配對`;
+      updateProgress();
+    };
+  });
+});
+
+/* ========== TAB 1: RULER REACTION LAB ========== */
+{
+const cv=$('rulerCv'),ctx=cv.getContext('2d');
+const COND={
+  normal:{name:'清醒專心',extra:0},
+  phone:{name:'滑手機分心',extra:0.42},
+  tired:{name:'疲勞／酒駕模擬',extra:0.65}
+};
+let cond='normal',state='idle',dropStart=0,waitT=null,animId=null,curCm=0,trialCount=0;
+const logs=[];
+
+$('condBtns').querySelectorAll('[data-cond]').forEach(b=>{
+  b.onclick=()=>{
+    cond=b.dataset.cond;
+    $('condBtns').querySelectorAll('[data-cond]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    drawRuler(0);
+  };
+});
+
+function drawRuler(cm){
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  // Subtle grid
+  ctx.strokeStyle='rgba(121,242,181,.08)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  // Catch line (hand reference)
+  const handY=210;
+  ctx.strokeStyle='#4fd1c5';ctx.setLineDash([6,6]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(110,handY);ctx.lineTo(530,handY);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#4fd1c5';ctx.font='600 13px sans-serif';ctx.fillText('基準接尺線（0 cm 起點）',118,handY-8);
+
+  // Ruler body (1 cm = 4.2 px, 0..50 cm)
+  const rx=290,rw=58,pxPerCm=4.2;
+  const zeroY=handY+cm*pxPerCm;
+  const topY=zeroY-55*pxPerCm;
+  ctx.fillStyle='#f0a93b';ctx.strokeStyle='#b45309';ctx.lineWidth=2;
+  ctx.fillRect(rx,topY,rw,55*pxPerCm);ctx.strokeRect(rx,topY,rw,55*pxPerCm);
+
+  // Ruler ticks
+  ctx.fillStyle='#2a1900';ctx.strokeStyle='#2a1900';ctx.font='700 11px ui-monospace,monospace';
+  for(let c=0;c<=50;c+=2){
+    const y=zeroY-c*pxPerCm;
+    if(y<0||y>H)continue;
+    const len=(c%10===0)?18:(c%5===0?12:7);
+    ctx.beginPath();ctx.moveTo(rx,y);ctx.lineTo(rx+len,y);ctx.stroke();
+    if(c%10===0) ctx.fillText(c+'cm',rx+22,y+4);
+  }
+
+  // Hand icon on right side
+  const pinched=(state==='caught');
+  ctx.fillStyle=pinched?'#79f2b5':'#e6f2eb';
+  ctx.beginPath();ctx.roundRect(rx+rw+(pinched?-6:12),handY-16,64,32,12);ctx.fill();
+  ctx.fillStyle='#0b221a';ctx.font='700 13px sans-serif';
+  ctx.fillText(pinched?'抓住了!':'準備中',rx+rw+(pinched?4:20),handY+5);
+
+  // Status banner
+  ctx.fillStyle='#c9ddd3';ctx.font='700 15px sans-serif';
+  let statusTxt='狀態：等待開始（'+COND[cond].name+'）';
+  if(state==='waiting')statusTxt='請盯緊直尺… 隨時會落下！';
+  else if(state==='falling')statusTxt='快接住！！（按空白鍵或點擊按鈕）';
+  else if(state==='missed')statusTxt='直尺掉下去了！再試一次吧';
+  else if(state==='caught')statusTxt=`成功接住！掉落 ${cm.toFixed(1)} cm`;
+  ctx.fillText(statusTxt,20,28);
+}
+
+function stopLoop(){clearTimeout(waitT);cancelAnimationFrame(animId)}
+function startDrop(){
+  stopLoop();
+  state='waiting';curCm=0;
+  $('rCatchBtn').disabled=false;
+  $('rHint').textContent='直尺即將在無預警情況下落下，請勿搶跑！';
+  drawRuler(0);
+  const delay=1100+Math.random()*2200;
+  waitT=setTimeout(()=>{
+    state='falling';
+    dropStart=performance.now();
+    function tick(now){
+      if(state!=='falling')return;
+      const t=(now-dropStart)/1000;
+      curCm=0.5*980*t*t;
+      if(curCm>62){
+        state='missed';$('rCatchBtn').disabled=true;
+        $('rHint').textContent='太慢了，直尺已經掉出範圍！按下「準備放尺」再試一次。';
+        drawRuler(62);return;
+      }
+      drawRuler(curCm);
+      animId=requestAnimationFrame(tick);
+    }
+    animId=requestAnimationFrame(tick);
+  },delay);
+}
+
+function catchRuler(){
+  if(state==='waiting'){
+    stopLoop();state='idle';$('rCatchBtn').disabled=true;
+    $('rHint').textContent='搶跑了！請等直尺真的開始落下再按。';
+    drawRuler(0);return;
+  }
+  if(state!=='falling')return;
+  const rawT=(performance.now()-dropStart)/1000;
+  const totalT=rawT+COND[cond].extra;
+  const effCm=Math.min(0.5*980*totalT*totalT,999);
+  state='caught';cancelAnimationFrame(animId);$('rCatchBtn').disabled=true;
+  const carDist=(20*totalT); // 72 km/h = 20 m/s
+  $('rDist').textContent=effCm.toFixed(1)+' cm';
+  $('rTime').textContent=totalT.toFixed(2)+' s';
+  $('rCarDist').textContent=carDist.toFixed(1)+' m';
+  $('rHint').textContent=COND[cond].extra>0
+    ?`模擬「${COND[cond].name}」加入額外分心延遲：反應時間拉長到 ${totalT.toFixed(2)} 秒，車子還沒踩煞車就先衝出 ${carDist.toFixed(1)} 公尺！`
+    :`你花了 ${totalT.toFixed(2)} 秒接住直尺！換成「滑手機分心」再測一次看看差異。`;
+  drawRuler(Math.min(effCm,55));
+  trialCount++;
+  logs.unshift({n:trialCount,c:COND[cond].name,d:effCm.toFixed(1)+' cm',t:totalT.toFixed(2)+' s',m:carDist.toFixed(1)+' m'});
+  if(logs.length>5)logs.pop();
+  $('rLog').innerHTML=logs.map(x=>`<tr><td>${x.n}</td><td style="font-family:inherit">${x.c}</td><td>${x.d}</td><td>${x.t}</td><td>${x.m}</td></tr>`).join('');
+}
+
+$('rStartBtn').onclick=startDrop;
+$('rCatchBtn').onclick=catchRuler;
+document.addEventListener('keydown',e=>{
+  if(activeTab!=='react')return;
+  if(e.code==='Space'&&e.target.tagName!=='INPUT'){
+    e.preventDefault();
+    if(state==='waiting'||state==='falling') catchRuler();
+    else startDrop();
+  }
+});
+drawRuler(0);
+}
+
+/* ========== TAB 2: BRAKING DISTANCE LAB ========== */
+{
+const cv=$('brakeCv'),ctx=cv.getContext('2d');
+const VEH={
+  car:{name:'小汽車',massFactor:1.0,color:'#f0a93b',w:48},
+  truck:{name:'大貨車',massFactor:1.35,color:'#ef4444',w:72},
+  sport:{name:'跑車',massFactor:0.9,color:'#a855f7',w:48}
+};
+const ROAD={
+  dry:{name:'乾燥良好',mu:0.75},
+  worn:{name:'輪胎磨損',mu:0.48},
+  wet:{name:'濕滑路面',mu:0.32}
+};
+let veh='car',road='dry',vKmh=50,animId=null;
+const bLogs=[];
+
+document.querySelectorAll('[data-veh]').forEach(b=>{
+  b.onclick=()=>{
+    veh=b.dataset.veh;
+    document.querySelectorAll('[data-veh]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    drawTrack(0,0,0);
+  };
+});
+document.querySelectorAll('[data-road]').forEach(b=>{
+  b.onclick=()=>{
+    road=b.dataset.road;
+    document.querySelectorAll('[data-road]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    drawTrack(0,0,0);
+  };
+});
+$('bSpeed').oninput=e=>{
+  vKmh=+e.target.value;
+  $('bSpeedLbl').textContent=`${vKmh} km/h`;
+};
+
+function calcDistances(){
+  const vMs=vKmh/3.6;
+  const tReact=0.7;
+  const dReact=vMs*tReact;
+  const aBrake=ROAD[road].mu*9.8/VEH[veh].massFactor;
+  const dBrake=(vMs*vMs)/(2*aBrake);
+  return {dReact,dBrake,dTotal:dReact+dBrake};
+}
+
+function drawTrack(curDist,dReact,dBrake){
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const maxScale=Math.max(120,Math.ceil((dReact+dBrake+20)/20)*20);
+  const x0=44,usableW=W-80;
+  const toX=m=>x0+(m/maxScale)*usableW;
+
+  // Road surface
+  ctx.fillStyle=road==='wet'?'#152c36':'#1a2b25';
+  ctx.fillRect(0,118,W,66);
+  ctx.strokeStyle='rgba(255,255,255,.2)';ctx.setLineDash([14,12]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,151);ctx.lineTo(W,151);ctx.stroke();ctx.setLineDash([]);
+
+  // Ruler markers along bottom
+  ctx.fillStyle='#8db4a3';ctx.font='600 11px ui-monospace,monospace';
+  const step=maxScale<=140?20:50;
+  for(let m=0;m<=maxScale;m+=step){
+    const x=toX(m);
+    ctx.fillRect(x,184,1,8);
+    ctx.fillText(m+'m',x-10,206);
+  }
+
+  // Colored bars for reaction & braking distance
+  if(curDist>0){
+    const rEnd=Math.min(curDist,dReact);
+    ctx.fillStyle='rgba(240,169,59,.45)';
+    ctx.fillRect(x0,122,toX(rEnd)-x0,58);
+    if(curDist>dReact){
+      ctx.fillStyle='rgba(79,209,197,.45)';
+      ctx.fillRect(toX(dReact),122,toX(curDist)-toX(dReact),58);
+    }
+  }
+
+  // Start sign
+  ctx.strokeStyle='#f0a93b';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x0,92);ctx.lineTo(x0,184);ctx.stroke();
+  ctx.fillStyle='#f0a93b';ctx.font='700 12px sans-serif';ctx.fillText('發現危險',x0-22,84);
+
+  // Car body
+  const cx=toX(curDist),cw=VEH[veh].w;
+  ctx.fillStyle=VEH[veh].color;
+  ctx.beginPath();ctx.roundRect(cx-cw,128,cw,26,6);ctx.fill();
+  ctx.fillStyle='#091e17';
+  ctx.beginPath();ctx.arc(cx-cw+11,156,6,0,Math.PI*2);ctx.arc(cx-11,156,6,0,Math.PI*2);ctx.fill();
+
+  // Legend top
+  ctx.fillStyle='#f0a93b';ctx.fillRect(20,16,12,12);
+  ctx.fillStyle='#e6f2eb';ctx.font='600 13px sans-serif';ctx.fillText('橘色：反應距離（尚未踩煞車）',38,27);
+  ctx.fillStyle='#4fd1c5';ctx.fillRect(245,16,12,12);
+  ctx.fillStyle='#e6f2eb';ctx.fillText('青色：煞車距離（踩下煞車滑行）',263,27);
+}
+
+$('bRunBtn').onclick=()=>{
+  cancelAnimationFrame(animId);
+  const {dReact,dBrake,dTotal}=calcDistances();
+  const dur=1300,t0=performance.now();
+  function tick(now){
+    const p=Math.min(1,(now-t0)/dur);
+    const eased=1-Math.pow(1-p,2.2);
+    const cur=dTotal*eased;
+    drawTrack(cur,dReact,dBrake);
+    $('bReactD').textContent=Math.min(cur,dReact).toFixed(1)+' m';
+    $('bBrakeD').textContent=Math.max(0,cur-dReact).toFixed(1)+' m';
+    $('bTotalD').textContent=cur.toFixed(1)+' m';
+    if(p<1){animId=requestAnimationFrame(tick)}
+    else{
+      bLogs.unshift({
+        v:VEH[veh].name,r:ROAD[road].name,s:vKmh+' km/h',
+        dr:dReact.toFixed(1)+' m',db:dBrake.toFixed(1)+' m',dt:dTotal.toFixed(1)+' m'
+      });
+      if(bLogs.length>6)bLogs.pop();
+      $('bLog').innerHTML=bLogs.map(x=>`<tr><td style="font-family:inherit">${x.v}</td><td style="font-family:inherit">${x.r}</td><td>${x.s}</td><td>${x.dr}</td><td style="color:var(--cy);font-weight:700">${x.db}</td><td>${x.dt}</td></tr>`).join('');
+    }
+  }
+  animId=requestAnimationFrame(tick);
+};
+$('bClearBtn').onclick=()=>{
+  bLogs.length=0;
+  $('bLog').innerHTML='<tr><td colspan="6" style="color:var(--mut);font-family:inherit">已清除紀錄，請重新測試。</td></tr>';
+  $('bReactD').textContent='-- m';$('bBrakeD').textContent='-- m';$('bTotalD').textContent='-- m';
+  drawTrack(0,0,0);
+};
+drawTrack(0,0,0);
+}
+
+/* ========== TAB 3: CRASH TEST & SAFETY CAGE ========== */
+{
+const cv=$('crashCv'),ctx=cv.getContext('2d');
+const feat={crumple:true,belt:true,airbag:true,cage:true};
+let animId=null,prog=0;
+
+function syncFeatButtons(){
+  Object.keys(feat).forEach(k=>{
+    const el=$('ft-'+k);
+    el.setAttribute('aria-pressed',String(feat[k]));
+    el.querySelector('.pill-state').textContent=feat[k]?'ON':'OFF';
+  });
+}
+Object.keys(feat).forEach(k=>{
+  $('ft-'+k).onclick=()=>{feat[k]=!feat[k];syncFeatButtons();drawCrash(0)};
+});
+$('cNoneBtn').onclick=()=>{Object.keys(feat).forEach(k=>feat[k]=false);syncFeatButtons();drawCrash(0)};
+$('cAllBtn').onclick=()=>{Object.keys(feat).forEach(k=>feat[k]=true);syncFeatButtons();drawCrash(0)};
+
+function getMetrics(){
+  // Fixed impulse Δp = m*v (say 70 kg passenger at 18 m/s => 1260 N·s)
+  let dtMs=22;
+  if(feat.crumple) dtMs+=55;
+  if(feat.belt) dtMs+=30;
+  if(feat.airbag) dtMs+=35;
+  // Peak force ≈ 2 * Δp / Δt (triangular pulse)
+  const peakKn=(2*1260)/(dtMs/1000)/1000;
+  return {dtMs,peakKn,cageOk:feat.cage};
+}
+
+function drawCrash(p){
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const {dtMs,peakKn,cageOk}=getMetrics();
+
+  // Left half: Crash test animation (x: 0..380)
+  const wallX=64;
+  // Concrete wall
+  ctx.fillStyle='#475569';ctx.fillRect(wallX-34,60,34,195);
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;ctx.strokeRect(wallX-34,60,34,195);
+  ctx.fillStyle='#cbd5e1';ctx.font='700 12px sans-serif';ctx.fillText('剛性牆',wallX-32,50);
+  // Ground
+  ctx.strokeStyle='#2f6a54';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(10,255);ctx.lineTo(375,255);ctx.stroke();
+
+  // Approach (p: 0..0.45), Impact & crumple (p: 0.45..1.0)
+  const hitP=Math.max(0,(p-0.45)/0.55);
+  const approach=Math.min(1,p/0.45);
+  const startCarX=200,contactX=wallX+2;
+  const frontX=startCarX-(startCarX-contactX)*approach;
+
+  const crumpleAmt=feat.crumple?(hitP*34):(hitP*5);
+  const cabinCrush=(!feat.cage)?(hitP*26):0;
+  const hoodLen=52-crumpleAmt;
+  const cabinLen=96-cabinCrush;
+  const rearLen=34;
+  const carY=172;
+
+  // Rear + Cabin + Hood
+  // Hood (crumple zone)
+  ctx.fillStyle='#eab308';
+  ctx.fillRect(frontX,carY+22,hoodLen,44);
+  if(feat.crumple&&hitP>0.1){
+    ctx.strokeStyle='#713f12';ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(frontX+6,carY+24);ctx.lineTo(frontX+14,carY+42);ctx.lineTo(frontX+8,carY+64);
+    ctx.stroke();
+  }
+  // Cabin
+  const cabX=frontX+hoodLen;
+  ctx.fillStyle='#facc15';
+  ctx.fillRect(cabX,carY-14,cabinLen,80);
+  // Window cutout
+  ctx.fillStyle='#0c291f';
+  ctx.fillRect(cabX+10,carY-4,cabinLen-20,34);
+  // Safety cage highlight
+  if(feat.cage){
+    ctx.strokeStyle='#c084fc';ctx.lineWidth=4;
+    ctx.strokeRect(cabX,carY-14,cabinLen,80);
+    // Side impact bar
+    ctx.beginPath();ctx.moveTo(cabX+8,carY+44);ctx.lineTo(cabX+cabinLen-8,carY+44);ctx.stroke();
+  }
+  // Rear
+  ctx.fillStyle='#eab308';
+  ctx.fillRect(cabX+cabinLen,carY+14,rearLen,52);
+
+  // Dummy inside cabin
+  const dummyBaseX=cabX+cabinLen*0.58;
+  const lunge=feat.belt?(hitP*12):(hitP*36);
+  const dx=Math.max(cabX+14,dummyBaseX-lunge);
+  // Body & Head
+  ctx.fillStyle='#f0a93b';
+  ctx.beginPath();ctx.arc(dx,carY+8,9,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#f0a93b';ctx.lineWidth=5;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(dx+4,carY+18);ctx.lineTo(dummyBaseX+6,carY+44);ctx.stroke();
+
+  // Seatbelt strap
+  if(feat.belt){
+    ctx.strokeStyle='#ef4444';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(dummyBaseX+12,carY+12);ctx.lineTo(dx+2,carY+34);ctx.stroke();
+  }
+  // Airbag deployment
+  if(feat.airbag&&hitP>0.15){
+    const r=Math.min(16,hitP*24);
+    ctx.fillStyle='rgba(255,255,255,.92)';
+    ctx.beginPath();ctx.arc(cabX+16,carY+14,r,0,Math.PI*2);ctx.fill();
+  }
+
+  // Wheels
+  ctx.fillStyle='#1e293b';ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;
+  [frontX+Math.max(18,hoodLen*0.55),cabX+cabinLen+12].forEach(wx=>{
+    ctx.beginPath();ctx.arc(wx,carY+68,15,0,Math.PI*2);ctx.fill();ctx.stroke();
+  });
+
+  ctx.fillStyle='#c9ddd3';ctx.font='700 13px sans-serif';
+  ctx.fillText(feat.cage?'紫線：剛性安全籠（保護座艙不壓扁）':'⚠️ 無安全籠：座艙遭受擠壓變形！',16,288);
+
+  // Right half: Live F-t curve (x: 396..645)
+  const gx=408,gy=44,gw=228,gh=195;
+  ctx.fillStyle='#061610';ctx.fillRect(gx,gy,gw,gh);
+  ctx.strokeStyle='#2f6a54';ctx.lineWidth=1.5;ctx.strokeRect(gx,gy,gw,gh);
+  ctx.fillStyle='#8db4a3';ctx.font='700 12px sans-serif';
+  ctx.fillText('衝擊力 F (kN)',gx+6,gy-10);
+  ctx.fillText('時間 t (ms) →',gx+gw-76,gy+gh+18);
+
+  // Danger threshold line (45 kN)
+  const maxF=130,maxT=160;
+  const dangerY=gy+gh-(45/maxF)*gh;
+  ctx.strokeStyle='rgba(239,68,68,.55)';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(gx,dangerY);ctx.lineTo(gx+gw,dangerY);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#fca5a5';ctx.font='600 11px sans-serif';ctx.fillText('重傷警戒線',gx+gw-62,dangerY-4);
+
+  // Draw F-t pulse proportional to hitP
+  if(hitP>0){
+    const peakH=Math.min(gh-8,(peakKn/maxF)*gh);
+    const pulseW=(dtMs/maxT)*(gw-20);
+    const xStart=gx+12;
+    const xEnd=xStart+pulseW*hitP;
+    ctx.beginPath();
+    ctx.moveTo(xStart,gy+gh);
+    for(let x=xStart;x<=xEnd;x+=2){
+      const u=(x-xStart)/pulseW;
+      const val=Math.sin(Math.PI*Math.min(1,u));
+      ctx.lineTo(x,gy+gh-val*peakH);
+    }
+    ctx.lineTo(xEnd,gy+gh);ctx.closePath();
+    ctx.fillStyle=peakKn>45?'rgba(239,68,68,.35)':'rgba(121,242,181,.32)';ctx.fill();
+    ctx.strokeStyle=peakKn>45?'#ef4444':'#79f2b5';ctx.lineWidth=2.5;ctx.stroke();
+  }
+  ctx.fillStyle='#c9ddd3';ctx.font='600 11.5px sans-serif';
+  ctx.fillText('面積 = 動量變化 Δp（固定）',gx+8,gy+18);
+}
+
+$('cRunBtn').onclick=()=>{
+  cancelAnimationFrame(animId);
+  const {dtMs,peakKn,cageOk}=getMetrics();
+  const dur=1500,t0=performance.now();
+  function tick(now){
+    prog=Math.min(1,(now-t0)/dur);
+    drawCrash(prog);
+    if(prog<1){animId=requestAnimationFrame(tick)}
+    else{
+      $('cDt').textContent=dtMs+' ms';
+      $('cForce').textContent=peakKn.toFixed(1)+' kN';
+      $('cForce').style.color=peakKn>45?'#f87171':'#79f2b5';
+      $('cSpace').textContent=cageOk?'完整保留':'受壓縮！';
+      $('cSpace').style.color=cageOk?'#79f2b5':'#f87171';
+    }
+  }
+  animId=requestAnimationFrame(tick);
+};
+$('cResetBtn').onclick=()=>{
+  cancelAnimationFrame(animId);prog=0;drawCrash(0);
+  $('cDt').textContent='-- ms';$('cForce').textContent='-- kN';$('cForce').style.color='';
+  $('cSpace').textContent='待測試';$('cSpace').style.color='';
+};
+syncFeatButtons();
+drawCrash(0);
+}
+
+/* ========== TAB 4: FINAL ANSWER CHECK ========== */
+function isCorrect(q){
+  if(q.id==='q6'){
+    return Object.keys(q.correct).every(k=>ans.q6[k]===q.correct[k]);
+  }
+  return ans[q.id]===q.correct;
+}
+function isAnswered(q){
+  if(q.id==='q6') return Object.values(ans.q6).every(Boolean);
+  return !!ans[q.id];
+}
+
+function renderReview(){
+  const answered=countAnswered();
+  let score=0;
+  const html=Q_META.map(q=>{
+    const done=isAnswered(q);
+    const ok=revealed&&done&&isCorrect(q);
+    if(ok)score++;
+    let userText='';
+    if(q.id==='q6'){
+      userText=Object.keys(q.labels).map(k=>{
+        const ch=ans.q6[k];
+        return `<div>• ${q.labels[k]}：<strong>${ch?q.choiceName[ch]:'未作答'}</strong>${revealed?`（正確：${q.choiceName[q.correct[k]]}）`:''}</div>`;
+      }).join('');
+    }else{
+      userText=`<div>你的預測：<strong>${ans[q.id]?`${ans[q.id].toUpperCase()}. ${q.opts[ans[q.id]]}`:'尚未作答'}</strong></div>`;
+      if(revealed) userText+=`<div style="margin-top:4px;color:var(--ok-ink)">正確答案：<strong>${q.correct.toUpperCase()}. ${q.opts[q.correct]}</strong></div>`;
+    }
+    const cls=revealed?(ok?'correct':'wrong'):'';
+    const badge=revealed
+      ?(ok?'<span class="rev-badge ok">✓ 答對了</span>':'<span class="rev-badge bad">✕ 再檢查看看</span>')
+      :(done?'<span class="rev-badge wait">已鎖定，待揭曉</span>':'<span class="rev-badge wait">尚未作答</span>');
+    return `<article class="review-card ${cls}">
+      <div class="rev-head"><strong>${q.title}</strong>${badge}</div>
+      <div style="font-size:14.5px;color:var(--mut)">${userText}</div>
+      ${revealed?`<div class="rev-exp"><strong>📖 課本重點解析：</strong>${q.exp}</div>`:''}
+    </article>`;
+  }).join('');
+  $('reviewContainer').innerHTML=html;
+  if(revealed){
+    $('scoreNum').textContent=`${score} / 6`;
+    $('chkTitle').textContent=score===6?'🎉 太棒了！全部答對，完全掌握汽車安全物理！':`📊 對答案完成：答對 ${score} / 6 題`;
+    $('chkSub').textContent='對照下方每題的解析，也可以回到前面三個模擬實驗室重新驗證！';
+  }else{
+    $('scoreNum').textContent=`${answered} / 6 已作答`;
+    $('chkTitle').textContent='📋 準備好對答案了嗎？';
+    $('chkSub').textContent=answered<6?`目前已完成 ${answered}/6 題，你可以先回前面關卡完成預測，或直接按下「揭曉答案與詳解」。`:'6 題預測與配對皆已鎖定！按下「揭曉答案與詳解」來驗收你的探究成果。';
+  }
+}
+
+$('revealAllBtn').onclick=()=>{revealed=true;renderReview()};
+$('resetAllBtn').onclick=()=>{
+  revealed=false;
+  ['q1','q2','q3','q4','q5'].forEach(k=>{
+    ans[k]=null;
+    const box=document.querySelector(`.q-box[data-qid="${k}"]`);
+    if(box)box.querySelectorAll('.opt-btn').forEach(b=>b.setAttribute('aria-pressed','false'));
+    $('note-'+k).textContent='尚未作答';
+  });
+  Object.keys(ans.q6).forEach(k=>ans.q6[k]=null);
+  $('matchList').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  $('note-q6').textContent='尚有 4 個部位未配對';
+  updateProgress();
+  renderReview();
+};
+
+document.addEventListener('keydown',e=>{
+  const tg=e.target.tagName;
+  if(tg==='INPUT'||tg==='TEXTAREA')return;
+  if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    e.preventDefault();toggleFullscreen();
+  }
+});
+updateProgress();
+renderReview();
+</script>
+</body>
+</html>
