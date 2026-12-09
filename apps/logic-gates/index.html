@@ -2,343 +2,118 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LOGIC 數位邏輯閘與 CPU 晶片實驗室 | Physics Lab</title>
-<meta name="description" content="互動教學實驗室：完整涵蓋 AND、OR、NOT、NAND、NOR、XOR、XNOR 七大邏輯閘，支援簡化符號與 NPN 電晶體電路模式切換、互動填寫真值表最後對答案，並銜接 8 位元 CPU 綠色電路板演示。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晶片邏輯教室 | Physics Lab</title>
 <link rel="icon" href="../../assets/img/apps/logic-gates.svg" type="image/svg+xml">
+<meta name="claude:search" content="兩個分頁的互動教學頁。第一頁是邏輯閘實驗室：AND、OR、NOT、NAND、NOR、XOR、XNOR 七張卡片，按輸入開關觀察燈，自己填真值表並檢查，填對才揭曉規則，可切換成 NPN 電晶體電路圖。第二頁選一個英文字母和一種運算，分五步看字母變成 8 個位元、配上固定位元、送進 8 個並排的 AND、OR 或 XOR 邏輯閘，最後點亮 LED 並在點陣螢幕顯示新字母。可切換成電路版，每一欄畫成兩顆 NPN 電晶體串聯或並聯，看電流流動。外觀像綠色電路板，銅橘、青色、綠光分別代表字母、固定位元與結果。適合高中半導體與邏輯閘入門課投影。">
 <style>
-:root{
-  color-scheme:light dark;
-  --bg:light-dark(#eef2ec,#0b1411);
-  --ink:light-dark(#13201a,#e4eee8);
-  --mut:light-dark(#4a5c53,#9db3a8);
-  --card:light-dark(#ffffff,#13201b);
-  --subcard:light-dark(#f6f9f7,#0d1914);
-  --line:light-dark(#cdd8d1,#25352e);
-  --line-soft:light-dark(#e3ebe6,#1c2b24);
-  --board:#11372b;
-  --cu:#f0a93b;
-  --cy:#4fd1c5;
-  --gr:#79f2b5;
-  --cuInk:#2a1900;
-  --on-bg:light-dark(#dcfce7,#113825);
-  --on-border:light-dark(#22c55e,#4ade80);
-  --on-ink:light-dark(#15803d,#79f2b5);
-  --bad-bg:light-dark(#fee2e2,#3b1518);
-  --bad-border:light-dark(#ef4444,#f87171);
-  --bad-ink:light-dark(#b91c1c,#fca5a5);
-  --off-bg:light-dark(#f1f5f9,#16241e);
-  --off-border:light-dark(#cbd5e1,#2d4238);
-  --off-ink:light-dark(#64748b,#7d978b);
-  --wire-off:light-dark(#cbd5e1,#2c4439);
-  --wire-on:light-dark(#22c55e,#4ade80);
-  --bulb-off:light-dark(#e2e8f0,#1c2e26);
-  --gate-fill:light-dark(#ffffff,#0f1e18);
-  --topbar-bg:light-dark(rgba(255,255,255,.88),rgba(14,27,22,.9));
-}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: 課堂投影用，一眼看懂、有點興奮
+   IDEA: 一塊綠色電路板，8 條並排的訊號道，訊號往下流、燈一顆顆亮起
+   PICTURE: 鍵盤點陣 → 8 欄（輸入對、邏輯閘或電晶體、LED、結果）→ 螢幕點陣
+   COLOUR and TYPE: PCB 綠底；字母＝銅橘、固定位元＝青、結果＝綠光；系統中文黑體＋等寬數字
+   LAYOUT: 標題與三組選擇 → 鍵盤｜電路板｜螢幕 → 大字說明與播放鍵 → 教學註記 */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ec,#0b1411);--ink:light-dark(#13201a,#e4eee8);--mut:light-dark(#4a5c53,#9db3a8);--card:light-dark(#fff,#13201b);--line:light-dark(#cdd8d1,#25352e);--board:#11372b;--cu:#f0a93b;--cy:#4fd1c5;--gr:#79f2b5;--cuInk:#2a1900}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{
-  margin:0;
-  background:var(--bg);
-  color:var(--ink);
-  font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
-  overflow-x:clip;
-  min-height:100vh;
-}
-body.tab-cpu{padding-bottom:230px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="lab">
+<style>
+.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(4vw,16px)}
+.home{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+.home:hover{border-color:var(--cu)}
+.brand{font-weight:800;font-size:17px;margin-right:auto}
+.fsbtn{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
+.fsbtn:hover{border-color:var(--cu)}
+body.is-fs .home{display:none}
+body.is-fs .top .wrap,body.is-fs .wrap{max-width:100%}
+.fstoast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:80;background:rgba(14,46,36,.96);color:#ffd58a;border:1px solid #2f6a54;border-radius:12px;padding:10px 18px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.fstoast:empty{display:none}
+.tabs{display:flex;gap:6px}
+.tabs a{min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:10px;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);font-size:15px}
+.tabs a[aria-current=page]{background:var(--board);color:#e6f2eb;border-color:var(--board);font-weight:700}
+.view{display:none}
+body[data-view=lab] #v-lab,body[data-view=letter] #v-letter{display:block}
+body[data-view=lab] .dock{display:none}
+body[data-view=lab]{padding-bottom:0}
+@media(max-width:600px){.brand{width:100%}.tabs a{padding:0 12px;font-size:14px}}
+</style>
+<nav class="top" aria-label="分頁"><div class="wrap" style="max-width:1240px;margin:0 auto">
+<a class="home" href="../index.html" title="回 Physics Lab">← Physics Lab</a>
+<span class="brand">晶片邏輯教室</span>
+<div class="tabs"><a href="#lab" id="tabLab">① 邏輯閘實驗室</a><a href="#letter" id="tabLetter">② 字母的旅程</a></div>
+<div class="seg" id="mode" role="group" aria-label="畫面"><button data-m="s">簡化版</button><button data-m="c">電路版</button></div>
+<button class="fsbtn" id="topFs" aria-label="全螢幕（F）" title="全螢幕（F）">⛶ 全螢幕</button>
+</div></nav>
 
-/* Topbar */
-.topbar{
-  position:sticky;top:0;z-index:40;
-  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-  padding:10px max(4vw,16px);
-  background:var(--topbar-bg);
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
-  border-bottom:1px solid var(--line);
-}
-.topbar-inner{
-  max-width:1280px;width:100%;margin:0 auto;
-  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-}
-.home-link{
-  display:inline-flex;align-items:center;gap:6px;
-  min-height:38px;padding:0 12px;border-radius:10px;
-  border:1px solid var(--line);background:var(--card);
-  color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;
-  transition:border-color .2s,background .2s;
-}
-.home-link:hover{border-color:var(--cu)}
-.brand-title{
-  font-size:16px;font-weight:800;margin:0;letter-spacing:.01em;
-  display:flex;align-items:center;gap:8px;
-}
-.brand-badge{
-  font:700 11px ui-monospace,Menlo,Consolas,monospace;
-  padding:2px 7px;border-radius:6px;
-  background:var(--board);color:var(--gr);letter-spacing:.06em;
-}
-.main-tabs{
-  display:inline-flex;gap:4px;padding:3px;
-  border-radius:12px;border:1px solid var(--line);background:var(--subcard);
-  margin-left:auto;
-}
-.main-tabs button{
-  min-height:38px;padding:0 14px;border:0;border-radius:9px;
-  background:transparent;color:var(--mut);font-size:14px;font-weight:600;
-  transition:background .2s,color .2s;
-}
-.main-tabs button:hover{color:var(--ink)}
-.main-tabs button[aria-selected=true]{
-  background:var(--board);color:#e6f2eb;
-  box-shadow:0 2px 6px rgba(0,0,0,.15);
-}
-.top-actions{display:flex;align-items:center;gap:6px}
-.icon-btn{
-  min-height:38px;padding:0 11px;border-radius:10px;
-  border:1px solid var(--line);background:var(--card);
-  font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;
-}
-.icon-btn:hover{border-color:var(--cu)}
+<div class="view" id="v-lab">
+<style>
+.lgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.ghead{grid-column:1/-1;font-size:18px;margin:14px 0 -6px;color:var(--mut);font-weight:700}
+.ghead:first-child{margin-top:0}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:10px}
+.gcard header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.gcard h2{font-size:clamp(22px,2.4vw,28px);margin:0;line-height:1.1}
+.gcard h2 small{font-size:15px;font-weight:500;color:var(--mut);margin-left:6px}
+.rule{font-size:16px;font-weight:700;color:light-dark(#9a5a00,#f0a93b)}
+.gbody{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px;align-items:center}
+.gfig{background:var(--board);border-radius:14px;padding:8px;background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);background-size:16px 16px}
+.gfig svg{display:block;width:100%;height:auto}
+.gout{color:#e6f2eb;font-size:15px;text-align:center;padding:2px 0 4px}
+.gout b{font:700 22px ui-monospace,Menlo,monospace;color:#8db4a3}
+.gout.on b{color:var(--gr)}
+.inbtn{cursor:pointer}.inbtn:focus{outline:none}.inbtn:focus-visible circle{stroke:#fff;stroke-width:3}
+table.tt{border-collapse:collapse;width:100%;font:15px ui-monospace,Menlo,monospace;text-align:center}
+.tt th{font:500 13px system-ui,sans-serif;color:var(--mut);padding:6px 4px;border-bottom:1px solid var(--line)}
+.tt td{padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.tt tr.hit td{background:light-dark(#dff7ea,#14402f);font-weight:700}
+.tt td.o{color:light-dark(#11804f,#79f2b5)}
+.life{margin:0;font-size:14.5px;color:var(--mut)}
+.rule.lock{color:var(--mut);font-weight:500;font-size:14.5px}
+.oc{min-width:44px;min-height:36px;border-radius:8px;border:1.5px dashed var(--line);background:var(--card);font:700 16px ui-monospace,Menlo,monospace;color:var(--ink)}
+.oc.f{border-style:solid;border-color:light-dark(#9fb5aa,#3f5c50)}
+.oc.ok{border-color:#2fa36b;background:light-dark(#e3f7ec,#123a29)}
+.oc.bad{border-color:#d0453b;background:light-dark(#fde8e6,#3a1714)}
+.chk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.chk button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.chk button.go{background:var(--cu);border-color:var(--cu);color:var(--cuInk);font-weight:700}
+.msg{font-size:14px;margin:6px 0 0;min-height:1.4em}
+.msg.good{color:light-dark(#11804f,#79f2b5);font-weight:700}.msg.warn{color:light-dark(#b2382e,#ff9b8f)}
+.gcard.solved{border-color:light-dark(#7fcfa6,#2f7a57)}
+.badge{font-size:12.5px;padding:2px 10px;border-radius:99px;background:light-dark(#e3f7ec,#123a29);color:light-dark(#11804f,#79f2b5);font-weight:700}
+.prog{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+#prog{font-weight:800;font-size:18px;margin-right:6px}
+.mini2{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;color:var(--mut)}
+.life b{color:var(--ink);font-weight:500}
+.cnote{margin:0;font-size:14.5px;color:var(--ink)}
+.next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;background:var(--board);color:#e6f2eb;border-radius:16px;padding:18px 22px}
+.next p{margin:0;font-size:17px}
+.next a{min-height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:12px;background:var(--cu);color:var(--cuInk);font-weight:700;text-decoration:none}
+@media(max-width:980px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.gbody{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band hero" style="padding-bottom:10px"><div class="wrap">
+<h1>七種邏輯閘，自己破解</h1>
+<p>按左邊的圓形開關（0／1）觀察燈亮不亮，把結果填進真值表（點「?」切換 0／1），再按「檢查」。全部填對，才會揭曉這個閘的規則。</p>
+<div class="prog"><span id="prog">已破解 0 / 7</span><button class="mini2" id="revealAll">老師：全部揭曉</button><button class="mini2" id="clearAll">全部重來</button></div>
+</div></section>
+<section class="band" style="padding-top:8px"><div class="wrap">
+<div class="lgrid" id="lgrid"></div>
+<div class="next"><p>會了這些閘，就能拿它們來處理一個字母。</p><a href="#letter">下一站：字母的旅程 →</a></div>
+</div></section>
+</div>
 
-.view-panel[hidden]{display:none!important}
-.band{padding:clamp(18px,3vw,32px) max(4vw,16px)}
-.wrap{max-width:1280px;margin:0 auto}
+<div class="view" id="v-letter">
 
-/* Fullscreen projection layout (both tabs) */
-body.is-fs .topbar{padding:6px 16px}
-body.is-fs .topbar-inner,
-body.is-fs .wrap{max-width:100%}
-body.is-fs .home-link{display:none}
-body.is-fs .band{padding:10px 18px}
-body.is-fs #view-gates .lab-hero{margin-bottom:10px}
-body.is-fs #view-gates .lab-hero h1{font-size:clamp(22px,2.4vw,30px);margin-bottom:2px}
-body.is-fs #view-gates .lab-hero p{display:none}
-body.is-fs #view-gates .gates-grid{gap:14px}
-body.is-fs #view-gates .gate-card{padding:14px 16px;gap:10px}
-body.is-fs #view-gates .bridge-banner{display:none}
-body.is-fs #view-cpu .hero{padding-top:10px;padding-bottom:6px}
-body.is-fs #view-cpu .hero h1{font-size:clamp(22px,2.6vw,34px)}
-body.is-fs #view-cpu .hero p{display:none}
-body.is-fs #view-cpu .pick{margin-top:10px}
-body.is-fs #view-cpu .notes{display:none}
-body.is-fs.tab-cpu{padding-bottom:170px}
-
-.fs-toast{
-  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;
-  background:rgba(14,46,36,.96);color:#ffd58a;
-  border:1px solid #2f6a54;border-radius:12px;
-  padding:10px 18px;font-size:14px;font-weight:600;
-  box-shadow:0 8px 24px rgba(0,0,0,.35);
-}
-.fs-toast[hidden]{display:none!important}
-
-/* ================= TAB 1: 7 LOGIC GATES LAB ================= */
-.lab-hero{text-align:center;margin-bottom:18px}
-.lab-hero h1{font-size:clamp(26px,3.8vw,40px);line-height:1.12;margin:0 0 8px;font-weight:800}
-.lab-hero p{margin:0 auto;max-width:740px;color:var(--mut);font-size:15.5px}
-
-.lab-toolbar{
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
-  background:var(--card);border:1px solid var(--line);border-radius:16px;
-  padding:12px 16px;margin-bottom:20px;
-}
-.tool-grp{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.tool-label{font-size:13.5px;color:var(--mut);font-weight:600}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--subcard)}
-.seg button{min-height:36px;padding:0 14px;border:0;border-radius:9px;background:none;font-size:13.5px;font-weight:600}
-.seg button[aria-pressed=true]{background:var(--cu);color:var(--cuInk);font-weight:700}
-
-.action-btn{
-  min-height:38px;padding:0 14px;border-radius:10px;
-  border:1px solid var(--line);background:var(--subcard);
-  font-size:13.5px;font-weight:700;transition:all .15s;
-}
-.action-btn:hover{border-color:var(--cu)}
-.action-btn.pri{background:var(--board);border-color:var(--board);color:#e6f2eb}
-.action-btn.pri:hover{filter:brightness(1.12)}
-.score-pill{
-  font:700 13.5px ui-monospace,Menlo,Consolas,monospace;
-  padding:5px 12px;border-radius:999px;
-  background:var(--on-bg);color:var(--on-ink);border:1px solid var(--on-border);
-}
-.score-pill[hidden]{display:none!important}
-
-.gates-grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:20px;
-}
-@media(max-width:900px){.gates-grid{grid-template-columns:minmax(0,1fr)}}
-
-.gate-card{
-  background:var(--card);
-  border:1px solid var(--line);
-  border-radius:20px;
-  padding:18px 20px;
-  box-shadow:0 4px 14px rgba(0,0,0,.05);
-  transition:border-color .2s,box-shadow .2s;
-  display:flex;flex-direction:column;gap:14px;
-}
-.gate-card:hover{border-color:var(--on-border);box-shadow:0 10px 24px rgba(0,0,0,.08)}
-.gate-head{
-  display:flex;justify-content:space-between;align-items:center;gap:10px;
-  border-bottom:1px solid var(--line-soft);padding-bottom:8px;
-}
-.gate-head h2{margin:0;font-size:20px;font-weight:800}
-.formula-pill{
-  font:700 12.5px ui-monospace,Menlo,Consolas,monospace;
-  padding:3px 9px;border-radius:8px;white-space:nowrap;
-  background:var(--subcard);border:1px solid var(--line);color:var(--mut);
-}
-
-.gate-body{display:flex;gap:16px;align-items:stretch}
-@media(max-width:560px){.gate-body{flex-direction:column}}
-
-.sim-box{
-  flex:1;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:var(--subcard);
-  border:1px solid var(--line-soft);
-  border-radius:14px;
-  padding:12px 10px;
-  transition:background .25s,border-color .25s;
-}
-.sim-box.pcb-mode{
-  background:var(--board);border-color:#235745;color:#e6f2eb;
-  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);
-  background-size:16px 16px;
-}
-.sim-stage{
-  position:relative;
-  width:280px;height:164px;
-  max-width:100%;
-  flex-shrink:0;
-}
-.sim-stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.toggle-btn{
-  position:absolute;z-index:5;
-  width:40px;height:40px;border-radius:50%;
-  border:2px solid var(--off-border);
-  background:var(--off-bg);color:var(--off-ink);
-  font:700 16px ui-monospace,Menlo,Consolas,monospace;
-  display:flex;align-items:center;justify-content:center;
-  user-select:none;transition:all .2s ease;
-  box-shadow:0 2px 5px rgba(0,0,0,.1);
-}
-.toggle-btn:hover{transform:scale(1.07)}
-.toggle-btn.is-on{
-  background:var(--on-bg);border-color:var(--on-border);color:var(--on-ink);
-  box-shadow:0 0 12px rgba(74,222,128,.55);
-}
-.pcb-mode .toggle-btn{background:#0c291f;border-color:#2f6a54;color:#8db4a3}
-.pcb-mode .toggle-btn.is-on{background:var(--cu);border-color:var(--cu);color:var(--cuInk);box-shadow:0 0 12px rgba(240,169,59,.6)}
-
-.input-label{
-  position:absolute;z-index:4;
-  font:700 11px ui-monospace,Menlo,Consolas,monospace;
-  color:var(--mut);pointer-events:none;
-}
-.pcb-mode .input-label{color:#c9ddd3}
-
-.out-node{
-  position:absolute;right:8px;top:60px;
-  display:flex;flex-direction:column;align-items:center;gap:3px;z-index:5;
-}
-.bulb{
-  width:44px;height:44px;border-radius:50%;
-  background:var(--bulb-off);border:2px solid var(--off-border);
-  transition:all .25s ease;
-  box-shadow:inset 0 2px 4px rgba(0,0,0,.12);
-}
-.pcb-mode .bulb{background:#0c291f;border-color:#2f6a54}
-.bulb.is-on{
-  background:#4ade80;border-color:#22c55e;
-  box-shadow:0 0 18px #4ade80,inset 0 0 6px rgba(255,255,255,.5);
-}
-.out-val{font:700 14px ui-monospace,Menlo,Consolas,monospace;color:var(--mut)}
-.pcb-mode .out-val{color:#8db4a3}
-.out-val.is-on{color:var(--on-ink)}
-.pcb-mode .out-val.is-on{color:var(--gr)}
-
-.line-off{stroke:var(--wire-off);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none;transition:stroke .25s ease}
-.pcb-mode .line-off{stroke:#2f6a54}
-.line-on{stroke:var(--wire-on);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:none;filter:drop-shadow(0 0 3px #86efac);transition:stroke .25s ease}
-.pcb-mode .line-on{stroke:#79f2b5;stroke-dasharray:6 6;animation:fl .6s linear infinite}
-.line-a-on{stroke:#f0a93b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.line-b-on{stroke:#4fd1c5;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.gate-shape{fill:var(--gate-fill);stroke-width:3;stroke-linejoin:round}
-
-.sim-desc{margin:8px 0 0;font-size:13px;color:var(--mut);text-align:center;min-height:1.4em}
-.pcb-mode .sim-desc{color:#c9ddd3}
-
-/* Interactive Truth Table (Quiz / Reveal) */
-.truth-wrap{
-  width:168px;flex-shrink:0;
-  background:var(--card);
-  border:1px solid var(--line);
-  border-radius:12px;
-  overflow:hidden;
-  display:flex;flex-direction:column;justify-content:center;
-}
-@media(max-width:560px){.truth-wrap{width:100%}}
-.truth-table{width:100%;border-collapse:collapse;text-align:center;font-size:14px}
-.truth-table thead{background:var(--subcard);color:var(--mut);border-bottom:1px solid var(--line)}
-.truth-table th{padding:7px 4px;font-weight:700}
-.truth-table td{
-  padding:6px 4px;
-  font-family:ui-monospace,Menlo,Consolas,monospace;
-  border-bottom:1px solid var(--line-soft);
-}
-.truth-table tbody tr:last-child td{border-bottom:0}
-.truth-table tbody tr{cursor:pointer;transition:background .15s}
-.truth-table tbody tr:hover{background:var(--subcard)}
-.truth-table tbody tr.active-row{background:rgba(240,169,59,.14);font-weight:700}
-
-.ans-cell-btn{
-  min-width:44px;min-height:28px;border-radius:7px;
-  border:1.5px dashed var(--line);background:var(--subcard);
-  font:700 14px ui-monospace,Menlo,Consolas,monospace;color:var(--mut);
-  transition:all .15s;
-}
-.ans-cell-btn:hover{border-color:var(--cu);color:var(--ink)}
-.ans-cell-btn.filled{border-style:solid;border-color:var(--cu);background:rgba(240,169,59,.15);color:var(--ink)}
-.ans-cell-btn.ok{border-style:solid;border-color:var(--on-border);background:var(--on-bg);color:var(--on-ink)}
-.ans-cell-btn.bad{border-style:solid;border-color:var(--bad-border);background:var(--bad-bg);color:var(--bad-ink)}
-
-.gate-foot{
-  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:12.5px;color:var(--mut);
-}
-.jump-cpu-btn{
-  border:1px solid var(--line);background:var(--subcard);color:var(--ink);
-  padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:600;
-  transition:border-color .2s,background .2s;
-}
-.jump-cpu-btn:hover{border-color:var(--cu);background:var(--board);color:#e6f2eb}
-
-.bridge-banner{
-  margin-top:24px;
-  background:var(--board);color:#e6f2eb;
-  border-radius:18px;padding:20px 24px;
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
-  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);
-  background-size:18px 18px;
-}
-.bridge-banner h3{margin:0 0 4px;font-size:19px;color:#fff}
-.bridge-banner p{margin:0;color:#c9ddd3;font-size:14px}
-.bridge-cta{
-  min-height:44px;padding:0 18px;border-radius:12px;border:0;
-  background:var(--cu);color:var(--cuInk);font-weight:800;font-size:15px;white-space:nowrap;
-}
-
-/* ================= TAB 2: CPU LETTER JOURNEY ================= */
-.hero h1{font-size:clamp(28px,4.2vw,44px);line-height:1.1;margin:0 0 6px;text-wrap:balance;font-weight:800}
+<style>
+.hero h1{font-size:clamp(28px,4.2vw,46px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:800}
 .hero p{margin:0;color:var(--mut)}
 .pick{display:flex;flex-wrap:wrap;gap:14px 28px;margin-top:18px;align-items:center}
 .grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -346,10 +121,24 @@ body.is-fs.tab-cpu{padding-bottom:170px}
 .chip{min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 .chip[aria-pressed=true]{background:var(--board);color:#e6f2eb;border-color:var(--board)}
 .chip.l{font:500 19px ui-monospace,Menlo,Consolas,monospace}
-#own{width:60px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 19px ui-monospace,Menlo,Consolas,monospace;text-align:center}
+#own{width:60px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 19px ui-monospace,Menlo,monospace;text-align:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--card)}
+.seg button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:none}
+.seg button[aria-pressed=true]{background:var(--cu);color:var(--cuInk);font-weight:700}
 #err{font-size:13px;color:#c0392b;width:100%}
 #err:empty{display:none}
+</style>
+<header class="band hero" style="padding-bottom:10px"><div class="wrap">
+<h1>一個字母，怎麼被晶片處理？</h1>
+<p>選字母、選運算，按「播放」看訊號一路流到螢幕。切到「電路版」，每一格就變成真的電晶體。</p>
+<div class="pick">
+<div class="grp" id="letters"><span>字母</span></div>
+<div class="grp" id="ops"><span>運算</span></div>
+<div id="err" role="alert"></div>
+</div>
+</div></header>
 
+<style>
 .stage{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:18px;align-items:center}
 .board{background:var(--board);border-radius:18px;padding:12px 10px;background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);background-size:18px 18px}
 .bscroll{overflow-x:auto}
@@ -362,19 +151,31 @@ body.is-fs.tab-cpu{padding-bottom:170px}
 .px i{background:#0f2219;border-radius:1px;transition:background .3s,box-shadow .3s}
 .px i.on{background:var(--gr);box-shadow:0 0 5px var(--gr)}
 .scr .cap{font-size:14px;margin-top:6px}
-.scr .cap b{font:700 22px ui-monospace,Menlo,Consolas,monospace}
+.scr .cap b{font:700 22px ui-monospace,Menlo,monospace}
+.arrow{font-size:28px;color:var(--mut);display:none}
 #info{font-size:15px;color:#c9ddd3;padding:6px 10px 0;min-height:1.6em}
-#info b{color:var(--gr);font-family:ui-monospace,Menlo,Consolas,monospace}
+#info b{color:var(--gr);font-family:ui-monospace,Menlo,monospace}
 .w{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
 .run .w.on{stroke-dasharray:7 9;animation:fl .55s linear infinite}
 @keyframes fl{to{stroke-dashoffset:-16}}
 .glow{filter:drop-shadow(0 0 7px #79f2b5)}
 .cell{cursor:pointer}
 @media(max-width:900px){.stage{grid-template-columns:repeat(2,minmax(0,1fr))}.stage .boardBox{grid-column:1/-1;order:3}.scr .px{max-width:150px;margin:0 auto}}
+</style>
+<section class="band" style="padding-top:6px"><div class="wrap stage">
+<div class="scr"><h3>鍵盤輸入</h3><div class="px" id="pxIn"></div><div class="cap" id="capIn"></div></div>
+<div class="boardBox">
+<div class="board">
+<div class="legend"><span><i style="background:var(--cu)"></i>字母的位元</span><span><i style="background:var(--cy)"></i>固定位元（可點來改）</span><span><i style="background:var(--gr)"></i>結果</span><span style="opacity:.8">每一直排各算各的，點一排看細節</span></div>
+<div class="bscroll"><svg id="sv" viewBox="0 0 840 400" role="img" aria-label="8 欄並排的邏輯運算電路板"></svg></div>
+<div id="info"></div>
+</div>
+</div>
+<div class="scr"><h3>螢幕顯示</h3><div class="px" id="pxOut"></div><div class="cap" id="capOut"></div></div>
+</div></section>
 
-/* Floating Dock for Tab 2 */
+<style>
 .dock{position:fixed;bottom:16px;z-index:50;width:min(480px,calc(100vw - 24px));background:rgba(14,46,36,.97);color:#e6f2eb;border-radius:16px;padding:12px 14px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);border:1px solid #2f6a54}
-.dock[hidden]{display:none!important}
 .dock.r{right:16px}.dock.l{left:16px}
 .dock.folded{width:auto;padding:6px}
 .dock.folded .full,.dock:not(.folded) .mini{display:none}
@@ -384,583 +185,66 @@ body.is-fs.tab-cpu{padding-bottom:170px}
 .dtools{display:flex;gap:4px}
 .ib{width:40px;height:40px;border-radius:10px;border:1px solid #2f6a54;background:#0c291f;color:#e6f2eb;font-size:17px;padding:0}
 #cap{font-size:clamp(17px,1.7vw,20px);line-height:1.5;margin:10px 0 12px;min-height:3em;font-weight:500}
-#cap b{font-family:ui-monospace,Menlo,Consolas,monospace;color:#f0a93b}
-#cap em{font-style:normal;font-family:ui-monospace,Menlo,Consolas,monospace;color:#4fd1c5}
-#cap u{text-decoration:none;font-family:ui-monospace,Menlo,Consolas,monospace;color:#79f2b5}
+#cap b{font-family:ui-monospace,Menlo,monospace;color:#f0a93b}
+#cap em{font-style:normal;font-family:ui-monospace,Menlo,monospace;color:#4fd1c5}
+#cap u{text-decoration:none;font-family:ui-monospace,Menlo,monospace;color:#79f2b5}
 .ctl{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px}
 .btn{min-height:50px;padding:0 10px;border-radius:12px;border:1px solid #2f6a54;background:#0c291f;color:#e6f2eb;font-size:16px}
 .btn.pri{background:var(--cu);border-color:var(--cu);color:var(--cuInk);font-weight:700}
 .mini{display:flex;align-items:center;gap:6px}
 .mini .btn{min-height:46px;min-width:50px;font-size:18px}
-#mstep{font:600 15px ui-monospace,Menlo,Consolas,monospace;padding:0 4px;color:#e6f2eb}
+#mstep{font:600 15px ui-monospace,Menlo,monospace;padding:0 4px;color:#e6f2eb}
 #fsmsg{font-size:13px;color:#ffd58a;margin-top:8px}#fsmsg:empty{display:none}
-@media(max-width:600px){
-  .dock{bottom:8px;width:calc(100vw - 16px)}.dock.r{right:8px}.dock.l{left:8px}.dock.folded{width:auto}.dots i{width:18px}
-  .main-tabs{margin-left:0;width:100%}
-  .main-tabs button{flex:1}
-}
+body{padding-bottom:230px}
+@media(max-width:600px){.dock{bottom:8px;width:calc(100vw - 16px)}.dock.r{right:8px}.dock.l{left:8px}.dock.folded{width:auto}.dots i{width:18px}}
+</style>
+<div class="dock r" id="dock" role="region" aria-label="操作面板">
+<div class="full">
+<div class="dhead"><div class="dots" id="dots"></div><span id="stn"></span><div class="dtools"><button class="ib" id="side" aria-label="移到另一邊" title="移到另一邊">⇄</button><button class="ib" id="fs" aria-label="全螢幕" title="全螢幕">⛶</button><button class="ib" id="fold" aria-label="收合面板" title="收合">⌄</button></div></div>
+<p id="cap" aria-live="polite"></p>
+<div class="ctl"><button class="btn pri" id="play">▶ 播放</button><button class="btn" id="prev">上一步</button><button class="btn" id="next">下一步</button><button class="btn" id="reset">重來</button></div>
+<div id="fsmsg"></div>
+</div>
+<div class="mini"><button class="btn" id="mprev" aria-label="上一步">◀</button><span id="mstep">1/5</span><button class="btn pri" id="mnext" aria-label="下一步">▶</button><button class="btn" id="mplay" aria-label="播放">播放</button><button class="ib" id="unfold" aria-label="展開面板" title="展開">⌃</button></div>
+</div>
 
+<style>
 .notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;font-size:15px;color:var(--mut);border-top:1px solid var(--line);padding-top:20px}
 .notes h3{font-size:16px;color:var(--ink);margin:0 0 6px}.notes p{margin:0 0 8px}
 @media(max-width:700px){.notes{grid-template-columns:minmax(0,1fr)}}
 </style>
-</head>
-<body>
-
-<nav class="topbar" aria-label="主導覽列">
-  <div class="topbar-inner">
-    <a class="home-link" href="../index.html" title="回 Physics Lab">← Physics Lab</a>
-    <div class="brand-title">
-      <span class="brand-badge">LOGIC</span>
-      <span>數位邏輯閘與 CPU 晶片實驗室</span>
-    </div>
-    <div class="main-tabs" role="tablist" aria-label="實驗單元切換">
-      <button type="button" role="tab" id="tab-gates" data-tab="gates" aria-selected="true">① 七大邏輯閘（互動＋電路）</button>
-      <button type="button" role="tab" id="tab-cpu" data-tab="cpu" aria-selected="false">② 字母在 CPU 裡的旅程</button>
-    </div>
-    <div class="top-actions">
-      <button type="button" class="icon-btn" id="themeBtn" aria-label="切換深淺色主題" title="切換深淺色主題">◐ 主題</button>
-      <button type="button" class="icon-btn" id="topFsBtn" aria-label="上課全螢幕（F）" title="上課全螢幕（F）">⛶ 上課全螢幕</button>
-    </div>
-  </div>
-</nav>
-
-<!-- ==================== VIEW 1: 七大邏輯閘 ==================== -->
-<div id="view-gates" class="view-panel">
-  <section class="band">
-    <div class="wrap">
-      <header class="lab-hero">
-        <h1>七大數位邏輯閘互動實驗室</h1>
-        <p>
-          先親手撥動 <strong>0 / 1</strong> 開關觀察燈泡變化、切換<strong>電路模式（NPN 電晶體）</strong>看電流怎麼走，再點擊真值表裡的 <strong>?</strong> 填出你的答案，最後一次對答案！
-        </p>
-      </header>
-
-      <div class="lab-toolbar">
-        <div class="tool-grp">
-          <span class="tool-label">畫面模式</span>
-          <div class="seg" id="gateViewSeg">
-            <button type="button" data-gview="symbol" aria-pressed="true">簡化版（邏輯符號）</button>
-            <button type="button" data-gview="circuit" aria-pressed="false">電路版（NPN 電晶體）</button>
-          </div>
-        </div>
-        <div class="tool-grp">
-          <span class="score-pill" id="gateScorePill" hidden>得分：0 / 26</span>
-          <button type="button" class="action-btn pri" id="checkAllGatesBtn">✅ 全部對答案</button>
-          <button type="button" class="action-btn" id="resetAllGatesBtn">↺ 清空重填</button>
-        </div>
-      </div>
-
-      <div class="gates-grid" id="gatesGrid"></div>
-
-      <div class="bridge-banner">
-        <div>
-          <h3>下一站：把 8 個邏輯閘並排起來，看看 CPU 怎麼處理一個字母！</h3>
-          <p>選一個英文字母，一步步觀察 8 個位元流過 AND／OR／XOR 邏輯閘與 NPN 電晶體，最後在點陣螢幕上轉換大小寫。</p>
-        </div>
-        <button type="button" class="bridge-cta" onclick="switchTab('cpu')">進入「字母在 CPU 裡的旅程」 →</button>
-      </div>
-    </div>
-  </section>
+<footer class="band" style="padding-top:0"><div class="wrap notes">
+<div><h3>跟課堂接起來</h3><p>電路版每一排的青色、橘色導線，就是 Tinkercad 裡從滑動開關接到電晶體 B 極的那條綠線。晶片把這種線並排 8、32、64 條，同時算。</p><p>固定位元怎麼來：讓學生比對 A／a、B／b，發現只差左數第 3 格（代表 32），再推出「全部變大寫」要配 11011111。</p></div>
+<div><h3>誠實註記</h3><p>真實 CPU 的運算器裡，AND、OR、XOR 會同時算好，再由選擇器挑一個輸出；這裡省略選擇器，直接畫選到的那一種。現代鍵盤的 Shift 是作業系統查對照表，不是做這個運算。</p><p>真正晶片用 CMOS 的 MOS 電晶體，一個 AND 閘約 6 顆；電路版用課堂上的 NPN 來畫，原理相同。</p></div>
+</div></footer>
 </div>
 
-<!-- ==================== VIEW 2: 字母在 CPU 裡的旅程 ==================== -->
-<div id="view-cpu" class="view-panel" hidden>
-  <header class="band hero" style="padding-bottom:10px"><div class="wrap">
-    <h1>一個字母，怎麼被晶片處理？</h1>
-    <p>選字母、選運算，按「播放」看訊號一路流到螢幕。切到「電路版」，每一格就變成真的電晶體。</p>
-    <div class="pick">
-      <div class="grp" id="letters"><span>字母</span></div>
-      <div class="grp" id="ops"><span>運算</span></div>
-      <div class="grp"><span>畫面</span><div class="seg" id="mode"><button type="button" data-m="s">簡化版</button><button type="button" data-m="c">電路版</button></div></div>
-      <div id="err" role="alert"></div>
-    </div>
-  </div></header>
-
-  <section class="band" style="padding-top:6px"><div class="wrap stage">
-    <div class="scr"><h3>鍵盤輸入</h3><div class="px" id="pxIn"></div><div class="cap" id="capIn"></div></div>
-    <div class="boardBox">
-      <div class="board">
-        <div class="legend"><span><i style="background:var(--cu)"></i>字母的位元</span><span><i style="background:var(--cy)"></i>固定位元（可點來改）</span><span><i style="background:var(--gr)"></i>結果</span><span style="opacity:.8">每一直排各算各的，點一排看細節</span></div>
-        <div class="bscroll"><svg id="sv" viewBox="0 0 840 400" role="img" aria-label="8 欄並排的邏輯運算電路板"></svg></div>
-        <div id="info"></div>
-      </div>
-    </div>
-    <div class="scr"><h3>螢幕顯示</h3><div class="px" id="pxOut"></div><div class="cap" id="capOut"></div></div>
-  </div></section>
-
-  <footer class="band" style="padding-top:0"><div class="wrap notes">
-    <div><h3>跟課堂接起來</h3><p>電路版每一排的青色、橘色導線，就是 Tinkercad 裡從滑動開關接到電晶體 B 極的那條綠線。晶片把這種線並排 8、32、64 條，同時算。</p><p>固定位元怎麼來：讓學生比對 A／a、B／b，發現只差左數第 3 格（代表 32），再推出「全部變大寫」要配 11011111。</p></div>
-    <div><h3>誠實註記</h3><p>真實 CPU 的運算器裡，AND、OR、XOR 會同時算好，再由選擇器挑一個輸出；這裡省略選擇器，直接畫選到的那一種。現代鍵盤的 Shift 是作業系統查對照表，不是做這個運算。</p><p>真正晶片用 CMOS 的 MOS 電晶體，一個 AND 閘約 6 顆；電路版用課堂上的 NPN 來畫，原理相同。</p></div>
-  </div></footer>
-</div>
-
-<!-- Floating Dock (only visible in Tab 2) -->
-<div class="dock r" id="dock" role="region" aria-label="操作面板" hidden>
-  <div class="full">
-    <div class="dhead">
-      <div class="dots" id="dots"></div>
-      <span id="stn"></span>
-      <div class="dtools">
-        <button type="button" class="ib" id="side" aria-label="移到另一邊" title="移到另一邊">⇄</button>
-        <button type="button" class="ib" id="fs" aria-label="全螢幕" title="全螢幕">⛶</button>
-        <button type="button" class="ib" id="fold" aria-label="收合面板" title="收合">⌄</button>
-      </div>
-    </div>
-    <p id="cap" aria-live="polite"></p>
-    <div class="ctl">
-      <button type="button" class="btn pri" id="play">▶ 播放</button>
-      <button type="button" class="btn" id="prev">上一步</button>
-      <button type="button" class="btn" id="next">下一步</button>
-      <button type="button" class="btn" id="reset">重來</button>
-    </div>
-    <div id="fsmsg"></div>
-  </div>
-  <div class="mini">
-    <button type="button" class="btn" id="mprev" aria-label="上一步">◀</button>
-    <span id="mstep">1/5</span>
-    <button type="button" class="btn pri" id="mnext" aria-label="下一步">▶</button>
-    <button type="button" class="btn" id="mplay" aria-label="播放">播放</button>
-    <button type="button" class="ib" id="unfold" aria-label="展開面板" title="展開">⌃</button>
-  </div>
-</div>
-
-<div id="fsToast" class="fs-toast" role="status" aria-live="polite" hidden></div>
-
+<div class="fstoast" id="fstoast" role="status" aria-live="polite"></div>
 <script>
-const $=id=>document.getElementById(id);
-const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-
-/* ========== THEME & FULLSCREEN ========== */
-let themeMode=load('logic-theme')||'auto';
-function applyTheme(m){
-  themeMode=m;
-  const root=document.documentElement;
-  if(m==='light'){root.setAttribute('data-theme','light');$('themeBtn').textContent='☀ 淺色'}
-  else if(m==='dark'){root.setAttribute('data-theme','dark');$('themeBtn').textContent='🌙 深色'}
-  else{root.removeAttribute('data-theme');$('themeBtn').textContent='◐ 主題'}
-  save('logic-theme',m);
-}
-$('themeBtn').onclick=()=>applyTheme(themeMode==='auto'?'dark':(themeMode==='dark'?'light':'auto'));
-applyTheme(themeMode);
-
-let msgT;
-function fsmsg(){
-  const txt='這裡無法切換全螢幕，請改用瀏覽器的全螢幕（電腦按 F11）。';
-  $('fsmsg').textContent=txt;
-  $('fsToast').textContent=txt;
-  $('fsToast').hidden=false;
-  clearTimeout(msgT);
-  msgT=setTimeout(()=>{$('fsmsg').textContent='';$('fsToast').hidden=true},5000);
-}
-function getFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
-function toggleFullscreen(){
-  try{
-    if(getFsEl()){
-      const ex=document.exitFullscreen||document.webkitExitFullscreen;
-      if(ex){const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}
-      return;
-    }
-    const el=document.documentElement;
-    const req=el.requestFullscreen||el.webkitRequestFullscreen;
-    if(!req){fsmsg();return}
-    const pr=req.call(el);if(pr&&pr.catch)pr.catch(fsmsg);
-  }catch(e){fsmsg()}
-}
-function syncFsUI(){
-  const isFs=!!getFsEl();
-  document.body.classList.toggle('is-fs',isFs);
-  $('fs').textContent=isFs?'⤡':'⛶';
-  $('fs').setAttribute('aria-label',isFs?'離開全螢幕':'全螢幕');
-  $('topFsBtn').textContent=isFs?'⤡ 離開全螢幕':'⛶ 上課全螢幕';
-}
-$('topFsBtn').onclick=toggleFullscreen;
-$('fs').onclick=toggleFullscreen;
-document.addEventListener('fullscreenchange',syncFsUI);
-document.addEventListener('webkitfullscreenchange',syncFsUI);
-document.addEventListener('keydown',e=>{
-  const tg=e.target.tagName;
-  if(tg==='INPUT'||tg==='TEXTAREA')return;
-  if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-    e.preventDefault();toggleFullscreen();
-  }
-});
-
-/* ========== TAB NAVIGATION ========== */
-let activeTab='gates';
-function switchTab(tab){
-  activeTab=tab;
-  const isCpu=tab==='cpu';
-  $('view-gates').hidden=isCpu;
-  $('view-cpu').hidden=!isCpu;
-  $('dock').hidden=!isCpu;
-  document.body.classList.toggle('tab-cpu',isCpu);
-  $('tab-gates').setAttribute('aria-selected',String(!isCpu));
-  $('tab-cpu').setAttribute('aria-selected',String(isCpu));
-  if(!isCpu && typeof window.cpuStop==='function') window.cpuStop();
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-$('tab-gates').onclick=()=>switchTab('gates');
-$('tab-cpu').onclick=()=>switchTab('cpu');
-
-/* ========== PART 1: 7 LOGIC GATES (SYMBOL + CIRCUIT + INTERACTIVE QUIZ) ========== */
-{
-const GATES=[
-  {id:'and', name:'AND Gate (及閘)', color:'#3b82f6', formula:'OUT = A · B', inputs:2, cpuOp:'AND',
-   fn:(a,b)=>(a&&b)?1:0,
-   rule:'只有當 A 和 B 都是 1 時，輸出才為 1。',
-   circDesc:'兩顆 NPN 電晶體串聯：A 與 B 都送電導通，電流才流得到 LED。'},
-  {id:'or',  name:'OR Gate (或閘)',  color:'#a855f7', formula:'OUT = A + B', inputs:2, cpuOp:'OR',
-   fn:(a,b)=>(a||b)?1:0,
-   rule:'只要 A 或 B 其中一個是 1，輸出就是 1。',
-   circDesc:'兩顆 NPN 電晶體並聯：只要任一顆導通，電流就有通路點亮 LED。'},
-  {id:'not', name:'NOT Gate (反閘)', color:'#ef4444', formula:'OUT = ¬A',    inputs:1, cpuOp:null,
-   fn:(a)=>a?0:1,
-   rule:'輸出與輸入相反：輸入 0 輸出 1，輸入 1 輸出 0。',
-   circDesc:'單顆 NPN 下拉反相器：A=1 導通將輸出拉到接地(0)；A=0 截止輸出維持高電位(1)。'},
-  {id:'nand',name:'NAND Gate (反及閘)',color:'#0ea5e9',formula:'OUT = ¬(A·B)',inputs:2, cpuOp:null,
-   fn:(a,b)=>(a&&b)?0:1,
-   rule:'AND 的相反：只有 A、B 都是 1 時輸出 0，其餘皆為 1。',
-   circDesc:'兩顆 NPN 串聯下拉：只有 A 與 B 同時導通才把輸出拉低成 0，否則 LED 保持亮(1)。'},
-  {id:'nor', name:'NOR Gate (反或閘)', color:'#8b5cf6', formula:'OUT = ¬(A+B)',inputs:2, cpuOp:null,
-   fn:(a,b)=>(a||b)?0:1,
-   rule:'OR 的相反：只有 A、B 都是 0 時輸出 1，其餘皆為 0。',
-   circDesc:'兩顆 NPN 並聯下拉：只要 A 或 B 任一導通就把輸出拉低成 0。'},
-  {id:'xor', name:'XOR Gate (互斥或閘)',color:'#eab308',formula:'OUT = A ⊕ B', inputs:2, cpuOp:'XOR',
-   fn:(a,b)=>(a!==b)?1:0,
-   rule:'當 A 與 B 不同（一 0 一 1）時輸出 1，相同時輸出 0。',
-   circDesc:'由 (A OR B) 與 (A NAND B) 再接 AND 組合而成（電晶體約需 10 顆）。'},
-  {id:'xnor',name:'XNOR Gate (反互斥或閘)',color:'#14b8a6',formula:'OUT = ¬(A⊕B)',inputs:2, cpuOp:null,
-   fn:(a,b)=>(a===b)?1:0,
-   rule:'當 A 與 B 相同（同為 0 或同為 1）時輸出 1，不同時輸出 0。',
-   circDesc:'XOR 輸出再接反相器（同值比較器）：A、B 一致時點亮 LED。'}
-];
-
-let gView='symbol'; // 'symbol' | 'circuit'
-let gatesChecked=false;
-const gState={};
-const gAnswers={}; // gAnswers[id][stateKey] = null | 0 | 1
-
-GATES.forEach(g=>{
-  gState[g.id]=g.inputs===1?{a:0}:{a:0,b:0};
-  gAnswers[g.id]={};
-  const keys=g.inputs===1?['0','1']:['00','01','10','11'];
-  keys.forEach(k=>gAnswers[g.id][k]=null);
-});
-
-function npnMini(x,y,on,col){
-  const c=on?col:'#3e7b64',w=on?2.4:1.6;
-  return `<circle cx="${x}" cy="${y}" r="11" fill="${on?'rgba(121,242,181,.15)':'#0a221a'}" stroke="${c}" stroke-width="${w}"/>`+
-         `<path d="M${x-4},${y-7}V${y+7}M${x-4},${y-3}L${x+5},${y-10}M${x-4},${y+3}L${x+5},${y+10}M${x-4},${y}H${x-12}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
-}
-function gndMini(x,y){
-  return `<path d="M${x-8},${y}H${x+8}M${x-5},${y+4}H${x+5}M${x-2},${y+8}H${x+2}" stroke="#8db4a3" stroke-width="1.6"/>`;
-}
-function resMini(x,y){
-  return `<path d="M${x},${y}L${x-5},${y+4}L${x+5},${y+9}L${x-5},${y+14}L${x+5},${y+19}L${x},${y+23}" fill="none" stroke="#c9ddd3" stroke-width="1.8"/>`;
-}
-
-function buildGateSVG(g){
-  const inp=gState[g.id];
-  const a=inp.a, b=g.inputs===2?inp.b:0;
-  const out=g.inputs===1?g.fn(a):g.fn(a,b);
-  const wA=a?'line-on':'line-off';
-  const wB=b?'line-on':'line-off';
-  const wO=out?'line-on':'line-off';
-
-  if(gView==='symbol'){
-    let body='';
-    if(g.id==='and'){
-      body=`<path d="M50 52H90" class="${wA}"/><path d="M50 112H90" class="${wB}"/>
-            <path d="M90 30H140C174 30 174 134 140 134H90Z" class="gate-shape" stroke="${g.color}"/>
-            <path d="M166 82H224" class="${wO}"/>`;
-    }else if(g.id==='or'){
-      body=`<path d="M50 52H94" class="${wA}"/><path d="M50 112H94" class="${wB}"/>
-            <path d="M84 30C84 30 110 82 84 134C138 134 174 82 174 82C174 82 138 30 84 30Z" class="gate-shape" stroke="${g.color}"/>
-            <path d="M174 82H224" class="${wO}"/>`;
-    }else if(g.id==='not'){
-      body=`<path d="M50 82H96" class="${wA}"/>
-            <path d="M96 48V116L152 82Z" class="gate-shape" stroke="${g.color}"/>
-            <circle cx="159" cy="82" r="6" class="gate-shape" stroke="${g.color}"/>
-            <path d="M165 82H224" class="${wO}"/>`;
-    }else if(g.id==='nand'){
-      body=`<path d="M50 52H88" class="${wA}"/><path d="M50 112H88" class="${wB}"/>
-            <path d="M88 30H136C168 30 168 134 136 134H88Z" class="gate-shape" stroke="${g.color}"/>
-            <circle cx="167" cy="82" r="6" class="gate-shape" stroke="${g.color}"/>
-            <path d="M173 82H224" class="${wO}"/>`;
-    }else if(g.id==='nor'){
-      body=`<path d="M50 52H92" class="${wA}"/><path d="M50 112H92" class="${wB}"/>
-            <path d="M82 30C82 30 108 82 82 134C134 134 166 82 166 82C166 82 134 30 82 30Z" class="gate-shape" stroke="${g.color}"/>
-            <circle cx="173" cy="82" r="6" class="gate-shape" stroke="${g.color}"/>
-            <path d="M179 82H224" class="${wO}"/>`;
-    }else if(g.id==='xor'){
-      body=`<path d="M50 52H85" class="${wA}"/><path d="M50 112H85" class="${wB}"/>
-            <path d="M74 30C74 30 100 82 74 134" fill="none" stroke="${g.color}" stroke-width="3" stroke-linecap="round"/>
-            <path d="M85 30C85 30 111 82 85 134C139 134 175 82 175 82C175 82 139 30 85 30Z" class="gate-shape" stroke="${g.color}"/>
-            <path d="M175 82H224" class="${wO}"/>`;
-    }else{ // xnor
-      body=`<path d="M50 52H82" class="${wA}"/><path d="M50 112H82" class="${wB}"/>
-            <path d="M71 30C71 30 96 82 71 134" fill="none" stroke="${g.color}" stroke-width="3" stroke-linecap="round"/>
-            <path d="M82 30C82 30 107 82 82 134C132 134 165 82 165 82C165 82 132 30 82 30Z" class="gate-shape" stroke="${g.color}"/>
-            <circle cx="172" cy="82" r="6" class="gate-shape" stroke="${g.color}"/>
-            <path d="M178 82H224" class="${wO}"/>`;
-    }
-    return body;
-  }
-
-  // CIRCUIT MODE (NPN Transistors / Pull-down / Composite)
-  const wA_c=a?'line-a-on':'line-off';
-  const wB_c=b?'line-b-on':'line-off';
-  const vcc=`<circle cx="146" cy="14" r="4" fill="none" stroke="#e6f2eb" stroke-width="1.5"/><text x="155" y="18" font-size="11" fill="#e6f2eb" font-family="ui-monospace,monospace">+5V</text>`;
-
-  if(g.id==='and'){
-    // Series NPN: +5V -> Q1(A) -> Q2(B) -> Out(LED)
-    return `${vcc}
-      <path d="M146 18V41" class="${out?'line-on':'line-off'}"/>
-      ${npnMini(146,52,a,'#f0a93b')}
-      <path d="M146 63V101" class="${out?'line-on':'line-off'}"/>
-      ${npnMini(146,112,b,'#4fd1c5')}
-      <path d="M50 52H134" class="${wA_c}"/>
-      <path d="M50 112H134" class="${wB_c}"/>
-      <path d="M146 123V140H194V82H224" class="${wO}"/>`;
-  }
-  if(g.id==='or'){
-    // Parallel NPN: +5V splits to Q1(A) and Q2(B), merges to Out
-    return `${vcc}
-      <path d="M146 18V32M116 32H176M116 32V68M176 32V68" class="${out?'line-on':'line-off'}"/>
-      ${npnMini(116,79,a,'#f0a93b')}
-      ${npnMini(176,79,b,'#4fd1c5')}
-      <path d="M50 52H84V79H104" class="${wA_c}"/>
-      <path d="M50 112H144V79H164" class="${wB_c}"/>
-      <path d="M116 90V132H176V90" class="${out?'line-on':'line-off'}"/>
-      <path d="M176 132H200V82H224" class="${wO}"/>`;
-  }
-  if(g.id==='not'){
-    // Pull-up resistor + single NPN pull-down
-    return `${vcc}
-      <path d="M146 18V26" class="line-on"/>
-      ${resMini(146,26)}
-      <path d="M146 49V71" class="${out?'line-on':'line-a-on'}"/>
-      <circle cx="146" cy="60" r="3.5" fill="${out?'#79f2b5':'#8db4a3'}"/>
-      <path d="M146 60H196V82H224" class="${wO}"/>
-      ${npnMini(146,82,a,'#f0a93b')}
-      <path d="M50 82H134" class="${wA_c}"/>
-      <path d="M146 93V138" class="${a?'line-a-on':'line-off'}"/>
-      ${gndMini(146,138)}`;
-  }
-  if(g.id==='nand'){
-    // Pull-up resistor + 2 series NPN to GND
-    const pull=a&&b;
-    return `${vcc}
-      <path d="M146 18V24" class="line-on"/>
-      ${resMini(146,24)}
-      <path d="M146 47V54" class="${out?'line-on':'line-a-on'}"/>
-      <circle cx="146" cy="52" r="3.5" fill="${out?'#79f2b5':'#8db4a3'}"/>
-      <path d="M146 52H198V82H224" class="${wO}"/>
-      ${npnMini(146,68,a,'#f0a93b')}
-      <path d="M146 79V101" class="${pull?'line-a-on':'line-off'}"/>
-      ${npnMini(146,112,b,'#4fd1c5')}
-      <path d="M50 52H96V68H134" class="${wA_c}"/>
-      <path d="M50 112H134" class="${wB_c}"/>
-      <path d="M146 123V144" class="${pull?'line-a-on':'line-off'}"/>
-      ${gndMini(146,144)}`;
-  }
-  if(g.id==='nor'){
-    // Pull-up resistor + 2 parallel NPN to GND
-    const pull=a||b;
-    return `${vcc}
-      <path d="M146 18V24" class="line-on"/>
-      ${resMini(146,24)}
-      <path d="M146 47V60M116 60H176M116 60V76M176 60V76" class="${out?'line-on':'line-a-on'}"/>
-      <circle cx="146" cy="60" r="3.5" fill="${out?'#79f2b5':'#8db4a3'}"/>
-      <path d="M176 60H202V82H224" class="${wO}"/>
-      ${npnMini(116,87,a,'#f0a93b')}
-      ${npnMini(176,87,b,'#4fd1c5')}
-      <path d="M50 52H84V87H104" class="${wA_c}"/>
-      <path d="M50 112H144V87H164" class="${wB_c}"/>
-      <path d="M116 98V134H176V98M146 134V146" class="${pull?'line-a-on':'line-off'}"/>
-      ${gndMini(146,146)}`;
-  }
-  // XOR / XNOR composite gate circuit
-  const orVal=(a||b)?1:0, nandVal=(a&&b)?0:1, xorVal=(a!==b)?1:0;
-  return `
-    <path d="M50 52H78V42H96M78 52V104H96" class="${wA_c}"/>
-    <path d="M50 112H70V58H96M70 112V120H96" class="${wB_c}"/>
-    <rect x="96" y="34" width="44" height="32" rx="6" fill="#0c291f" stroke="${orVal?'#79f2b5':'#3e7b64'}" stroke-width="2"/>
-    <text x="118" y="54" font-size="11" font-weight="700" fill="${orVal?'#79f2b5':'#8db4a3'}" text-anchor="middle" font-family="ui-monospace,monospace">OR</text>
-    <rect x="96" y="96" width="44" height="32" rx="6" fill="#0c291f" stroke="${nandVal?'#79f2b5':'#3e7b64'}" stroke-width="2"/>
-    <text x="118" y="116" font-size="11" font-weight="700" fill="${nandVal?'#79f2b5':'#8db4a3'}" text-anchor="middle" font-family="ui-monospace,monospace">NAND</text>
-    <path d="M140 50H154V74H164" class="${orVal?'line-on':'line-off'}"/>
-    <path d="M140 112H154V90H164" class="${nandVal?'line-on':'line-off'}"/>
-    <rect x="164" y="64" width="40" height="36" rx="6" fill="#0c291f" stroke="${out?'#79f2b5':'#3e7b64'}" stroke-width="2"/>
-    <text x="184" y="86" font-size="10.5" font-weight="700" fill="${out?'#79f2b5':'#8db4a3'}" text-anchor="middle" font-family="ui-monospace,monospace">${g.id==='xor'?'AND':'NAND'}</text>
-    <path d="M204 82H224" class="${wO}"/>`;
-}
-
-function renderGatesGrid(){
-  const grid=$('gatesGrid');
-  grid.innerHTML=GATES.map(g=>{
-    const inp=gState[g.id];
-    const a=inp.a, b=g.inputs===2?inp.b:0;
-    const out=g.inputs===1?g.fn(a):g.fn(a,b);
-    const curKey=g.inputs===1?`${a}`:`${a}${b}`;
-    const rows=g.inputs===1?[['0',0],['1',1]]:[['00',0,0],['01',0,1],['10',1,0],['11',1,1]];
-
-    const tableRows=rows.map(r=>{
-      const key=r[0];
-      const expected=g.inputs===1?g.fn(r[1]):g.fn(r[1],r[2]);
-      const userVal=gAnswers[g.id][key];
-      let cls='ans-cell-btn', txt='?';
-      if(gatesChecked){
-        if(userVal===expected){cls+=' ok';txt=`${userVal} ✓`}
-        else{cls+=' bad';txt=`${userVal===null?'?':userVal}→${expected}`}
-      }else if(userVal!==null){
-        cls+=' filled';txt=String(userVal);
-      }
-      const cols=g.inputs===1?`<td>${r[1]}</td>`:`<td>${r[1]}</td><td>${r[2]}</td>`;
-      return `<tr class="${curKey===key?'active-row':''}" data-setgate="${g.id}" data-a="${r[1]}" data-b="${r[2]??0}">
-        ${cols}
-        <td><button type="button" class="${cls}" data-ansgate="${g.id}" data-key="${key}" aria-label="${g.name} 狀態 ${key} 填答">${txt}</button></td>
-      </tr>`;
-    }).join('');
-
-    const inputsHTML=g.inputs===1
-      ?`<span class="input-label" style="top:46px;left:16px">A</span>
-        <button type="button" data-tog="${g.id}" data-key="a" style="top:62px;left:10px" class="toggle-btn ${a?'is-on':''}" aria-label="${g.name} 輸入 A">${a}</button>`
-      :`<span class="input-label" style="top:16px;left:16px">A</span>
-        <button type="button" data-tog="${g.id}" data-key="a" style="top:32px;left:10px" class="toggle-btn ${a?'is-on':''}" aria-label="${g.name} 輸入 A">${a}</button>
-        <span class="input-label" style="top:76px;left:16px">B</span>
-        <button type="button" data-tog="${g.id}" data-key="b" style="top:92px;left:10px" class="toggle-btn ${b?'is-on':''}" aria-label="${g.name} 輸入 B">${b}</button>`;
-
-    const descText=gatesChecked
-      ?(gView==='circuit'?g.circDesc:g.rule)
-      :(gView==='circuit'?'撥動左側 A/B 開關觀察電晶體導通與燈泡變化，再填寫右側真值表！':'撥動左側開關測試各種組合，點擊右側 ? 填寫你的真值表預測。');
-
-    return `<article class="gate-card">
-      <div class="gate-head">
-        <h2 style="color:${g.color}">${g.name}</h2>
-        <span class="formula-pill">${gatesChecked?g.formula:'OUT = ?'}</span>
-      </div>
-      <div class="gate-body">
-        <div class="sim-box ${gView==='circuit'?'pcb-mode':''}">
-          <div class="sim-stage">
-            ${inputsHTML}
-            <svg viewBox="0 0 280 164" aria-hidden="true">${buildGateSVG(g)}</svg>
-            <div class="out-node">
-              <div class="bulb ${out?'is-on':''}"></div>
-              <span class="out-val ${out?'is-on':''}">${out}</span>
-            </div>
-          </div>
-          <p class="sim-desc">${descText}</p>
-        </div>
-        <div class="truth-wrap">
-          <table class="truth-table">
-            <thead><tr>${g.inputs===1?'<th>A</th>':'<th>A</th><th>B</th>'}<th>Out</th></tr></thead>
-            <tbody>${tableRows}</tbody>
-          </table>
-        </div>
-      </div>
-      <div class="gate-foot">
-        <span>${gView==='circuit'?'🔌 電路模式（NPN / 組合）':'📐 簡化邏輯符號'}</span>
-        ${g.cpuOp?`<button type="button" class="jump-cpu-btn" onclick="openCpuWithOp('${g.cpuOp}')">在 CPU 看板看 8 個 ${g.cpuOp} 閘 →</button>`:'<span>點擊右側 ? 填答 0 或 1</span>'}
-      </div>
-    </article>`;
-  }).join('');
-
-  // Update score badge if checked
-  if(gatesChecked){
-    let total=0,right=0;
-    GATES.forEach(g=>{
-      const rows=g.inputs===1?[['0',0],['1',1]]:[['00',0,0],['01',0,1],['10',1,0],['11',1,1]];
-      rows.forEach(r=>{
-        total++;
-        const exp=g.inputs===1?g.fn(r[1]):g.fn(r[1],r[2]);
-        if(gAnswers[g.id][r[0]]===exp) right++;
-      });
-    });
-    $('gateScorePill').textContent=`對答案結果：${right} / ${total}`;
-    $('gateScorePill').hidden=false;
-  }else{
-    $('gateScorePill').hidden=true;
-  }
-}
-
-$('gatesGrid').addEventListener('click',e=>{
-  const ansBtn=e.target.closest('[data-ansgate]');
-  if(ansBtn){
-    e.stopPropagation();
-    const id=ansBtn.dataset.ansgate, k=ansBtn.dataset.key;
-    const cur=gAnswers[id][k];
-    gAnswers[id][k]=(cur===null)?0:(cur===0?1:null);
-    gatesChecked=false;
-    renderGatesGrid();
-    return;
-  }
-  const tog=e.target.closest('[data-tog]');
-  if(tog){
-    const id=tog.dataset.tog, k=tog.dataset.key;
-    gState[id][k]=gState[id][k]?0:1;
-    renderGatesGrid();
-    return;
-  }
-  const row=e.target.closest('tr[data-setgate]');
-  if(row){
-    const id=row.dataset.setgate;
-    gState[id].a=+row.dataset.a;
-    if('b' in gState[id]) gState[id].b=+row.dataset.b;
-    renderGatesGrid();
-  }
-});
-
-$('gateViewSeg').addEventListener('click',e=>{
-  const b=e.target.closest('[data-gview]');
-  if(!b)return;
-  gView=b.dataset.gview;
-  $('gateViewSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-  renderGatesGrid();
-});
-
-$('checkAllGatesBtn').onclick=()=>{
-  gatesChecked=true;
-  renderGatesGrid();
-};
-$('resetAllGatesBtn').onclick=()=>{
-  gatesChecked=false;
-  GATES.forEach(g=>{
-    Object.keys(gAnswers[g.id]).forEach(k=>gAnswers[g.id][k]=null);
-  });
-  renderGatesGrid();
-};
-
-renderGatesGrid();
-}
-
-/* ========== PART 2: CPU LETTER JOURNEY ========== */
 {
 const OPS={
-  AND:{name:'全部變大寫',imm:'11011111',rule:'兩個都是 1，才得 1',f:(a,b)=>a&b},
-  OR:{name:'全部變小寫',imm:'00100000',rule:'只要有一個是 1，就得 1',f:(a,b)=>a|b},
-  XOR:{name:'大小寫互換',imm:'00100000',rule:'兩個不一樣，才得 1',f:(a,b)=>a^b}
+ AND:{name:'全部變大寫',imm:'11011111',rule:'兩個都是 1，才得 1',f:(a,b)=>a&b},
+ OR:{name:'全部變小寫',imm:'00100000',rule:'只要有一個是 1，就得 1',f:(a,b)=>a|b},
+ XOR:{name:'大小寫互換',imm:'00100000',rule:'兩個不一樣，才得 1',f:(a,b)=>a^b}
 };
 const LET=['A','a','H','i','B','z'];
 const S={ch:'A',op:'AND',imm:OPS.AND.imm.split('').map(Number),st:0,z:2,mode:'s'};
-const STEPS=5;
+const STEPS=5,$=id=>document.getElementById(id);
 const CA='#f0a93b',CB='#4fd1c5',CO='#79f2b5',OFF='#2f6a54',TX='#e6f2eb',MU='#8db4a3',DK='#0c291f',INK='#13201a';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bits=ch=>ch.charCodeAt(0).toString(2).padStart(8,'0').split('').map(Number);
 const printable=n=>n>32&&n<127;
 
-$('letters').insertAdjacentHTML('beforeend',LET.map(c=>`<button type="button" class="chip l" data-l="${c}">${c}</button>`).join('')+`<input id="own" maxlength="1" aria-label="自己輸入一個字" placeholder="?">`);
-$('ops').insertAdjacentHTML('beforeend',Object.keys(OPS).map(k=>`<button type="button" class="chip" data-op="${k}">${OPS[k].name}（${k}）</button>`).join(''));
+$('letters').insertAdjacentHTML('beforeend',LET.map(c=>`<button class="chip l" data-l="${c}">${c}</button>`).join('')+`<input id="own" maxlength="1" aria-label="自己輸入一個字" placeholder="?">`);
+$('ops').insertAdjacentHTML('beforeend',Object.keys(OPS).map(k=>`<button class="chip" data-op="${k}">${OPS[k].name}（${k}）</button>`).join(''));
 
 const cv=document.createElement('canvas');cv.width=12;cv.height=16;
 const g2=cv.getContext('2d',{willReadFrequently:true});
 function glyph(ch){
-  g2.clearRect(0,0,12,16);if(!ch)return Array(192).fill(false);
-  g2.fillStyle='#000';g2.font='bold 15px ui-monospace,Menlo,Consolas,monospace';g2.textAlign='center';g2.textBaseline='alphabetic';
-  g2.fillText(ch,6,12);const d=g2.getImageData(0,0,12,16).data,o=[];
-  for(let i=0;i<192;i++)o.push(d[i*4+3]>110);return o;
+ g2.clearRect(0,0,12,16);if(!ch)return Array(192).fill(false);
+ g2.fillStyle='#000';g2.font='bold 15px ui-monospace,Menlo,Consolas,monospace';g2.textAlign='center';g2.textBaseline='alphabetic';
+ g2.fillText(ch,6,12);const d=g2.getImageData(0,0,12,16).data,o=[];
+ for(let i=0;i<192;i++)o.push(d[i*4+3]>110);return o;
 }
 const pxHTML=arr=>arr.map(v=>`<i class="${v?'on':''}"></i>`).join('');
 
@@ -971,134 +255,253 @@ function npn(x,y,on,d,col){const c=on?col:OFF,w=on?2.6:1.6;return `<circle cx="$
 const gnd=(x,y)=>`<path d="M${x-10},${y}H${x+10}M${x-6},${y+4}H${x+6}M${x-2},${y+8}H${x+2}" stroke="${MU}" stroke-width="1.6"/>`;
 function led(x,y,on){return `<g class="${on?'glow':''}"><polygon points="${x-9},${y} ${x+9},${y} ${x},${y+14}" fill="${on?CO:'none'}" stroke="${on?CO:OFF}" stroke-width="2"/><path d="M${x-9},${y+14}H${x+9}" stroke="${on?CO:OFF}" stroke-width="2"/></g>`}
 const SHAPES={
-  AND:'M0,0H20A20,20 0 0 1 20,40H0Z',
-  OR:'M0,0Q14,20 0,40Q28,40 42,20Q28,0 0,0Z',
-  XOR:'M0,0Q14,20 0,40Q28,40 42,20Q28,0 0,0Z'
+ AND:'M0,0H20A20,20 0 0 1 20,40H0Z',
+ OR:'M0,0Q14,20 0,40Q28,40 42,20Q28,0 0,0Z',
+ XOR:'M0,0Q14,20 0,40Q28,40 42,20Q28,0 0,0Z'
 };
 function gate(cx,y0,op,lit,run){
-  const fill=run?(lit?CO:DK):DK,st=run?(lit?CO:MU):OFF;
-  let s=`<g transform="translate(${cx+26},${y0}) rotate(90) scale(1.3)" class="${run&&lit?'glow':''}"><path d="${SHAPES[op]}" fill="${fill}" stroke="${st}" stroke-width="1.6"/>${op==='XOR'?`<path d="M-6,0Q8,20 -6,40" fill="none" stroke="${st}" stroke-width="1.6"/>`:''}</g>`;
-  s+=TC(cx,y0+(op==='AND'?24:20),op,run&&lit?INK:MU,12);
-  return s;
+ const fill=run?(lit?CO:DK):DK,st=run?(lit?CO:MU):OFF;
+ let s=`<g transform="translate(${cx+26},${y0}) rotate(90) scale(1.3)" class="${run&&lit?'glow':''}"><path d="${SHAPES[op]}" fill="${fill}" stroke="${st}" stroke-width="1.6"/>${op==='XOR'?`<path d="M-6,0Q8,20 -6,40" fill="none" stroke="${st}" stroke-width="1.6"/>`:''}</g>`;
+ s+=TC(cx,y0+(op==='AND'?24:20),op,run&&lit?INK:MU,12);
+ return s;
 }
 
 function board(a,b,out){
-  const st=S.st,sa=st>=1,sb=st>=2,run=st>=3,so=st>=4,op=S.op,m=S.mode;
-  const circ=m==='c'&&op!=='XOR';
-  let s='';
-  s+=TC(14,48,'字母',CA,14,'start')+TC(14,96,'固定',CB,14,'start')+TC(14,circ?232:240,circ?'電晶體':'邏輯閘',MU,14,'start')+(circ?'':TC(14,300,'LED',MU,14,'start'))+TC(14,365,'結果',CO,14,'start');
-  for(let i=0;i<8;i++){
-    const cx=135+90*i,A=a[i],B=b[i],O=out[i];
-    if(i===S.z)s+=`<rect x="${cx-44}" y="3" width="88" height="390" rx="12" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.25)" stroke-dasharray="4 4"/>`;
-    s+=T(cx,15,2**(7-i),MU,11);
-    s+=`<g class="cell" data-col="${i}" data-row="a"><rect x="${cx-20}" y="24" width="40" height="40" rx="7" fill="${sa&&A?CA:DK}" stroke="${sa&&A?CA:OFF}"/>${T(cx,51,sa?A:'·',sa&&A?INK:MU,20,'middle',1)}</g>`;
-    s+=`<g class="cell" data-col="${i}" data-row="b"><rect x="${cx-20}" y="72" width="40" height="40" rx="7" fill="${sb&&B?CB:DK}" stroke="${sb&&B?CB:OFF}"/>${T(cx,99,sb?B:'·',sb&&B?INK:MU,20,'middle',1)}</g>`;
-    const aOn=run&&A,bOn=run&&B,flow=run&&O;
-    if(!circ){
-      s+=P(`M${cx-20},44H${cx-32}V170H${cx-10}V200`,CA,aOn)+P(`M${cx+10},112V200`,CB,bOn);
-      s+=gate(cx,200,op,O,run);
-      s+=P(`M${cx},255V279`,CO,flow);
-      s+=`<circle cx="${cx}" cy="295" r="15" fill="${flow?CO:'none'}" stroke="${flow?CO:OFF}" stroke-width="2.4" class="${flow?'glow':''}"/>`;
-      s+=P(`M${cx},310V336`,CO,so&&O);
-    }else if(op==='AND'){
-      s+=`<circle cx="${cx}" cy="144" r="4" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(cx+8,140,'+',TX,12,'start');
-      s+=P(`M${cx},148V158`,CO,flow,2.4)+led(cx,158,flow)+P(`M${cx},172V199`,CO,flow,2.4);
-      s+=npn(cx-6,210,aOn,1,CA)+P(`M${cx},221V254`,CO,flow,2.4)+npn(cx+6,265,bOn,-1,CB)+P(`M${cx},276V290`,CO,flow,2.4)+gnd(cx,290);
-      s+=P(`M${cx-20},44H${cx-32}V210H${cx-20}`,CA,aOn)+P(`M${cx+10},112V124H${cx+24}V265H${cx+20}`,CB,bOn);
-      s+=P(`M${cx},306V336`,CO,so&&O,2);
-    }else{
-      s+=`<circle cx="${cx}" cy="144" r="4" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(cx+8,140,'+',TX,12,'start');
-      s+=P(`M${cx},148V158`,CO,flow,2.4)+led(cx,158,flow)+P(`M${cx},172V182`,CO,flow,2.4)+P(`M${cx-10},182H${cx+10}`,CO,flow,2.4);
-      s+=P(`M${cx-10},182V199`,CO,aOn,2.4)+P(`M${cx+10},182V199`,CO,bOn,2.4);
-      s+=npn(cx-16,210,aOn,1,CA)+npn(cx+16,210,bOn,-1,CB);
-      s+=P(`M${cx-10},221V242`,CO,aOn,2.4)+P(`M${cx+10},221V242`,CO,bOn,2.4)+P(`M${cx-10},242H${cx+10}`,CO,flow,2.4)+P(`M${cx},242V254`,CO,flow,2.4)+gnd(cx,254);
-      s+=P(`M${cx-20},44H${cx-36}V210H${cx-30}`,CA,aOn)+P(`M${cx+10},112V124H${cx+36}V210H${cx+30}`,CB,bOn);
-      s+=P(`M${cx},272V336`,CO,so&&O,2);
-    }
-    s+=`<g class="cell" data-col="${i}" data-row="o"><rect x="${cx-26}" y="338" width="52" height="44" rx="8" fill="${so&&O?CO:DK}" stroke="${so&&O?CO:OFF}" class="${so&&O?'glow':''}"/>${T(cx,368,so?O:'·',so&&O?INK:MU,22,'middle',1)}</g>`;
+ const st=S.st,sa=st>=1,sb=st>=2,run=st>=3,so=st>=4,op=S.op,m=S.mode;
+ const circ=m==='c'&&op!=='XOR';
+ let s='';
+ s+=TC(14,48,'字母',CA,14,'start')+TC(14,96,'固定',CB,14,'start')+TC(14,circ?232:240,circ?'電晶體':'邏輯閘',MU,14,'start')+(circ?'':TC(14,300,'LED',MU,14,'start'))+TC(14,365,'結果',CO,14,'start');
+ for(let i=0;i<8;i++){
+  const cx=135+90*i,A=a[i],B=b[i],O=out[i];
+  if(i===S.z)s+=`<rect x="${cx-44}" y="3" width="88" height="390" rx="12" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.25)" stroke-dasharray="4 4"/>`;
+  s+=T(cx,15,2**(7-i),MU,11);
+  s+=`<g class="cell" data-col="${i}" data-row="a"><rect x="${cx-20}" y="24" width="40" height="40" rx="7" fill="${sa&&A?CA:DK}" stroke="${sa&&A?CA:OFF}"/>${T(cx,51,sa?A:'·',sa&&A?INK:MU,20,'middle',1)}</g>`;
+  s+=`<g class="cell" data-col="${i}" data-row="b"><rect x="${cx-20}" y="72" width="40" height="40" rx="7" fill="${sb&&B?CB:DK}" stroke="${sb&&B?CB:OFF}"/>${T(cx,99,sb?B:'·',sb&&B?INK:MU,20,'middle',1)}</g>`;
+  const aOn=run&&A,bOn=run&&B,flow=run&&O;
+  if(!circ){
+   s+=P(`M${cx-20},44H${cx-32}V170H${cx-10}V200`,CA,aOn)+P(`M${cx+10},112V200`,CB,bOn);
+   s+=gate(cx,200,op,O,run);
+   s+=P(`M${cx},255V279`,CO,flow);
+   s+=`<circle cx="${cx}" cy="295" r="15" fill="${flow?CO:'none'}" stroke="${flow?CO:OFF}" stroke-width="2.4" class="${flow?'glow':''}"/>`;
+   s+=P(`M${cx},310V336`,CO,so&&O);
+  }else if(op==='AND'){
+   s+=`<circle cx="${cx}" cy="144" r="4" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(cx+8,140,'+',TX,12,'start');
+   s+=P(`M${cx},148V158`,CO,flow,2.4)+led(cx,158,flow)+P(`M${cx},172V199`,CO,flow,2.4);
+   s+=npn(cx-6,210,aOn,1,CA)+P(`M${cx},221V254`,CO,flow,2.4)+npn(cx+6,265,bOn,-1,CB)+P(`M${cx},276V290`,CO,flow,2.4)+gnd(cx,290);
+   s+=P(`M${cx-20},44H${cx-32}V210H${cx-20}`,CA,aOn)+P(`M${cx+10},112V124H${cx+24}V265H${cx+20}`,CB,bOn);
+   s+=P(`M${cx},306V336`,CO,so&&O,2);
+  }else{
+   s+=`<circle cx="${cx}" cy="144" r="4" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(cx+8,140,'+',TX,12,'start');
+   s+=P(`M${cx},148V158`,CO,flow,2.4)+led(cx,158,flow)+P(`M${cx},172V182`,CO,flow,2.4)+P(`M${cx},182H${cx-10}`,CO,aOn,2.4)+P(`M${cx},182H${cx+10}`,CO,bOn,2.4);
+   s+=P(`M${cx-10},182V199`,CO,aOn,2.4)+P(`M${cx+10},182V199`,CO,bOn,2.4);
+   s+=npn(cx-16,210,aOn,1,CA)+npn(cx+16,210,bOn,-1,CB);
+   s+=P(`M${cx-10},221V242`,CO,aOn,2.4)+P(`M${cx+10},221V242`,CO,bOn,2.4)+P(`M${cx-10},242H${cx}`,CO,aOn,2.4)+P(`M${cx+10},242H${cx}`,CO,bOn,2.4)+P(`M${cx},242V254`,CO,flow,2.4)+gnd(cx,254);
+   s+=P(`M${cx-20},44H${cx-36}V210H${cx-30}`,CA,aOn)+P(`M${cx+10},112V124H${cx+36}V210H${cx+30}`,CB,bOn);
+   s+=P(`M${cx},272V336`,CO,so&&O,2);
   }
-  return s;
+  s+=`<g class="cell" data-col="${i}" data-row="o"><rect x="${cx-26}" y="338" width="52" height="44" rx="8" fill="${so&&O?CO:DK}" stroke="${so&&O?CO:OFF}" class="${so&&O?'glow':''}"/>${T(cx,368,so?O:'·',so&&O?INK:MU,22,'middle',1)}</g>`;
+ }
+ return s;
 }
 
 function caption(a,b,out){
-  const A=a.join(''),B=b.join(''),O=out.join(''),code=S.ch.charCodeAt(0),oc=parseInt(O,2),och=printable(oc)?String.fromCharCode(oc):null,op=S.op,C=esc(S.ch);
-  let s3;
-  if(S.mode==='c'&&op==='AND')s3=`每一排是兩顆電晶體<b>串聯</b>：字母位元和固定位元都送電到 B 極，電流才流得到 LED，燈亮就是 1。`;
-  else if(S.mode==='c'&&op==='OR')s3=`每一排是兩顆電晶體<b>並聯</b>：只要一顆導通，電流就有路走，LED 就亮。`;
-  else if(S.mode==='c')s3=`XOR 要好幾個閘組起來（大約 10 顆電晶體），這裡用符號代表。規則：兩個不一樣，才得 1。`;
-  else s3=`每一排的兩個位元一起送進自己的 <b>${op}</b> 閘：「${OPS[op].rule}」。8 排同時算，各算各的。`;
-  return [
-    `你按下「<b>${C}</b>」。可是晶片裡只有電晶體，只認得有電、沒電。`,
-    `「<b>${C}</b>」是第 ${code} 號，寫成二進位 <b>${A}</b>。每一格就是一個開關：亮＝1，暗＝0。`,
-    `程式給 8 個固定位元 <em>${B}</em>，對齊放在每格下面。「${OPS[op].name}」用的是 <b>${op}</b>。`,
-    s3,
-    och?`8 顆燈的亮暗組成 <u>${O}</u>，是第 ${oc} 號，螢幕顯示「<u>${esc(och)}</u>」。`:`結果 <u>${O}</u> 是第 ${oc} 號，不是能顯示的字。試著把固定位元改回來。`
-  ][S.st];
+ const A=a.join(''),B=b.join(''),O=out.join(''),code=S.ch.charCodeAt(0),oc=parseInt(O,2),och=printable(oc)?String.fromCharCode(oc):null,op=S.op,C=esc(S.ch);
+ let s3;
+ if(S.mode==='c'&&op==='AND')s3=`每一排是兩顆電晶體<b>串聯</b>：字母位元和固定位元都送電到 B 極，電流才流得到 LED，燈亮就是 1。`;
+ else if(S.mode==='c'&&op==='OR')s3=`每一排是兩顆電晶體<b>並聯</b>：只要一顆導通，電流就有路走，LED 就亮。`;
+ else if(S.mode==='c')s3=`XOR 要用 4 個 NAND 組成（共 8 顆電晶體），每一排畫不下，這裡用符號代表；到「邏輯閘實驗室」切電路版可以看完整接法。規則：兩個不一樣，才得 1。`;
+ else s3=`每一排的兩個位元一起送進自己的 <b>${op}</b> 閘：「${OPS[op].rule}」。8 排同時算，各算各的。`;
+ return [
+  `你按下「<b>${C}</b>」。可是晶片裡只有電晶體，只認得有電、沒電。`,
+  `「<b>${C}</b>」是第 ${code} 號，寫成二進位 <b>${A}</b>。每一格就是一個開關：亮＝1，暗＝0。`,
+  `程式給 8 個固定位元 <em>${B}</em>，對齊放在每格下面。「${OPS[op].name}」用的是 <b>${op}</b>。`,
+  s3,
+  och?`8 顆燈的亮暗組成 <u>${O}</u>，是第 ${oc} 號，螢幕顯示「<u>${esc(och)}</u>」。`:`結果 <u>${O}</u> 是第 ${oc} 號，不是能顯示的字。試著把固定位元改回來。`
+ ][S.st];
 }
 
 function render(){
-  const a=bits(S.ch),b=S.imm,out=a.map((v,i)=>OPS[S.op].f(v,b[i])),st=S.st;
-  const sv=$('sv');sv.innerHTML=board(a,b,out);sv.classList.toggle('run',st>=3);
-  $('pxIn').innerHTML=pxHTML(glyph(S.ch));
-  $('capIn').innerHTML=`<b>${esc(S.ch)}</b>　第 ${S.ch.charCodeAt(0)} 號`;
-  const oc=parseInt(out.join(''),2),och=printable(oc)?String.fromCharCode(oc):'';
-  $('pxOut').innerHTML=pxHTML(glyph(st>=4?och:''));
-  $('capOut').innerHTML=st>=4?(och?`<b style="color:light-dark(#11804f,#79f2b5)">${esc(och)}</b>　第 ${oc} 號`:`第 ${oc} 號，無法顯示`):'等待結果';
-  const i=S.z;
-  $('info').innerHTML=st>=3?`第 ${i+1} 排（代表 ${2**(7-i)}）：字母 <b>${a[i]}</b>、固定 <b>${b[i]}</b> → ${S.op} →「${OPS[S.op].rule}」→ 得 <b>${out[i]}</b>`:'點任何一排，播放到第 4 步就會顯示那一排怎麼算。';
-  $('dots').innerHTML=Array.from({length:STEPS},(_,k)=>`<i class="${k<=st?'on':''}"></i>`).join('');
-  $('stn').textContent=`第 ${st+1} 步，共 ${STEPS} 步`;$('mstep').textContent=`${st+1}/${STEPS}`;
-  $('cap').innerHTML=caption(a,b,out);
-  document.querySelectorAll('[data-l]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.l===S.ch));
-  document.querySelectorAll('[data-op]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.op===S.op));
-  document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===S.mode));
+ const a=bits(S.ch),b=S.imm,out=a.map((v,i)=>OPS[S.op].f(v,b[i])),st=S.st;
+ const sv=$('sv');sv.innerHTML=board(a,b,out);sv.classList.toggle('run',st>=3);
+ $('pxIn').innerHTML=pxHTML(glyph(S.ch));
+ $('capIn').innerHTML=`<b>${esc(S.ch)}</b>　第 ${S.ch.charCodeAt(0)} 號`;
+ const oc=parseInt(out.join(''),2),och=printable(oc)?String.fromCharCode(oc):'';
+ $('pxOut').innerHTML=pxHTML(glyph(st>=4?och:''));
+ $('capOut').innerHTML=st>=4?(och?`<b style="color:light-dark(#11804f,#79f2b5)">${esc(och)}</b>　第 ${oc} 號`:`第 ${oc} 號，無法顯示`):'等待結果';
+ const i=S.z;
+ $('info').innerHTML=st>=3?`第 ${i+1} 排（代表 ${2**(7-i)}）：字母 <b>${a[i]}</b>、固定 <b>${b[i]}</b> → ${S.op} →「${OPS[S.op].rule}」→ 得 <b>${out[i]}</b>`:'點任何一排，播放到第 4 步就會顯示那一排怎麼算。';
+ $('dots').innerHTML=Array.from({length:STEPS},(_,k)=>`<i class="${k<=st?'on':''}"></i>`).join('');
+ $('stn').textContent=`第 ${st+1} 步，共 ${STEPS} 步`;$('mstep').textContent=`${st+1}/${STEPS}`;
+ $('cap').innerHTML=caption(a,b,out);
+ document.querySelectorAll('[data-l]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.l===S.ch));
+ document.querySelectorAll('[data-op]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.op===S.op));
+ document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===S.mode));
 }
 
 let timer=null;
 function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 播放';$('mplay').textContent='播放'}
-window.cpuStop=stop;
 function play(){
-  if(timer){stop();return}
-  if(S.st>=STEPS-1)S.st=0;render();
-  $('play').textContent='❚❚ 暫停';$('mplay').textContent='暫停';
-  timer=setInterval(()=>{if(S.st>=STEPS-1){stop();return}S.st++;render();if(S.st>=STEPS-1)stop()},1600);
+ if(timer){stop();return}
+ if(S.st>=STEPS-1)S.st=0;render();
+ $('play').textContent='❚❚ 暫停';$('mplay').textContent='暫停';
+ timer=setInterval(()=>{if(S.st>=STEPS-1){stop();return}S.st++;render();if(S.st>=STEPS-1)stop()},1600);
 }
 const go=d=>{stop();S.st=Math.max(0,Math.min(STEPS-1,S.st+d));render()};
 $('play').onclick=play;$('next').onclick=()=>go(1);$('prev').onclick=()=>go(-1);$('reset').onclick=()=>{stop();S.st=0;render()};
-document.addEventListener('keydown',e=>{
-  if(activeTab!=='cpu')return;
-  const tg=e.target.tagName;if(tg==='INPUT')return;
-  if(e.key==='ArrowRight'||e.key==='PageDown')go(1);
-  if(e.key==='ArrowLeft'||e.key==='PageUp')go(-1);
-  if(e.key===' '&&tg!=='BUTTON'){e.preventDefault();go(1)}
-  if(e.key==='p'||e.key==='P')play();
-});
+document.addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||document.body.dataset.view!=='letter')return;if(e.key==='ArrowRight'||e.key==='PageDown')go(1);if(e.key==='ArrowLeft'||e.key==='PageUp')go(-1);if(e.key===' '&&tg!=='BUTTON'){e.preventDefault();go(1)}if(e.key==='p'||e.key==='P')play()});
 $('mprev').onclick=()=>go(-1);$('mnext').onclick=()=>go(1);$('mplay').onclick=play;
 const dock=$('dock');
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 function setFold(f){dock.classList.toggle('folded',f);save('lcpu-fold',f?'1':'0');(f?$('unfold'):$('fold')).focus()}
 function setSide(sd){dock.classList.toggle('r',sd==='r');dock.classList.toggle('l',sd==='l');save('lcpu-side',sd)}
 $('fold').onclick=()=>setFold(true);$('unfold').onclick=()=>setFold(false);
 $('side').onclick=()=>setSide(dock.classList.contains('r')?'l':'r');
 if(load('lcpu-fold')==='1')dock.classList.add('folded');
 if(load('lcpu-side')==='l')setSide('l');
-
+let msgT;const fsmsg=()=>{const m='這裡無法切換全螢幕，請改用瀏覽器的全螢幕（電腦按 F11）。';$('fsmsg').textContent=m;$('fstoast').textContent=m;clearTimeout(msgT);msgT=setTimeout(()=>{$('fsmsg').textContent='';$('fstoast').textContent=''},5000)};
+const getFs=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+const toggleFs=()=>{
+ try{
+  if(getFs()){const ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex){const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}return}
+  const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!req){fsmsg();return}
+  const pr=req.call(el);if(pr&&pr.catch)pr.catch(fsmsg);
+ }catch(e){fsmsg()}
+};
+const syncFs=()=>{const on=!!getFs();document.body.classList.toggle('is-fs',on);$('fs').textContent=on?'⤡':'⛶';$('fs').setAttribute('aria-label',on?'離開全螢幕':'全螢幕');$('topFs').textContent=on?'⤡ 離開全螢幕':'⛶ 全螢幕'};
+$('fs').onclick=toggleFs;$('topFs').onclick=toggleFs;
+document.addEventListener('fullscreenchange',syncFs);document.addEventListener('webkitfullscreenchange',syncFs);
+document.addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();toggleFs()}});
 $('letters').addEventListener('click',e=>{const t=e.target.closest('[data-l]');if(!t)return;S.ch=t.dataset.l;$('own').value='';$('err').textContent='';render()});
 $('own').addEventListener('input',e=>{const v=e.target.value;if(!v){$('err').textContent='';return}if(!printable(v.charCodeAt(0))){$('err').textContent='請輸入一個英文字母、數字或符號';return}$('err').textContent='';S.ch=v;render()});
 $('ops').addEventListener('click',e=>{const t=e.target.closest('[data-op]');if(!t)return;S.op=t.dataset.op;S.imm=OPS[S.op].imm.split('').map(Number);render()});
-$('mode').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;S.mode=t.dataset.m;render()});
+$('mode').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(!t)return;S.mode=t.dataset.m;save('lcpu-mode',S.mode);render();renderLab()});
 $('sv').addEventListener('click',e=>{const t=e.target.closest('[data-col]');if(!t)return;const i=+t.dataset.col;if(t.dataset.row==='b'&&S.st>=2)S.imm[i]=S.imm[i]?0:1;S.z=i;render()});
 
-window.openCpuWithOp=op=>{
-  if(OPS[op]){
-    S.op=op;
-    S.imm=OPS[op].imm.split('').map(Number);
-    if(op==='AND'&&S.ch==='A') S.ch='a';
-    if(op==='OR'&&S.ch==='a') S.ch='A';
-    render();
-  }
-  switchTab('cpu');
+const LAB={
+ AND:{grp:0,zh:'及閘',rule:'兩個都是 1，才得 1',f:(a,b)=>a&b,two:1,life:'<b>保險箱</b>：兩把鑰匙都插上才打得開。',cn:'兩顆電晶體<b>串聯</b>：A、B 都送電到 B 極，電流才流得到 LED。'},
+ OR:{grp:0,zh:'或閘',rule:'只要有一個是 1，就得 1',f:(a,b)=>a|b,two:1,life:'<b>公車下車鈴</b>：按任何一顆都會響。',cn:'兩顆電晶體<b>並聯</b>：任一顆導通，電流就有路走。'},
+ NOT:{grp:0,zh:'反閘',rule:'輸出跟輸入相反',f:a=>a?0:1,two:0,life:'<b>冰箱燈</b>：門關上（1），燈就滅（0）。',cn:'電晶體導通時把電流「搶走」，LED 反而熄滅；不導通時電流只能走 LED。'},
+ NAND:{grp:1,zh:'反及閘',rule:'AND 的相反：兩個都是 1，才得 0',f:(a,b)=>(a&b)?0:1,two:1,life:'<b>冷知識</b>：只用 NAND 就能組出其他所有邏輯閘；隨身碟、SSD 裡的「NAND Flash」就是用它命名的。',cn:'兩顆電晶體<b>串聯</b>接在 LED 旁邊：兩顆都導通，電流被搶走，LED 才熄滅。真正晶片裡，NAND 是最容易做的閘。'},
+ NOR:{grp:1,zh:'反或閘',rule:'OR 的相反：只要有一個是 1，就得 0',f:(a,b)=>(a|b)?0:1,two:1,life:'<b>冷知識</b>：只用 NOR 也能組出所有閘；阿波羅登月的導航電腦，就是用一顆顆 NOR 閘堆出來的。',cn:'兩顆電晶體<b>並聯</b>接在 LED 旁邊：任一顆導通，電流就被搶走，LED 熄滅。'},
+ XOR:{grp:2,zh:'互斥或閘',rule:'兩個不一樣，才得 1',f:(a,b)=>a^b,two:1,life:'<b>樓梯燈</b>：樓上樓下任一個開關切換，燈就改變。',cn:'XOR 沒辦法只用兩顆電晶體接出來，要用 <b>4 個 NAND</b> 組成。每個 NAND 是 2 顆電晶體加電阻，所以共 <b>8 顆電晶體</b>。（真正晶片的 CMOS 常見做法約 12 顆。）'},
+ XNOR:{grp:2,zh:'反互斥或閘',rule:'兩個一樣，才得 1',f:(a,b)=>(a^b)?0:1,two:1,life:'<b>比對器</b>：檢查兩個位元是不是相同，電腦比對密碼或資料時就會用到。',cn:'XNOR 就是 XOR 後面再接一個 NOT：4 個 NAND（8 顆）加上 NOT（1 顆），共 <b>9 顆電晶體</b>。'}
 };
-
+const GRPS=['基本三種：AND、OR、NOT','加上 NOT 的組合：NAND、NOR','比較兩個位元：XOR、XNOR'];
+const G={};for(const k in LAB)G[k]={a:0,b:0};
+$('lgrid').innerHTML=GRPS.map((g,gi)=>`<h2 class="ghead">${g}</h2>`+Object.keys(LAB).filter(k=>LAB[k].grp===gi).map(k=>`<article class="gcard" id="cd-${k}"><header><h2>${k}<small>${LAB[k].zh}</small></h2><span class="rule lock" id="ru-${k}"></span></header><div class="gbody"><div class="gfig"><svg viewBox="0 0 ${k==='NOR'?300:260} 162" id="sv-${k}" class="run" role="img" aria-label="${k} 閘"></svg><div class="gout" id="go-${k}" aria-live="polite"></div></div><div><table class="tt" id="tt-${k}"></table><div class="chk"><button class="go" data-chk="${k}">檢查</button><button data-clr="${k}">重填</button></div><p class="msg" id="ms-${k}" aria-live="polite"></p></div></div><p class="cnote" id="cn-${k}"></p><p class="life" id="lf-${k}"></p></article>`).join('')).join('');
+function inBtn(k,key,x,y,v){const col=key==='a'?CA:CB;return `<g class="inbtn" data-g="${k}" data-k="${key}" role="button" tabindex="0" aria-label="輸入 ${key.toUpperCase()}，目前是 ${v}"><circle cx="${x}" cy="${y}" r="16" fill="${v?col:DK}" stroke="${v?col:MU}" stroke-width="2" class="${v?'glow':''}"/>${T(x,y+6,v,v?INK:TX,17,'middle',1)}${TC(x,y-21,key.toUpperCase(),col,13)}</g>`}
+function labSVG(k){
+ const {a,b}=G[k],o=LAB[k].f(a,b),circ=S.mode==='c';let s='';
+ const LO=o?CO:OFF,bub=['NAND','NOR','XNOR'].includes(k),fam=k==='NAND'?'AND':(k==='NOR'?'OR':(k==='XNOR'?'XOR':k));
+ const bubble=(x)=>`<circle cx="${x}" cy="85" r="7" fill="${DK}" stroke="${o?CO:MU}" stroke-width="2"/>`;
+ const plus=(x,y)=>`<circle cx="${x}" cy="${y}" r="3.5" fill="none" stroke="${TX}" stroke-width="1.5"/>`+TC(x+10,y+4,'+5V',TX,11,'start');
+ if(!circ){
+  if(k==='NOT'){
+   s+=P('M46,85H96',CA,a)+`<path d="M96,50L96,120L156,85Z" fill="${DK}" stroke="${MU}" stroke-width="2"/>`+bubble(163)+TC(116,90,'NOT',MU,12)+P('M170,85H204',CO,o)+inBtn(k,'a',30,85,a);
+  }else{
+   const end=fam==='AND'?90:(fam==='OR'?98:86),tip=fam==='AND'?173:178;
+   const fillOn=!bub&&o;
+   s+=P(`M46,50H${end}`,CA,a)+P(`M46,120H${end}`,CB,b);
+   if(fam==='AND')s+=`<path d="M90,30H118A55,55 0 0 1 118,140H90Z" fill="${fillOn?CO:DK}" stroke="${o?CO:MU}" stroke-width="2" class="${fillOn?'glow':''}"/>`+TC(122,90,k,fillOn?INK:MU,13);
+   else{if(fam==='XOR')s+=`<path d="M74,30Q98,85 74,140" fill="none" stroke="${o?CO:MU}" stroke-width="2"/>`;s+=`<path d="M84,30Q108,85 84,140Q150,140 178,85Q150,30 84,30Z" fill="${fillOn?CO:DK}" stroke="${o?CO:MU}" stroke-width="2" class="${fillOn?'glow':''}"/>`+TC(128,90,k,fillOn?INK:MU,k.length>3?12:13)}
+   if(bub){s+=bubble(tip+7);s+=P(`M${tip+14},85H206`,CO,o)}else s+=P(`M${tip},85H206`,CO,o);
+   s+=inBtn(k,'a',30,50,a)+inBtn(k,'b',30,120,b);
+  }
+  s+=`<circle cx="226" cy="85" r="16" fill="${o?CO:'none'}" stroke="${LO}" stroke-width="2.4" class="${o?'glow':''}"/>`+TC(226,124,'LED',MU,12);
+ }else if(k==='AND'){
+  s+=plus(170,10)+P('M170,14V20',CO,o,2.4)+led(170,20,o)+TC(184,32,'LED',MU,11,'start')+P('M170,34V55',CO,o,2.4)+npn(164,66,a,1,CA)+P('M170,77V110',CO,o,2.4)+npn(164,121,b,1,CB)+P('M170,132V144',CO,o,2.4)+gnd(170,144);
+  s+=P('M46,66H150',CA,a)+P('M46,121H150',CB,b)+inBtn(k,'a',30,66,a)+inBtn(k,'b',30,121,b)+TC(214,98,'串聯',MU,12);
+ }else if(k==='OR'){
+  s+=plus(170,10)+P('M170,14V20',CO,o,2.4)+led(170,20,o)+TC(184,32,'LED',MU,11,'start')+P('M170,34V45',CO,o,2.4)+P('M170,45H140',CO,a,2.4)+P('M170,45H200',CO,b,2.4);
+  s+=P('M140,45V69',CO,a,2.4)+npn(134,80,a,1,CA)+P('M140,91V140',CO,a,2.4)+P('M200,45V69',CO,b,2.4)+npn(206,80,b,-1,CB)+P('M200,91V140',CO,b,2.4)+P('M140,140H170',CO,a,2.4)+P('M200,140H170',CO,b,2.4)+gnd(170,144);
+  s+=P('M46,80H120',CA,a)+P('M224,80H220',CB,b)+inBtn(k,'a',30,80,a)+inBtn(k,'b',240,80,b)+TC(170,110,'並聯',MU,12);
+ }else if(k==='NOT'){
+  const ledOn=!a;
+  s+=plus(170,8)+P('M170,12V18',CO,1,2.4)+`<rect x="164" y="18" width="12" height="22" rx="2" fill="none" stroke="${CO}" stroke-width="2"/>`+TC(182,34,'電阻',MU,11,'start')+P('M170,40V58',CO,1,2.4);
+  s+=P('M170,58H215V70',CO,ledOn,2.4)+led(215,70,ledOn)+TC(229,82,'LED',MU,11,'start')+P('M215,84V140',CO,ledOn,2.4);
+  s+=P('M170,58V84',CO,a,2.4)+npn(164,95,a,1,CA)+P('M170,106V140',CO,a,2.4)+P('M170,140H192',CO,a,2.4)+P('M215,140H192',CO,ledOn,2.4)+gnd(192,144);
+  s+=`<circle cx="170" cy="58" r="3.5" fill="${CO}"/>`+P('M46,95H150',CA,a)+inBtn(k,'a',30,95,a);
+ }else if(k==='NAND'){
+  const ledOn=o,tOn=a&&b;
+  s+=plus(170,6)+P('M170,10V16',CO,1,2.4)+`<rect x="164" y="16" width="12" height="20" rx="2" fill="none" stroke="${CO}" stroke-width="2"/>`+TC(182,30,'電阻',MU,11,'start')+P('M170,36V48',CO,1,2.4);
+  s+=P('M170,48H222V58',CO,ledOn,2.4)+led(222,58,ledOn)+TC(236,70,'LED',MU,11,'start')+P('M222,72V150',CO,ledOn,2.4);
+  s+=P('M170,48V55',CO,tOn,2.4)+npn(164,66,a,1,CA)+P('M170,77V109',CO,tOn,2.4)+npn(164,120,b,1,CB)+P('M170,131V150',CO,tOn,2.4)+P('M170,150H196',CO,tOn,2.4)+P('M222,150H196',CO,ledOn,2.4)+gnd(196,154);
+  s+=`<circle cx="170" cy="48" r="3.5" fill="${CO}"/>`+P('M46,66H150',CA,a)+P('M46,120H150',CB,b)+inBtn(k,'a',30,66,a)+inBtn(k,'b',30,120,b)+TC(186,98,'串聯',MU,12,'start');
+ }else if(k==='XOR'||k==='XNOR'){
+  const nd=(p,q)=>(p&&q)?0:1,n1=nd(a,b),n2=nd(a,n1),n3=nd(b,n1),x=nd(n2,n3);
+  const blk=(x0,y0,lab,on)=>`<rect x="${x0}" y="${y0}" width="40" height="30" rx="5" fill="${DK}" stroke="${on?CO:MU}" stroke-width="${on?2.2:1.4}" class="${on?'glow':''}"/>`+TC(x0+20,y0+19,lab,on?CO:MU,10);
+  s+=P('M40,45H58',CA,a)+P('M58,45V78H72',CA,a)+P('M58,45V30H140',CA,a);
+  s+=P('M40,125H50',CB,b)+P('M50,125V92H72',CB,b)+P('M50,125V132H140',CB,b);
+  s+=P('M112,85H126',CO,n1)+P('M126,85V44H140',CO,n1)+P('M126,85V118H140',CO,n1);
+  s+=P('M180,37H190V78H200',CO,n2)+P('M180,125H194V92H200',CO,n3);
+  s+=blk(72,70,'NAND',n1)+blk(140,22,'NAND',n2)+blk(140,110,'NAND',n3)+blk(200,70,'NAND',x);
+  if(k==='XOR'){s+=P('M220,100V122',CO,x)+`<circle cx="220" cy="134" r="11" fill="${x?CO:'none'}" stroke="${x?CO:OFF}" stroke-width="2.4" class="${x?'glow':''}"/>`+TC(204,138,'LED',MU,10,'end');}
+  else{s+=P('M220,100V106',CO,x)+blk(200,106,'NOT',o)+P('M220,136V141',CO,o)+`<circle cx="220" cy="150" r="9" fill="${o?CO:'none'}" stroke="${o?CO:OFF}" stroke-width="2.4" class="${o?'glow':''}"/>`+TC(204,154,'LED',MU,10,'end');}
+  s+=inBtn(k,'a',24,45,a)+inBtn(k,'b',24,125,b);
+ }else{
+  const ledOn=o;
+  s+=plus(150,6)+P('M150,10V16',CO,1,2.4)+`<rect x="144" y="16" width="12" height="20" rx="2" fill="none" stroke="${CO}" stroke-width="2"/>`+TC(162,30,'電阻',MU,11,'start')+P('M150,36V48',CO,1,2.4);
+  s+=P('M150,48H180',CO,b||ledOn,2.4)+P('M180,48H270V60',CO,ledOn,2.4)+led(270,60,ledOn)+TC(270,40,'LED',MU,11)+P('M270,74V150',CO,ledOn,2.4);
+  s+=P('M150,48H120V84',CO,a,2.4)+npn(114,95,a,1,CA)+P('M120,106V150',CO,a,2.4);
+  s+=P('M180,48V84',CO,b,2.4)+npn(186,95,b,-1,CB)+P('M180,106V150',CO,b,2.4);
+  s+=P('M120,150H180',CO,a,2.4)+P('M180,150H195',CO,a||b,2.4)+P('M270,150H195',CO,ledOn,2.4)+gnd(195,154);
+  s+=`<circle cx="150" cy="48" r="3.5" fill="${CO}"/>`+P('M46,95H100',CA,a)+P('M210,95H200',CB,b)+inBtn(k,'a',30,95,a)+inBtn(k,'b',226,95,b)+TC(150,128,'並聯',MU,12);
+ }
+ return s;
+}
+const ANS={},SOLVED={},MSG={};
+const rowsOf=k=>LAB[k].two?[[0,0],[0,1],[1,0],[1,1]]:[[0,0],[1,0]];
+function resetAns(k){ANS[k]={};rowsOf(k).forEach(([p,q])=>ANS[k][''+p+q]=null);SOLVED[k]=false;MSG[k]=null}
+for(const k in LAB)resetAns(k);
+try{const sv=JSON.parse(localStorage.getItem('lcpu-lab')||'null');if(sv)for(const k in LAB){if(sv.a&&sv.a[k])Object.assign(ANS[k],sv.a[k]);if(sv.s&&sv.s[k])SOLVED[k]=true}}catch(e){}
+const saveLab=()=>{try{localStorage.setItem('lcpu-lab',JSON.stringify({a:ANS,s:SOLVED}))}catch(e){}};
+function renderLab(){
+ let n=0;
+ for(const k in LAB){
+  const {a,b}=G[k],o=LAB[k].f(a,b),two=LAB[k].two,ok=SOLVED[k];if(ok)n++;
+  $('sv-'+k).innerHTML=labSVG(k);
+  const go=$('go-'+k);go.className='gout'+(o?' on':'');go.innerHTML=`輸出 <b>${o}</b>　${o?'燈亮':'燈暗'}`;
+  const m=MSG[k];
+  $('tt-'+k).innerHTML=`<tr><th>A</th>${two?'<th>B</th>':''}<th>輸出</th></tr>`+rowsOf(k).map(([p,q])=>{const key=''+p+q,v=ANS[k][key];let st='';if(m&&m.marks)st=m.marks[key]||'';if(ok)st='ok';return `<tr class="${p===a&&(!two||q===b)?'hit':''}" data-g="${k}" data-a="${p}" data-b="${q}"><td>${p}</td>${two?`<td>${q}</td>`:''}<td><button class="oc ${v===null?'':'f'} ${st}" data-oc="${k}" data-r="${key}" aria-label="A=${p}${two?'、B='+q:''} 的輸出，目前${v===null?'未填':v}">${v===null?'?':v}</button></td></tr>`}).join('');
+  $('cd-'+k).classList.toggle('solved',ok);
+  const ru=$('ru-'+k);ru.className='rule'+(ok?'':' lock');ru.innerHTML=ok?`<span class="badge">已破解</span> ${LAB[k].rule}`:'規則：填對真值表後揭曉';
+  const ms=$('ms-'+k);ms.className='msg'+(ok?' good':(m&&m.cls?' '+m.cls:''));ms.textContent=ok?'全對！上面就是你發現的規則。':(m?m.t:'');
+  const cn=$('cn-'+k),showCn=ok&&S.mode==='c';cn.innerHTML=showCn?LAB[k].cn:'';cn.style.display=showCn?'':'none';
+  const lf=$('lf-'+k);lf.innerHTML=ok?LAB[k].life:'';lf.style.display=ok?'':'none';
+ }
+ $('prog').textContent=`已破解 ${n} / ${Object.keys(LAB).length}`;
+}
+function check(k){
+ const marks={};let blank=0,bad=0;
+ rowsOf(k).forEach(([p,q])=>{const key=''+p+q,v=ANS[k][key];if(v===null){blank++;return}const r=LAB[k].f(p,q)===v;marks[key]=r?'ok':'bad';if(!r)bad++});
+ if(blank){MSG[k]={t:`還有 ${blank} 格沒填。先按開關試試看，再把燈的結果填進去。`,cls:'warn'}}
+ else if(bad){MSG[k]={t:`有 ${bad} 格不對（紅框）。把開關撥成那一列的輸入，再看一次燈。`,cls:'warn',marks}}
+ else{SOLVED[k]=true;MSG[k]=null}
+ saveLab();renderLab();
+}
+$('lgrid').addEventListener('click',e=>{
+ const bt=e.target.closest('.inbtn');if(bt){const g=bt.dataset.g,k=bt.dataset.k;G[g][k]=G[g][k]?0:1;renderLab();$('sv-'+g).querySelector(`.inbtn[data-k="${k}"]`)?.focus();return}
+ const oc=e.target.closest('[data-oc]');if(oc){const k=oc.dataset.oc,r=oc.dataset.r;if(SOLVED[k])return;const v=ANS[k][r];ANS[k][r]=v===null?0:(v===0?1:null);if(MSG[k]&&MSG[k].marks)delete MSG[k].marks[r];saveLab();renderLab();$('tt-'+k).querySelector(`[data-r="${r}"]`)?.focus();return}
+ const ck=e.target.closest('[data-chk]');if(ck){check(ck.dataset.chk);return}
+ const cl=e.target.closest('[data-clr]');if(cl){resetAns(cl.dataset.clr);saveLab();renderLab();return}
+ const r=e.target.closest('tr[data-g]');if(r){G[r.dataset.g].a=+r.dataset.a;G[r.dataset.g].b=+r.dataset.b;renderLab()}
+});
+$('lgrid').addEventListener('keydown',e=>{const bt=e.target.closest('.inbtn');if(bt&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bt.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+$('revealAll').onclick=()=>{for(const k in LAB){rowsOf(k).forEach(([p,q])=>ANS[k][''+p+q]=LAB[k].f(p,q));SOLVED[k]=true;MSG[k]=null}saveLab();renderLab()};
+$('clearAll').onclick=()=>{for(const k in LAB)resetAns(k);saveLab();renderLab()};
+function route(){
+ const v=location.hash==='#letter'?'letter':'lab';
+ document.body.dataset.view=v;
+ $('tabLab').toggleAttribute('aria-current',v==='lab');if(v==='lab')$('tabLab').setAttribute('aria-current','page');
+ $('tabLetter').toggleAttribute('aria-current',v==='letter');if(v==='letter')$('tabLetter').setAttribute('aria-current','page');
+ if(v!=='letter')stop();
+ window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+if(load('lcpu-mode')==='c')S.mode='c';
+route();renderLab();
 render();
 }
 </script>
