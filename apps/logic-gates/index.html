@@ -107,6 +107,35 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 
+/* Fullscreen projection layout (both tabs) */
+body.is-fs .topbar{padding:6px 16px}
+body.is-fs .topbar-inner,
+body.is-fs .wrap{max-width:100%}
+body.is-fs .home-link{display:none}
+body.is-fs .band{padding:12px 20px}
+body.is-fs #view-gates .lab-hero{margin-bottom:12px}
+body.is-fs #view-gates .lab-hero h1{font-size:clamp(22px,2.4vw,32px);margin-bottom:2px}
+body.is-fs #view-gates .lab-hero p{display:none}
+body.is-fs #view-gates .gates-grid{gap:16px}
+body.is-fs #view-gates .gate-card{padding:16px 18px;gap:10px}
+body.is-fs #view-gates .bridge-banner{display:none}
+body.is-fs #view-cpu .hero{padding-top:10px;padding-bottom:6px}
+body.is-fs #view-cpu .hero h1{font-size:clamp(22px,2.6vw,34px)}
+body.is-fs #view-cpu .hero p{display:none}
+body.is-fs #view-cpu .pick{margin-top:10px}
+body.is-fs #view-cpu .notes{display:none}
+body.is-fs.tab-cpu{padding-bottom:170px}
+
+/* Universal fullscreen fallback toast */
+.fs-toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;
+  background:rgba(14,46,36,.96);color:#ffd58a;
+  border:1px solid #2f6a54;border-radius:12px;
+  padding:10px 18px;font-size:14px;font-weight:600;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.fs-toast[hidden]{display:none!important}
+
 /* ================= TAB 1: LOGIC GATES LAB ================= */
 .lab-hero{text-align:center;margin-bottom:28px}
 .lab-hero h1{
@@ -386,7 +415,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     </div>
     <div class="top-actions">
       <button type="button" class="icon-btn" id="themeBtn" aria-label="切換深淺色主題" title="切換深淺色主題">◐ 主題</button>
-      <button type="button" class="icon-btn" id="topFsBtn" aria-label="全螢幕" title="全螢幕">⛶ 全螢幕</button>
+      <button type="button" class="icon-btn" id="topFsBtn" aria-label="上課全螢幕（F）" title="上課全螢幕（F）">⛶ 上課全螢幕</button>
     </div>
   </div>
 </nav>
@@ -662,6 +691,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
   </div>
 </div>
 
+<div id="fsToast" class="fs-toast" role="status" aria-live="polite" hidden></div>
+
 <script>
 const $=id=>document.getElementById(id);
 const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -685,25 +716,45 @@ applyTheme(themeMode);
 
 let msgT;
 function fsmsg(){
-  $('fsmsg').textContent='這裡無法切換全螢幕，請改用瀏覽器的全螢幕（電腦按 F11）。';
+  const txt='這裡無法切換全螢幕，請改用瀏覽器的全螢幕（電腦按 F11）。';
+  $('fsmsg').textContent=txt;
+  $('fsToast').textContent=txt;
+  $('fsToast').hidden=false;
   clearTimeout(msgT);
-  msgT=setTimeout(()=>$('fsmsg').textContent='',5000);
+  msgT=setTimeout(()=>{$('fsmsg').textContent='';$('fsToast').hidden=true},5000);
 }
+function getFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
 function toggleFullscreen(){
   try{
-    if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return}
+    if(getFsEl()){
+      const ex=document.exitFullscreen||document.webkitExitFullscreen;
+      if(ex){const p=ex.call(document);if(p&&p.catch)p.catch(()=>{})}
+      return;
+    }
     const el=document.documentElement;
-    if(!el.requestFullscreen){fsmsg();return}
-    const pr=el.requestFullscreen();if(pr&&pr.catch)pr.catch(fsmsg);
+    const req=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(!req){fsmsg();return}
+    const pr=req.call(el);if(pr&&pr.catch)pr.catch(fsmsg);
   }catch(e){fsmsg()}
+}
+function syncFsUI(){
+  const isFs=!!getFsEl();
+  document.body.classList.toggle('is-fs',isFs);
+  $('fs').textContent=isFs?'⤡':'⛶';
+  $('fs').setAttribute('aria-label',isFs?'離開全螢幕':'全螢幕');
+  $('topFsBtn').textContent=isFs?'⤡ 離開全螢幕':'⛶ 上課全螢幕';
 }
 $('topFsBtn').onclick=toggleFullscreen;
 $('fs').onclick=toggleFullscreen;
-document.addEventListener('fullscreenchange',()=>{
-  const isFs=!!document.fullscreenElement;
-  $('fs').textContent=isFs?'⤡':'⛶';
-  $('fs').setAttribute('aria-label',isFs?'離開全螢幕':'全螢幕');
-  $('topFsBtn').textContent=isFs?'⤡ 離開':'⛶ 全螢幕';
+document.addEventListener('fullscreenchange',syncFsUI);
+document.addEventListener('webkitfullscreenchange',syncFsUI);
+document.addEventListener('keydown',e=>{
+  const tg=e.target.tagName;
+  if(tg==='INPUT'||tg==='TEXTAREA')return;
+  if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    e.preventDefault();
+    toggleFullscreen();
+  }
 });
 
 /* ========== TAB NAVIGATION ========== */
