@@ -9,17 +9,17 @@
 <style>
 :root{
   color-scheme:light dark;
-  --bg:light-dark(#eef2ec,#0b1411);
-  --ink:light-dark(#13201a,#e4eee8);
-  --mut:light-dark(#4a5c53,#9db3a8);
-  --card:light-dark(#ffffff,#13201b);
-  --subcard:light-dark(#f6f9f7,#0d1914);
-  --line:light-dark(#cdd8d1,#25352e);
-  --line-soft:light-dark(#e3ebe6,#1c2b24);
-  --board:#11372b;
-  --cu:#f0a93b;
-  --cy:#4fd1c5;
-  --gr:#79f2b5;
+  --bg:light-dark(#f4f7fb,#0f172a);
+  --ink:light-dark(#1e293b,#f1f5f9);
+  --mut:light-dark(#475569,#94a3b8);
+  --card:light-dark(#ffffff,#1e293b);
+  --subcard:light-dark(#f8fafc,#162032);
+  --line:light-dark(#d8e2ef,#334155);
+  --line-soft:light-dark(#e6eef8,#263449);
+  --board:#1e3a5f;
+  --cu:#f59e0b;
+  --cy:#0ea5e9;
+  --gr:#22c55e;
   --rd:#ef4444;
   --pu:#a855f7;
   --cuInk:#2a1900;
@@ -29,13 +29,13 @@
   --bad-bg:light-dark(#fee2e2,#3b1518);
   --bad-border:light-dark(#ef4444,#f87171);
   --bad-ink:light-dark(#b91c1c,#fca5a5);
-  --topbar-bg:light-dark(rgba(255,255,255,.88),rgba(14,27,22,.9));
+  --topbar-bg:light-dark(rgba(255,255,255,.92),rgba(15,23,42,.92));
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{
-  margin:0;background:var(--bg);color:var(--ink);
+  margin:0;background:light-dark(linear-gradient(180deg,#e8f3ff 0%,#f4f7fb 260px,#f8fafc 100%),#0f172a);color:var(--ink);
   font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
   overflow-x:clip;min-height:100vh;
 }
@@ -81,7 +81,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 }
 .main-tabs button:hover{color:var(--ink)}
 .main-tabs button[aria-selected=true]{
-  background:var(--board);color:#e6f2eb;box-shadow:0 2px 6px rgba(0,0,0,.15);
+  background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;box-shadow:0 3px 10px rgba(37,99,235,.25);
 }
 .tab-badge{
   font:700 11px ui-monospace,Menlo,Consolas,monospace;
@@ -135,13 +135,14 @@ body.is-fs .sec-hero p{font-size:14.5px}
 .card h3{margin:0 0 8px;font-size:16px;font-weight:700}
 
 .pcb-stage{
-  background:var(--board);color:#e6f2eb;
-  border-radius:16px;padding:16px;
-  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1px,transparent 1.5px);
+  background:linear-gradient(145deg,#1e3a5f,#162d4c);color:#f1f5f9;
+  border-radius:18px;padding:16px;
+  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.10) 1px,transparent 1.5px);
   background-size:18px 18px;
-  border:1px solid #215241;
+  border:1px solid #2d4e78;
+  box-shadow:0 8px 24px rgba(30,58,95,.18);
 }
-.pcb-stage canvas{display:block;width:100%;height:auto;border-radius:10px;background:#091e17}
+.pcb-stage canvas{display:block;width:100%;height:auto;border-radius:12px;background:#0f2038}
 
 .btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn{
@@ -168,7 +169,7 @@ body.is-fs .sec-hero p{font-size:14.5px}
 
 .stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 .stat{
-  background:#0a221a;border:1px solid #245242;border-radius:12px;padding:10px 12px;text-align:center;
+  background:#112642;border:1px solid #2e5280;border-radius:12px;padding:10px 12px;text-align:center;
 }
 .stat .k{font-size:12px;color:#8db4a3}
 .stat .v{font:800 21px ui-monospace,Menlo,Consolas,monospace;color:var(--gr);margin-top:2px}
@@ -257,7 +258,7 @@ body.is-fs .sec-hero p{font-size:14.5px}
 
 /* Step 4: Final Check */
 .score-banner{
-  background:var(--board);color:#e6f2eb;border-radius:18px;padding:22px 24px;
+  background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;border-radius:20px;padding:22px 24px;box-shadow:0 10px 26px rgba(37,99,235,.22);
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
   margin-bottom:20px;
 }
@@ -604,7 +605,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 
 /* ========== THEME & FULLSCREEN ========== */
-let themeMode=load('safety-theme')||'auto';
+let themeMode=load('safety-theme')||'light';
 function applyTheme(m){
   themeMode=m;
   const r=document.documentElement;
