@@ -2,7 +2,7 @@ changelog:
   - date: "2026年12月9日"
     entry: "新增「SAFETY 煞車距離與汽車安全探究室」：改採探究式不先給答案設計，包含① 接尺反應時間互動實驗、② 煞車距離跑道模擬（探索車速平方關係、車重與摩擦力）、③ 慢動作撞擊測試台與即時 F–t 曲線（比較潰縮區、安全帶、安全氣囊與剛性安全籠），以及④ 最後統一對答案與課本解析，支援全螢幕上課投影。"
   - date: "2026年12月9日"
-    entry: "新增「LOGIC 數位邏輯閘與 CPU 晶片實驗室」：整合兩大互動單元——① 基礎邏輯閘實驗室，親手切換 AND、OR、NOT、XOR 開關與即時真值表高亮；② 字母在 CPU 裡的旅程，以 8 位元綠色電路板五步演示英文字母經過並排邏輯閘或 NPN 電晶體串／並聯運算，並在點陣螢幕顯示結果。"
+    entry: "新增「LOGIC 數位邏輯閘與 CPU 晶片實驗室」：整合兩大互動單元——① 七大邏輯閘實驗室（AND、OR、NOT、NAND、NOR、XOR、XNOR），支援簡化符號與 NPN 電晶體電路模式切換、先互動填寫真值表最後統一對答案；② 字母在 CPU 裡的旅程，以 8 位元綠色電路板五步演示英文字母經過並排邏輯閘或 NPN 電晶體串／並聯運算，並在點陣螢幕顯示結果。雙分頁皆支援全螢幕投影。"
   - date: "2026年11月26日"
     entry: "新增「幸運籤籤所」班級抽籤工具，可匯入 Excel 名單、一次抽多位，並用日期或當下時間設定數學規則。全螢幕轉盤附可收合的操作卡。"
   - date: "2026年11月19日"
@@ -79,10 +79,10 @@ projects:
     tags: ["Physics", "Momentum", "Impulse", "Braking", "Car Safety", "Interactive"]
   - title: "LOGIC 數位邏輯閘與 CPU 晶片實驗室"
     image: "/assets/img/apps/logic-gates.svg"
-    description: "從單顆邏輯閘一路看到 8 位元晶片運算：先在「基礎邏輯閘」親手撥動 AND、OR、NOT、XOR 開關與真值表，再進入「字母在 CPU 裡的旅程」，分五步觀察英文字母轉成 8 個位元、流過並排邏輯閘或 NPN 電晶體串／並聯電路，最後點亮 LED 並在點陣螢幕顯示新字母。"
+    description: "從七大基礎邏輯閘一路看到 8 位元晶片運算：① 完整涵蓋 AND、OR、NOT、NAND、NOR、XOR、XNOR，支援「簡化符號 ⇄ NPN 電晶體電路」切換，並可先互動測試、親手填寫真值表後最後統一對答案；② 進入「字母在 CPU 裡的旅程」，分五步觀察英文字母流過 8 欄並排電路並點亮點陣螢幕。"
     url: "/apps/logic-gates/index.html"
     category: "現代物理"
-    tags: ["Digital Logic", "CPU", "AND/OR/NOT/XOR", "Transistor", "Interactive"]
+    tags: ["Digital Logic", "CPU", "7 Logic Gates", "Transistor", "Interactive"]
   - title: "DIODE 二極體單行道實驗室"
     image: "/assets/img/apps/pn-diode.svg"
     description: "不用空乏區也能看懂二極體：P、N 接觸後 P 型帶負電、N 型帶正電；順向偏壓時電池把電洞、電子推向中間相遇而導通，逆向時拉向兩端而不通。從電阻與二極體的 V–I 實驗、工作曲線、PN 粒子動畫、LED 發光到電路中的 0.7 V，一鍵上課全螢幕。"
