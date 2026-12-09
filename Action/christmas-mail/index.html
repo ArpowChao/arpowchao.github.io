@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13294b">
+  <meta name="description" content="聖誕雪橇小卡牆（Christmas Sleigh Mail）：老師與同學掃碼互寄聖誕小卡，聖誕老人駕雪橇送卡、打開閱讀、投入煙囪再搭雪橇飛離，搭配可愛雪人互動舞台與 Google Apps Script 後端。">
+  <title>聖誕雪橇小卡牆｜Christmas Sleigh Mail</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="config.js?v=2" defer></script>
+  <script src="app.js?v=2" defer></script>
+</head>
+<body data-view="stage">
+  <!-- 大螢幕雪夜小鎮舞台端 -->
+  <section id="stage-view" class="stage-view" aria-label="聖誕雪橇小卡互動牆舞台">
+    <canvas id="winter-canvas" aria-label="聖誕雪夜小鎮、雪橇、漂浮小卡、紅磚煙囪與可愛雪人互動畫布"></canvas>
+
+    <!-- 左上角：活動招牌、分類與收件人搜尋 -->
+    <header class="hud-top-left winter-plaque">
+      <div class="plaque-header-row">
+        <a href="../index.html" class="back-pill" title="返回 Action 專區">← Action</a>
+        <span class="plaque-tag">NORTH POLE POST</span>
+      </div>
+      <h1 id="event-title" class="plaque-title">聖誕雪橇小卡牆</h1>
+      <p id="event-subtitle" class="plaque-sub">老師與同學的暖心聖誕傳情・雪橇直送煙囪</p>
+      <div id="group-filters" class="group-filters" role="group" aria-label="依小卡分類篩選"></div>
+      <div class="recipient-search-row">
+        <label for="recipient-search" class="sr-only">搜尋收件人</label>
+        <input id="recipient-search" type="search" class="recipient-search-input" placeholder="🔍 找給誰的小卡（輸入名字，如：小明）" autocomplete="off">
+        <button id="btn-clear-search" type="button" class="search-clear-btn" hidden aria-label="清除搜尋">✕</button>
+      </div>
+    </header>
+
+    <!-- 右上角：小卡數量與 GAS 連線徽章 -->
+    <aside class="hud-top-right">
+      <div id="counter-ticket" class="counter-ticket" title="點擊立即同步最新聖誕小卡">
+        <span class="counter-label">雪橇已裝載</span>
+        <div class="counter-num-row">
+          <span id="letter-count" class="counter-num">0</span>
+          <span class="counter-unit">張聖誕小卡</span>
+        </div>
+      </div>
+      <button id="conn-status" type="button" class="conn-badge" title="設定或檢視 Google Apps Script 連線">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-label">展示模式（點此接 GAS）</span>
+      </button>
+    </aside>
+
+    <!-- 滑鼠移過漂浮小卡或點擊雪人時的浮動氣泡 -->
+    <div id="card-tip" class="card-tip" role="status" hidden></div>
+
+    <!-- 左下角：操作控制列 -->
+    <nav class="hud-bottom-left control-dock" aria-label="舞台互動控制列">
+      <button id="btn-pick" type="button" class="dock-btn dock-primary">🛷 召喚雪橇拆卡</button>
+      <button id="btn-auto" type="button" class="dock-btn" aria-pressed="false">🔄 自動輪播</button>
+      <button id="btn-open-write" type="button" class="dock-btn dock-accent">🎄 寫聖誕小卡</button>
+      <button id="btn-scene-mood" type="button" class="dock-btn" aria-pressed="false">🌌 切換極光夜</button>
+      <button id="btn-fullscreen" type="button" class="dock-btn" aria-pressed="false">⛶ 全螢幕</button>
+    </nav>
+
+    <!-- 右下角：QR Code 寫卡入口卡 -->
+    <aside id="qr-card" class="hud-bottom-right qr-card" aria-label="掃碼寫聖誕小卡 QR Code">
+      <div class="qr-card-head">
+        <span class="qr-badge">SCAN TO SEND</span>
+        <button id="btn-qr-toggle" type="button" class="qr-toggle-btn" aria-expanded="true" title="收合或展開 QR Code">收合</button>
+      </div>
+      <div class="qr-body">
+        <div id="qr-box" class="qr-box" aria-label="寫聖誕小卡 QR Code"></div>
+        <p class="qr-caption">掃碼寫給某某某 🎁</p>
+        <div class="qr-mini-actions">
+          <button id="btn-copy-link" type="button" class="mini-btn">複製連結</button>
+          <a id="btn-open-write-tab" href="?mode=write" target="_blank" rel="noopener noreferrer" class="mini-btn">開寫卡頁 ↗</a>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- 中央聖誕雪橇送卡＋開卡＋投入煙囪＋雪橇飛離 互動彈窗 -->
+  <div id="letter-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="card-recipient" hidden>
+    <!-- 聖誕老人雪橇＆飛卡＆紅磚煙囪 過場舞台層 -->
+    <div id="sleigh-stage" class="sleigh-stage" aria-hidden="true">
+      <!-- 1. 聖誕老人坐雪橇（進場停駐＋離開飛走） -->
+      <div id="sleigh-actor" class="sleigh-actor">
+        <div id="sleigh-speech" class="sleigh-speech">Ho Ho Ho! 送小卡來囉 🎄</div>
+        <div id="sleigh-svg-wrap" class="sleigh-svg-wrap"></div>
+        <div class="sleigh-trail" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <!-- 2. 折疊中的聖誕小卡（從雪橇掉落打開／看完後飛進煙囪） -->
+      <div id="flying-card" class="flying-card" hidden>
+        <div class="fc-ribbon-v"></div>
+        <div class="fc-ribbon-h"></div>
+        <div class="fc-bow">🎀</div>
+        <span id="fc-stamp" class="fc-stamp">師</span>
+      </div>
+
+      <!-- 3. 完整聖誕小屋＋紅磚煙囪＋掛襪子＋聖誕樹＋聖誕老人爬煙囪動畫 -->
+      <div id="chimney-target" class="chimney-target">
+        <div id="chimney-toast" class="chimney-toast" hidden>🎅 聖誕老人爬進煙囪送小卡囉！</div>
+        <div class="chimney-burst" aria-hidden="true">
+          <span>✨</span><span>❤️</span><span>🧦</span><span>🎄</span><span>🎁</span>
+        </div>
+
+        <!-- 爬進煙囪的可愛聖誕老人（抱禮物跳上煙囪→倒栽蔥晃腳爬進去→探頭揮手） -->
+        <div id="santa-climber" class="santa-climber" hidden>
+          <svg viewBox="0 0 96 110" width="96" height="110" aria-hidden="true">
+            <!-- Boots (top when diving, or bottom when standing; we draw upright Santa who drops & kicks!) -->
+            <!-- Left & Right Legs/Boots -->
+            <g class="santa-legs">
+              <rect x="30" y="76" width="14" height="20" rx="5" fill="#d9383a" stroke="#1a2740" stroke-width="2.6"/>
+              <rect x="52" y="76" width="14" height="20" rx="5" fill="#d9383a" stroke="#1a2740" stroke-width="2.6"/>
+              <rect x="26" y="90" width="20" height="12" rx="5" fill="#1a2740"/>
+              <rect x="50" y="90" width="20" height="12" rx="5" fill="#1a2740"/>
+            </g>
+            <!-- Chubby Red Coat Body -->
+            <ellipse cx="48" cy="60" rx="24" ry="23" fill="#d9383a" stroke="#1a2740" stroke-width="3"/>
+            <rect x="25" y="58" width="46" height="8" fill="#1a2740"/>
+            <rect x="43" y="56" width="10" height="12" rx="2" fill="#f5b942" stroke="#1a2740" stroke-width="2"/>
+            <!-- Gift Card in Hands -->
+            <rect x="54" y="42" width="24" height="18" rx="4" fill="#fffdf7" stroke="#1a2740" stroke-width="2.4" transform="rotate(-12 66 51)"/>
+            <path d="M66 42 V60 M54 51 H78" stroke="#1b8a5a" stroke-width="2.4" transform="rotate(-12 66 51)"/>
+            <!-- Arms -->
+            <circle cx="24" cy="54" r="7" fill="#1b8a5a" stroke="#1a2740" stroke-width="2.4"/>
+            <circle cx="72" cy="54" r="7" fill="#1b8a5a" stroke="#1a2740" stroke-width="2.4"/>
+            <!-- Head & Beard -->
+            <circle cx="48" cy="34" r="15" fill="#ffe0c2" stroke="#1a2740" stroke-width="2.8"/>
+            <path d="M33 36 C33 54 63 54 63 36 C57 42 53 40 48 43 C43 40 39 42 33 36 Z" fill="#ffffff" stroke="#1a2740" stroke-width="2.4"/>
+            <circle cx="43" cy="31" r="2.2" fill="#1a2740"/>
+            <circle cx="53" cy="31" r="2.2" fill="#1a2740"/>
+            <circle cx="48" cy="35" r="2.6" fill="#e85d5d"/>
+            <!-- Santa Hat -->
+            <path d="M32 26 C35 9 57 6 66 20 L62 27 Z" fill="#d9383a" stroke="#1a2740" stroke-width="2.6" stroke-linejoin="round"/>
+            <rect x="30" y="23" width="36" height="7" rx="3.5" fill="#ffffff" stroke="#1a2740" stroke-width="2.4"/>
+            <circle cx="69" cy="20" r="5" fill="#ffffff" stroke="#1a2740" stroke-width="2.2"/>
+          </svg>
+        </div>
+
+        <div class="chimney-svg-wrap">
+          <svg viewBox="0 0 460 190" width="460" height="190" aria-hidden="true">
+            <!-- Left Decorated Christmas Tree beside House -->
+            <g transform="translate(56, 174)">
+              <rect x="-8" y="-22" width="16" height="24" rx="2" fill="#6b4226" stroke="#1a2740" stroke-width="2.5"/>
+              <polygon points="0,-118 -40,-66 40,-66" fill="#166534" stroke="#1a2740" stroke-width="2.8" stroke-linejoin="round"/>
+              <polygon points="0,-90 -46,-36 46,-36" fill="#15803d" stroke="#1a2740" stroke-width="2.8" stroke-linejoin="round"/>
+              <polygon points="0,-60 -52,-14 52,-14" fill="#1b8a5a" stroke="#1a2740" stroke-width="2.8" stroke-linejoin="round"/>
+              <!-- Tree Snow & Ornaments -->
+              <circle cx="-14" cy="-76" r="4.5" fill="#ef4444"/><circle cx="15" cy="-70" r="4.5" fill="#facc15"/>
+              <circle cx="-22" cy="-46" r="5" fill="#60a5fa"/><circle cx="6" cy="-50" r="4.5" fill="#ef4444"/><circle cx="24" cy="-42" r="4.5" fill="#facc15"/>
+              <circle cx="-26" cy="-22" r="5" fill="#facc15"/><circle cx="0" cy="-26" r="5" fill="#f472b6"/><circle cx="26" cy="-22" r="5" fill="#ef4444"/>
+              <!-- Top Star -->
+              <polygon points="0,-134 4,-123 15,-123 6,-116 9,-106 0,-112 -9,-106 -6,-116 -15,-123 -4,-123" fill="#fde047" stroke="#1a2740" stroke-width="2" stroke-linejoin="round"/>
+              <!-- Wrapped Gifts under Tree -->
+              <rect x="-38" y="-12" width="20" height="16" rx="2" fill="#d9383a" stroke="#1a2740" stroke-width="2.2"/>
+              <path d="M-28 -12 V4 M-38 -4 H-18" stroke="#fde047" stroke-width="2.5"/>
+              <rect x="16" y="-10" width="22" height="14" rx="2" fill="#2563eb" stroke="#1a2740" stroke-width="2.2"/>
+              <path d="M27 -10 V4 M16 -3 H38" stroke="#f87171" stroke-width="2.5"/>
+            </g>
+
+            <!-- Sturdy Wide Red-Brick Chimney on Cottage Roof -->
+            <g id="house-chimney">
+              <rect x="272" y="18" width="76" height="72" fill="#b83b3b" stroke="#1a2740" stroke-width="3"/>
+              <path d="M272 34 H348 M272 50 H348 M272 66 H348 M296 18 V34 M324 18 V34 M284 34 V50 M312 34 V50 M336 34 V50 M296 50 V66 M324 50 V66" stroke="#782020" stroke-width="2" opacity="0.75"/>
+              <!-- Chimney Rim + Thick Snow Cap -->
+              <rect x="264" y="10" width="92" height="15" rx="4" fill="#9c2c2c" stroke="#1a2740" stroke-width="3"/>
+              <path d="M260 12 C266 2 288 4 300 10 C314 2 338 3 352 10 C358 7 362 12 358 17 C348 22 334 15 318 19 C302 22 284 15 270 19 C262 20 258 16 260 12 Z" fill="#ffffff" stroke="#1a2740" stroke-width="2.4"/>
+            </g>
+
+            <!-- Cozy Timber-and-Brick Christmas Cottage Body -->
+            <rect x="122" y="88" width="240" height="96" rx="4" fill="#fff5e4" stroke="#1a2740" stroke-width="3"/>
+            <!-- Timber Framing Beams -->
+            <path d="M122 118 H362 M198 88 V184 M286 88 V184" stroke="#8b5a2b" stroke-width="4" opacity="0.55"/>
+
+            <!-- Left Warm Glowing Window with Hanging Christmas Stockings! -->
+            <g class="house-window">
+              <rect x="136" y="106" width="52" height="46" rx="4" fill="#fde047" stroke="#1a2740" stroke-width="2.8"/>
+              <path d="M162 106 V152 M136 129 H188" stroke="#6b4226" stroke-width="2.6"/>
+              <!-- Mini Christmas Stockings hanging on window sill -->
+              <g class="stocking-sway" transform="translate(148, 148)">
+                <path d="M-4 0 H4 V10 C4 14 -2 16 -6 14 C-9 12 -7 8 -4 8 Z" fill="#d9383a" stroke="#1a2740" stroke-width="1.8"/>
+                <rect x="-5" y="-2" width="10" height="4" rx="1.5" fill="#ffffff" stroke="#1a2740" stroke-width="1.4"/>
+              </g>
+              <g class="stocking-sway" transform="translate(164, 148)">
+                <path d="M-4 0 H4 V10 C4 14 -2 16 -6 14 C-9 12 -7 8 -4 8 Z" fill="#1b8a5a" stroke="#1a2740" stroke-width="1.8"/>
+                <rect x="-5" y="-2" width="10" height="4" rx="1.5" fill="#ffffff" stroke="#1a2740" stroke-width="1.4"/>
+              </g>
+              <g class="stocking-sway" transform="translate(180, 148)">
+                <path d="M-4 0 H4 V10 C4 14 -2 16 -6 14 C-9 12 -7 8 -4 8 Z" fill="#d9383a" stroke="#1a2740" stroke-width="1.8"/>
+                <rect x="-5" y="-2" width="10" height="4" rx="1.5" fill="#ffffff" stroke="#1a2740" stroke-width="1.4"/>
+              </g>
+            </g>
+
+            <!-- Center Cozy Arched Door with Christmas Wreath -->
+            <path d="M216 184 V126 C216 110 268 110 268 126 V184 Z" fill="#8b4513" stroke="#1a2740" stroke-width="3"/>
+            <circle cx="256" cy="154" r="3.2" fill="#fde047"/>
+            <circle cx="242" cy="136" r="11" fill="none" stroke="#1b8a5a" stroke-width="5"/>
+            <circle cx="242" cy="126" r="3" fill="#ef4444"/>
+            <circle cx="234" cy="141" r="2.4" fill="#fde047"/>
+            <circle cx="250" cy="141" r="2.4" fill="#ef4444"/>
+
+            <!-- Right Warm Glowing Fireplace Window with Stockings -->
+            <g class="house-window">
+              <rect x="296" y="106" width="52" height="46" rx="4" fill="#fbbf24" stroke="#1a2740" stroke-width="2.8"/>
+              <path d="M322 106 V152 M296 129 H348" stroke="#6b4226" stroke-width="2.6"/>
+              <g class="stocking-sway" transform="translate(310, 148)">
+                <path d="M-4 0 H4 V10 C4 14 -2 16 -6 14 C-9 12 -7 8 -4 8 Z" fill="#d9383a" stroke="#1a2740" stroke-width="1.8"/>
+                <rect x="-5" y="-2" width="10" height="4" rx="1.5" fill="#ffffff" stroke="#1a2740" stroke-width="1.4"/>
+              </g>
+              <g class="stocking-sway" transform="translate(334, 148)">
+                <path d="M-4 0 H4 V10 C4 14 -2 16 -6 14 C-9 12 -7 8 -4 8 Z" fill="#1b8a5a" stroke="#1a2740" stroke-width="1.8"/>
+                <rect x="-5" y="-2" width="10" height="4" rx="1.5" fill="#ffffff" stroke="#1a2740" stroke-width="1.4"/>
+              </g>
+            </g>
+
+            <!-- Snow-Covered Pitched Cottage Roof -->
+            <polygon points="100,92 242,26 384,92" fill="#c83737" stroke="#1a2740" stroke-width="3.2" stroke-linejoin="round"/>
+            <path d="M94,92 L242,22 L390,92 L374,98 L242,38 L110,98 Z" fill="#f8fbff" stroke="#1a2740" stroke-width="2.8" stroke-linejoin="round"/>
+            <!-- Blinking Fairy Lights along Eaves -->
+            <path d="M112 96 Q177 108 242 96 Q307 108 372 96" fill="none" stroke="#1a2740" stroke-width="2"/>
+            <circle cx="132" cy="100" r="4" fill="#ef4444"/><circle cx="164" cy="103" r="4" fill="#fde047"/>
+            <circle cx="196" cy="101" r="4" fill="#34d399"/><circle cx="228" cy="98" r="4" fill="#60a5fa"/>
+            <circle cx="260" cy="98" r="4" fill="#ef4444"/><circle cx="292" cy="101" r="4" fill="#fde047"/>
+            <circle cx="324" cy="103" r="4" fill="#34d399"/><circle cx="356" cy="100" r="4" fill="#f472b6"/>
+
+            <!-- Right Cute Mini Snowman & Sign beside House -->
+            <g transform="translate(414, 168)">
+              <circle cx="0" cy="-2" r="18" fill="#ffffff" stroke="#1a2740" stroke-width="2.4"/>
+              <circle cx="0" cy="-26" r="13" fill="#ffffff" stroke="#1a2740" stroke-width="2.4"/>
+              <rect x="-13" y="-17" width="26" height="6" rx="3" fill="#d9383a" stroke="#1a2740" stroke-width="1.8"/>
+              <circle cx="-4" cy="-28" r="1.8" fill="#1a2740"/><circle cx="4" cy="-28" r="1.8" fill="#1a2740"/>
+              <polygon points="0,-26 11,-24 0,-22" fill="#f97316"/>
+              <path d="M-11 -35 C-9 -45 9 -45 11 -35 Z" fill="#1b8a5a" stroke="#1a2740" stroke-width="2"/>
+            </g>
+
+            <!-- Snowy Ground Base -->
+            <path d="M0 182 Q120 172 240 182 Q360 190 460 178 L460 190 L0 190 Z" fill="#ffffff"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- 展開的聖誕祝福小卡 -->
+    <article id="xmas-card" class="xmas-card">
+      <div class="candy-cane-bar" aria-hidden="true"></div>
+      <div class="card-garland-deco" aria-hidden="true">🎄 🧦 ✨ 🧦 🎄</div>
+      <button id="btn-close-modal" type="button" class="card-close" aria-label="投入煙囪並關閉小卡" title="投入煙囪並關閉">✕</button>
+
+      <!-- 收件人橫幅：明確呈現給誰 -->
+      <div class="recipient-banner">
+        <span class="recipient-prefix">To</span>
+        <strong id="card-recipient" class="recipient-name">302 林小明</strong>
+        <span id="card-group" class="card-group-pill">老師的悄悄話</span>
+      </div>
+
+      <div class="card-top">
+        <div class="card-sender-block">
+          <div id="card-avatar" class="card-avatar" aria-hidden="true"></div>
+          <div>
+            <div class="card-from-label">From</div>
+            <div id="card-sender" class="card-sender">物理老師</div>
+            <time id="card-time" class="card-time">剛剛</time>
+          </div>
+        </div>
+        <div id="card-postmark" class="card-postmark" aria-hidden="true">
+          <span class="postmark-ring">師</span>
+          <span class="postmark-sub">NORTH POLE</span>
+        </div>
+      </div>
+
+      <div class="card-divider" aria-hidden="true">
+        <span>❄️</span>
+      </div>
+
+      <p id="card-body" class="card-body"></p>
+
+      <div class="card-progress-track" aria-hidden="true">
+        <div id="card-progress" class="card-progress-fill"></div>
+      </div>
+
+      <footer class="card-footer">
+        <button id="btn-prev-letter" type="button" class="card-nav-btn">← 上一張</button>
+        <button id="btn-toss-close" type="button" class="card-nav-btn card-nav-chimney">🔥 投入煙囪送出</button>
+        <button id="btn-next-letter" type="button" class="card-nav-btn card-nav-next">▶ 丟進煙囪看下一張</button>
+      </footer>
+    </article>
+  </div>
+
+  <!-- 手機端／掃碼端：寫聖誕小卡頁面 -->
+  <section id="write-view" class="write-view" aria-label="寫一張聖誕小卡" hidden>
+    <div class="write-snow-band" aria-hidden="true"></div>
+    <main class="write-shell">
+      <header class="write-header">
+        <div id="write-mascot" class="write-mascot" aria-hidden="true"></div>
+        <div class="write-head-text">
+          <span class="write-kicker">SANTA SLEIGH EXPRESS</span>
+          <h2 id="write-title">寄出你的聖誕小卡</h2>
+          <p id="write-subtitle">老師寫給不同學生、學生掃碼跟某某某說悄悄話，聖誕老人會駕雪橇送進煙囪！</p>
+        </div>
+        <button id="btn-back-stage" type="button" class="back-stage-btn">← 回到雪夜舞台</button>
+      </header>
+
+      <form id="write-form" class="write-form" novalidate>
+        <div class="field-block">
+          <label class="field-label">1. 選一個可愛聖誕角色貼紙</label>
+          <div id="avatar-picker" class="avatar-picker" role="radiogroup" aria-label="選擇聖誕角色"></div>
+        </div>
+
+        <div class="field-block">
+          <label class="field-label">2. 這張小卡的身分／類型</label>
+          <div id="write-group-picker" class="write-group-picker" role="radiogroup" aria-label="選擇小卡分類"></div>
+        </div>
+
+        <div class="field-block">
+          <label for="input-recipient" class="field-label">3. 要寄給誰？（收件人 To）</label>
+          <input id="input-recipient" type="text" class="text-input" maxlength="24" required placeholder="例如：302 林小明、物理老師、坐我旁邊的阿翰">
+          <div id="quick-recipients" class="quick-chips" aria-label="常用收件人快捷選項"></div>
+        </div>
+
+        <div class="field-block">
+          <label for="input-sender" class="field-label">4. 你的署名（From，會自動記住方便連續寄卡）</label>
+          <input id="input-sender" type="text" class="text-input" maxlength="20" placeholder="例如：物理老師、302 小晴（留空為「神祕小天使」）">
+        </div>
+
+        <div class="field-block">
+          <div class="field-label-row">
+            <label for="input-message" class="field-label">5. 想對他說的聖誕祝福或悄悄話</label>
+            <span id="char-count" class="char-count">0 / 120</span>
+          </div>
+          <textarea id="input-message" class="text-area" rows="4" maxlength="120" required placeholder="寫下聖誕快樂、感謝的話、給學生的鼓勵，或交換禮物小提示⋯⋯"></textarea>
+        </div>
+
+        <p id="write-feedback" class="write-feedback" role="alert" hidden></p>
+
+        <button id="btn-submit-letter" type="submit" class="submit-btn">🛷 裝上聖誕老人雪橇！</button>
+      </form>
+
+      <div id="write-success" class="write-success" hidden>
+        <div id="success-mascot-wrap" class="success-mascot-wrap" aria-hidden="true"></div>
+        <h3>聖誕小卡已經放進雪橇禮物袋了！</h3>
+        <p id="success-note">幾秒後就會漂浮在雪夜大螢幕上，等聖誕老人飛過來拆開投入煙囪。</p>
+        <div class="success-actions">
+          <button id="btn-write-next-student" type="button" class="submit-btn">🎅 保留署名，再寄給下一位！</button>
+          <button id="btn-go-stage" type="button" class="back-stage-btn">❄️ 回到雪夜大螢幕</button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- GAS 後端連線設定彈窗 -->
+  <div id="gas-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gas-modal-title" hidden>
+    <div class="gas-dialog">
+      <div class="candy-cane-bar" aria-hidden="true"></div>
+      <div class="gas-dialog-head">
+        <div>
+          <h2 id="gas-modal-title">Google Apps Script 後端連線</h2>
+          <span id="gas-mode-pill" class="gas-mode-pill">目前：展示模式（Demo + 本機試寫）</span>
+        </div>
+        <button id="btn-close-gas" type="button" class="card-close" aria-label="關閉連線設定">✕</button>
+      </div>
+
+      <p class="gas-help">
+        依 <a href="gas/SETUP.md" target="_blank" rel="noopener noreferrer">5 分鐘 GAS 部署指南</a> 部署專屬聖誕試算表後端，將 Web App 網址貼於下方（也可直接相容既有的海風信箱 GAS 網址），全班手機掃碼就能即時同步到大螢幕。
+      </p>
+
+      <label for="input-gas-url" class="field-label">GAS Web App 部署網址（以 /exec 結尾）</label>
+      <input id="input-gas-url" type="url" class="text-input" placeholder="https://script.google.com/macros/s/.../exec">
+
+      <div class="gas-actions">
+        <button id="btn-save-gas" type="button" class="dock-btn dock-primary">儲存並立即連線</button>
+        <button id="btn-clear-gas" type="button" class="dock-btn">切回展示模式</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

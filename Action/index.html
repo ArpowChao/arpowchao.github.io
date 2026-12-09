@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#62b6ea">
-  <meta name="description" content="活動與專題互動區：海風專題信箱（Seagull Mail）結合日系海邊插畫舞台與 Google Apps Script 即時留言牆。">
-  <title>Action 互動專區｜海風專題信箱</title>
+  <meta name="description" content="Action 互動專區：精選多套課堂與節慶即時留言牆模板（聖誕雪橇小卡牆、海風專題信箱、星空天燈祈願牆），皆結合互動插畫舞台與 Google Apps Script 試算表後端。">
+  <title>Action 互動專區｜課堂與活動留言牆模板</title>
   <link rel="icon" href="seagull-mail/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -214,26 +214,63 @@
     </nav>
 
     <section class="hero-card">
-      <span class="eyebrow">SEASIDE INTERACTIVE WALL · GOOGLE APPS SCRIPT</span>
-      <h1>海風專區 · 活動與專題互動工具</h1>
-      <p class="lead">專為專題成果發表會、課堂交流與開放式留言牆設計的互動網頁應用，結合插畫動態舞台與 Google 試算表免伺服器後端。</p>
+      <span class="eyebrow">INTERACTIVE WALL TEMPLATES · GOOGLE APPS SCRIPT</span>
+      <h1>Action 互動專區 · 多主題即時留言牆模板</h1>
+      <p class="lead">專為專題成果發表、聖誕傳情、學測與畢業祈福設計的互動舞台模板。每套皆支援手機掃描 QR Code 留言、內建免伺服器展示模式，並可 5 分鐘接上 Google Apps Script 試算表即時同步。</p>
 
       <div class="grid">
+        <article class="app-card">
+          <div class="app-head">
+            <img src="christmas-mail/favicon.svg" alt="聖誕雪橇小卡牆圖示">
+            <div>
+              <h2>聖誕雪橇小卡牆｜Christmas Sleigh</h2>
+              <p>聖誕節限定 ・ 師生傳情 ・ 雪橇＋雪人＋煙囪</p>
+            </div>
+          </div>
+          <p class="app-desc">
+            老師可連續寄給不同學生、學生掃碼跟某某某說悄悄話！點開飄浮聖誕小卡前，聖誕老人會先駕著麋鹿雪橇進畫面送卡，讀完小卡直接投入紅磚煙囪冒出星光愛心，再坐雪橇飛離；雪地上還有會眨眼揮手、點擊互動的可愛雪人！
+          </p>
+          <div class="actions">
+            <a href="christmas-mail/index.html" class="btn btn-primary" style="background:#d9383a;">🛷 開啟聖誕雪夜舞台</a>
+            <a href="christmas-mail/index.html?mode=write" class="btn btn-secondary" style="background:#dcfce7;">🎄 掃碼寫聖誕小卡</a>
+            <a href="christmas-mail/index.html?mode=write&amp;role=teacher" class="btn btn-ghost">🎅 老師快寄模式</a>
+            <a href="christmas-mail/gas/SETUP.md" class="btn btn-ghost">📘 GAS 部署</a>
+          </div>
+        </article>
+
         <article class="app-card">
           <div class="app-head">
             <img src="seagull-mail/favicon.svg" alt="海鷗送信圖示">
             <div>
               <h2>海風專題信箱｜Seagull Mail</h2>
-              <p>日系海邊插畫 ・ 專題留言牆</p>
+              <p>日系海邊插畫 ・ 專題成果發表留言牆</p>
             </div>
           </div>
           <p class="app-desc">
-            觀眾掃描右下角 QR Code 挑選專屬海鷗寄出給各專題組的祝福或提問；海鷗銜著彩色航空信封飛過湘南海濱與江之電海岸線，點擊海鷗或啟動自動輪播就能投影大字明信片。內建 Demo 模式，亦可 5 分鐘接上 Google Apps Script 即時同步試算表。
+            觀眾掃描右下角 QR Code 挑選專屬海鷗寄出給各專題組的祝福或提問；海鷗銜著彩色航空信封飛過湘南海濱與江之電海岸線，點擊海鷗或啟動自動輪播就能欣賞 3D 拆封明信片。
           </p>
           <div class="actions">
             <a href="seagull-mail/index.html" class="btn btn-primary">🌊 開啟投影大螢幕端</a>
             <a href="seagull-mail/index.html?mode=write" class="btn btn-secondary">✉️ 直接前往寫信頁</a>
-            <a href="seagull-mail/gas/SETUP.md" class="btn btn-ghost">📘 GAS 部署指南</a>
+            <a href="seagull-mail/gas/SETUP.md" class="btn btn-ghost">📘 GAS 部署</a>
+          </div>
+        </article>
+
+        <article class="app-card">
+          <div class="app-head">
+            <img src="lantern-mail/favicon.svg" alt="星空天燈祈願牆圖示">
+            <div>
+              <h2>星空天燈祈願牆｜Lantern Wish</h2>
+              <p>平溪星空湖畔 ・ 考前加油／畢業／新年許願</p>
+            </div>
+          </div>
+          <p class="app-desc">
+            滿天暖光天燈緩緩升上星空並倒映在平溪湖面！掃碼挑選四色祈願天燈寫下學業金榜、畢業感謝或未來心願，點開天燈展讀和紙祈願箋，看完一鍵放飛天燈升上星海。
+          </p>
+          <div class="actions">
+            <a href="lantern-mail/index.html" class="btn btn-primary" style="background:#d94436;">🏮 開啟星空天燈舞台</a>
+            <a href="lantern-mail/index.html?mode=write" class="btn btn-secondary" style="background:#fef3c7;">✍️ 寫下祈願天燈</a>
+            <a href="lantern-mail/gas/SETUP.md" class="btn btn-ghost">📘 GAS 部署</a>
           </div>
         </article>
       </div>
