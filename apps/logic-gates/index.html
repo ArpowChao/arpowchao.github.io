@@ -40,7 +40,7 @@ body.is-fs .top .wrap,body.is-fs .wrap{max-width:100%}
 .tabs a{min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:10px;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);font-size:15px}
 .tabs a[aria-current=page]{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
 .view{display:none}
-body[data-view=lab] #v-lab,body[data-view=letter] #v-letter{display:block}
+body[data-view=lab] #lab,body[data-view=letter] #letter{display:block}
 body[data-view=lab] .dock{display:none}
 body[data-view=lab]{padding-bottom:0}
 @media(max-width:600px){.brand{width:100%}.tabs a{padding:0 12px;font-size:14px}}
@@ -53,7 +53,7 @@ body[data-view=lab]{padding-bottom:0}
 <button class="fsbtn" id="topFs" aria-label="全螢幕（F）" title="全螢幕（F）">⛶ 全螢幕</button>
 </div></nav>
 
-<div class="view" id="v-lab">
+<div class="view" id="lab">
 <style>
 .lgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .ghead{grid-column:1/-1;font-size:17px;margin:14px 0 -4px;color:var(--accent);font-weight:800;padding-left:10px;border-left:4px solid var(--accent)}
@@ -110,7 +110,7 @@ table.tt{border-collapse:collapse;width:100%;font:15px ui-monospace,Menlo,monosp
 </div></section>
 </div>
 
-<div class="view" id="v-letter">
+<div class="view" id="letter">
 
 <style>
 .hero h1{font-size:clamp(28px,4.2vw,46px);line-height:1.08;margin:0 0 6px;text-wrap:balance;font-weight:800}
