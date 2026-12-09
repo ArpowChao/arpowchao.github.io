@@ -748,13 +748,13 @@
      Snowy Village Interactive Canvas
      ------------------------------------------------------------------------ */
   var canvas, ctx;
-  var W = 1280, H = 720, DPR = 1;
+  var W = 1280, H = 720, DPR = 1, S = 1;
   var stars = [];
   var snowflakes = [];
   var smokePuffs = [];
   var celebrateSparks = [];
   var floatingCards = [];
-  var bgSleigh = { x: -240, y: 110, speed: 58, active: false, cooldown: 3 };
+  var bgSleigh = { x: -240, y: 110, speed: 64, active: false, cooldown: 2 };
   var snowman = {
     x: 0,
     y: 0,
@@ -816,29 +816,39 @@
     W = window.innerWidth;
     H = window.innerHeight;
     DPR = Math.min(window.devicePixelRatio || 1, 2);
+    S = Math.max(0.95, Math.min(1.9, Math.min(W / 1150, H / 620)));
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    snowman.x = Math.min(W * 0.62, W - 260);
-    snowman.y = H * 0.83;
-    snowman.scale = Math.max(0.75, Math.min(1.12, W / 1200));
+    snowman.x = Math.min(W * 0.61, W - 260);
+    snowman.y = H * 0.85;
+    snowman.scale = S * 1.15;
   }
 
-  function createFloatingCardActor(letter, isNew) {
+  function createFloatingCardActor(letter, isNew, slotIdx, slotTotal) {
     var meta = getGroupMeta(letter.group);
-    var bandTop = Math.max(125, H * 0.16);
+    var bandTop = Math.max(125, H * 0.17);
     var bandBot = Math.max(bandTop + 120, H * 0.56);
+    var startX;
+    if (isNew) {
+      startX = -95;
+    } else if (typeof slotIdx === 'number' && slotTotal > 0) {
+      var seg = Math.max(240, W - 160) / slotTotal;
+      startX = 80 + seg * (slotIdx + 0.5) + (Math.random() - 0.5) * seg * 0.65;
+    } else {
+      startX = 80 + Math.random() * Math.max(240, W - 160);
+    }
     return {
       letter: letter,
       color: meta.color,
       ribbon: meta.ribbon || '#f5b942',
       stamp: meta.stamp || '雪',
-      x: isNew ? -90 : (60 + Math.random() * Math.max(200, W - 120)),
+      x: startX,
       y: bandTop + Math.random() * (bandBot - bandTop),
-      vx: (18 + Math.random() * 22) * (Math.random() < 0.25 ? -1 : 1),
+      vx: (22 + Math.random() * 24) * (Math.random() < 0.3 ? -1 : 1),
       swayPhase: Math.random() * Math.PI * 2,
-      swayAmp: 10 + Math.random() * 14,
-      scale: 0.86 + Math.random() * 0.24,
+      swayAmp: 12 + Math.random() * 14,
+      scale: (0.94 + Math.random() * 0.24) * Math.max(1, S * 0.96),
       isNew: !!isNew,
       newTimer: isNew ? 16 : 0
     };
@@ -861,7 +871,7 @@
         existingById[item.id].letter = item;
         nextActors.push(existingById[item.id]);
       } else {
-        var actor = createFloatingCardActor(item, newIds.has(item.id));
+        var actor = createFloatingCardActor(item, newIds.has(item.id), j, maxOnScreen);
         if (newIds.has(item.id)) {
           actor.vx = Math.abs(actor.vx) + 18;
         }
@@ -964,7 +974,7 @@
 
     ctx.save();
     ctx.translate(bgSleigh.x, sy);
-    ctx.scale(1.35, 1.35);
+    ctx.scale(S * 1.45, S * 1.45);
 
     // Sparkling Golden Stardust Trail
     for (var i = 0; i < 9; i++) {
@@ -1327,7 +1337,7 @@
     for (var i = 0; i < treeXs.length; i++) {
       var tx = W * treeXs[i];
       var ty = H * (0.77 + (i % 3) * 0.025);
-      drawPineTree(tx, ty, 0.8 + (i % 2) * 0.32, i % 2 === 0 ? '#185442' : '#1f6b53');
+      drawPineTree(tx, ty, (0.85 + (i % 2) * 0.32) * S, i % 2 === 0 ? '#185442' : '#1f6b53');
     }
 
     // Cozy Left Chalet so the village feels warm and full
@@ -1335,6 +1345,7 @@
     var ly = H * 0.80;
     ctx.save();
     ctx.translate(lx, ly);
+    ctx.scale(S * 1.1, S * 1.1);
     ctx.fillStyle = '#fae8cf';
     ctx.strokeStyle = '#1a2740';
     ctx.lineWidth = 2.2;
@@ -1362,16 +1373,17 @@
 
     // Hero Cozy Christmas Cottage with Prominent Brick Chimney + Stockings + Lights
     var cx = W * 0.74;
-    var cy = H * 0.80;
+    var cy = H * 0.81;
     ctx.save();
     ctx.translate(cx, cy);
+    ctx.scale(S * 1.12, S * 1.12);
 
     // Emit gentle chimney smoke puffs
     if (Math.random() < dt * 2.8) {
       smokePuffs.push({
-        x: cx + 48,
-        y: cy - 118,
-        r: 8 + Math.random() * 6,
+        x: cx + 48 * S * 1.12,
+        y: cy - 118 * S * 1.12,
+        r: (8 + Math.random() * 6) * S,
         vy: -24 - Math.random() * 14,
         vx: 8 + Math.random() * 12,
         alpha: 0.72
@@ -1483,45 +1495,44 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Rich Foreground Village Elements (No Empty Snow!)
+    // Rich Foreground Village Elements (Scaled proportionally for large screens!)
     // 1. Giant Decorated Christmas Tree + Gift Pile on Left-Center Plaza
-    var treeScale = Math.max(0.75, Math.min(1.12, W / 1180));
-    drawDecoratedChristmasTree(W * 0.26, H * 0.88, treeScale, t);
+    drawDecoratedChristmasTree(W * 0.25, H * 0.90, S * 1.18, t);
 
     // 2. Cozy Wooden Fence with Hanging Christmas Stockings Garland!
     var fStartX = W * 0.35;
     var fEndX = W * 0.53;
-    var fY = H * 0.86;
+    var fY = H * 0.88;
     if (fEndX - fStartX > 90) {
       ctx.save();
       ctx.strokeStyle = '#7c4720';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4 * S;
       for (var fp = 0; fp <= 4; fp++) {
         var px = fStartX + ((fEndX - fStartX) / 4) * fp;
-        ctx.beginPath(); ctx.moveTo(px, fY + 12); ctx.lineTo(px, fY - 16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px, fY + 14 * S); ctx.lineTo(px, fY - 18 * S); ctx.stroke();
       }
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3 * S;
       ctx.beginPath();
-      ctx.moveTo(fStartX - 6, fY - 8); ctx.lineTo(fEndX + 6, fY - 8);
-      ctx.moveTo(fStartX - 6, fY + 3); ctx.lineTo(fEndX + 6, fY + 3);
+      ctx.moveTo(fStartX - 8 * S, fY - 9 * S); ctx.lineTo(fEndX + 8 * S, fY - 9 * S);
+      ctx.moveTo(fStartX - 8 * S, fY + 4 * S); ctx.lineTo(fEndX + 8 * S, fY + 4 * S);
       ctx.stroke();
       // Hanging Stockings along the Fence!
       var stColors = ['#d9383a', '#1b8a5a', '#e66a2c', '#d9383a', '#1b8a5a'];
       for (var st = 0; st < 5; st++) {
-        var sx = fStartX + 14 + ((fEndX - fStartX - 28) / 4) * st;
-        drawStocking(sx, fY - 7, 0.82, stColors[st], Math.sin(t * 2.4 + st) * 0.1);
+        var sx = fStartX + 14 * S + ((fEndX - fStartX - 28 * S) / 4) * st;
+        drawStocking(sx, fY - 8 * S, 0.96 * S, stColors[st], Math.sin(t * 2.4 + st) * 0.1);
       }
       ctx.restore();
     }
 
     // 3. Glowing Vintage Streetlamps + Candy Canes + Extra Gifts near Cottage
-    drawStreetLamp(W * 0.38, H * 0.86, 0.9, t);
-    drawStreetLamp(W * 0.55, H * 0.86, 0.9, t);
-    drawCandyCane(W * 0.16, H * 0.89, 1.0, -0.14);
-    drawCandyCane(W * 0.50, H * 0.90, 0.95, 0.12);
-    drawCandyCane(W * 0.84, H * 0.89, 1.0, -0.1);
-    drawGiftBox(W * 0.69, H * 0.89, 24, 18, '#d9383a', '#fde047');
-    drawGiftBox(W * 0.72, H * 0.90, 20, 16, '#1b8a5a', '#f87171');
+    drawStreetLamp(W * 0.37, H * 0.88, 1.05 * S, t);
+    drawStreetLamp(W * 0.54, H * 0.88, 1.05 * S, t);
+    drawCandyCane(W * 0.15, H * 0.91, 1.15 * S, -0.14);
+    drawCandyCane(W * 0.49, H * 0.92, 1.1 * S, 0.12);
+    drawCandyCane(W * 0.84, H * 0.91, 1.15 * S, -0.1);
+    drawGiftBox(W * 0.69, H * 0.91, 26 * S, 20 * S, '#d9383a', '#fde047');
+    drawGiftBox(W * 0.725, H * 0.92, 22 * S, 17 * S, '#1b8a5a', '#f87171');
 
     // Chimney Smoke Puffs
     for (var k = smokePuffs.length - 1; k >= 0; k--) {

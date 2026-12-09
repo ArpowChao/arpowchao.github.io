@@ -517,16 +517,17 @@ button, input, textarea { font-family: inherit; }
   overflow: hidden;
 }
 
-/* Santa + Reindeer Sleigh Actor (Big & Bold!) */
+/* Santa + Reindeer Sleigh Actor (Big & Bold for Classroom Projectors!) */
 .sleigh-actor {
   position: absolute;
-  top: clamp(8px, 3vh, 34px);
+  top: clamp(6px, 2vh, 26px);
   left: 50%;
-  width: min(560px, 94vw);
+  width: clamp(540px, 50vw, 960px);
+  max-width: 96vw;
   transform: translate3d(-160vw, -40px, 0) rotate(-6deg);
   opacity: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 16px 24px rgba(8, 16, 36, 0.52));
+  filter: drop-shadow(0 18px 28px rgba(8, 16, 36, 0.56));
 }
 
 .sleigh-svg-wrap {
@@ -534,20 +535,27 @@ button, input, textarea { font-family: inherit; }
   animation: sleighBob 1.3s ease-in-out infinite;
 }
 
+.sleigh-svg-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 27vh;
+}
+
 .sleigh-speech {
   position: absolute;
-  top: -12px;
-  left: 24%;
-  padding: 5px 13px;
+  top: -10px;
+  left: 22%;
+  padding: 7px 18px;
   border-radius: 999px;
-  border: 2px solid var(--ink);
+  border: 2.5px solid var(--ink);
   background: #fffdf7;
   color: var(--crimson);
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: clamp(14px, 1.35vw, 22px);
   font-weight: 900;
   white-space: nowrap;
-  box-shadow: 3px 3px 0 rgba(12, 22, 42, 0.25);
+  box-shadow: 4px 4px 0 rgba(12, 22, 42, 0.28);
   opacity: 0;
   transform: scale(0.8);
   transition: opacity 0.25s ease, transform 0.25s ease;
@@ -602,14 +610,13 @@ button, input, textarea { font-family: inherit; }
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 112px;
-  height: 80px;
-  margin-left: -56px;
-  margin-top: -40px;
-  border-radius: 12px;
+  width: clamp(128px, 11vw, 184px);
+  height: clamp(92px, 7.8vw, 130px);
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
   background: #fffdf7;
   border: 3px solid var(--ink);
-  box-shadow: 0 12px 24px rgba(10, 18, 36, 0.38);
+  box-shadow: 0 14px 28px rgba(10, 18, 36, 0.42);
   display: grid;
   place-items: center;
   z-index: 54;
@@ -668,9 +675,10 @@ button, input, textarea { font-family: inherit; }
 .chimney-target {
   position: absolute;
   left: 50%;
-  bottom: -230px;
+  bottom: -360px;
   transform: translateX(-50%);
-  width: min(460px, 94vw);
+  width: clamp(480px, 46vw, 880px);
+  max-width: 96vw;
   height: auto;
   z-index: 55;
   transition: bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -680,6 +688,7 @@ button, input, textarea { font-family: inherit; }
   display: block;
   width: 100%;
   height: auto;
+  max-height: 27vh;
 }
 
 .chimney-target.is-visible {
@@ -764,17 +773,19 @@ button, input, textarea { font-family: inherit; }
 .chimney-target.is-gulp .chimney-burst span:nth-child(5) { animation: burstP5 0.85s ease-out forwards; }
 
 /* ==========================================================================
-   Open Christmas Greeting Card
+   Open Christmas Greeting Card (Projector-Ready Scale)
    ========================================================================== */
 .xmas-card {
   position: relative;
   z-index: 56;
-  width: min(650px, 100%);
-  margin-top: clamp(46px, 9vh, 96px);
+  width: clamp(640px, 50vw, 960px);
+  max-width: 94vw;
+  margin-top: clamp(24px, 4vh, 52px);
+  margin-bottom: clamp(42px, 8vh, 92px);
   background: var(--paper);
-  border: 3px solid var(--ink);
-  border-radius: var(--radius-card);
-  padding: 26px 26px 20px;
+  border: 3.5px solid var(--ink);
+  border-radius: 26px;
+  padding: 28px 32px 22px;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   transform-origin: center top;
@@ -869,7 +880,7 @@ button, input, textarea { font-family: inherit; }
 
 .recipient-name {
   font-family: var(--font-display);
-  font-size: clamp(1.15rem, 2.5vw, 1.5rem);
+  font-size: clamp(1.35rem, 2.3vw, 2.1rem);
   font-weight: 900;
   color: var(--ink);
 }
@@ -980,9 +991,9 @@ button, input, textarea { font-family: inherit; }
 
 .card-body {
   margin: 0;
-  min-height: 98px;
+  min-height: 112px;
   font-family: var(--font-display);
-  font-size: clamp(1.18rem, 2.5vw, 1.56rem);
+  font-size: clamp(1.35rem, 2.15vw, 2.05rem);
   font-weight: 700;
   line-height: 1.68;
   color: var(--ink);
@@ -1014,15 +1025,15 @@ button, input, textarea { font-family: inherit; }
 }
 
 .card-nav-btn {
-  padding: 9px 14px;
-  border-radius: 12px;
-  border: 2px solid var(--ink);
+  padding: 11px 18px;
+  border-radius: 13px;
+  border: 2.2px solid var(--ink);
   background: var(--paper-warm);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: clamp(14px, 1.15vw, 17px);
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 3px 3px 0 rgba(12, 22, 42, 0.2);
+  box-shadow: 3px 3px 0 rgba(12, 22, 42, 0.22);
   transition: transform 0.12s ease;
 }
 
@@ -1435,35 +1446,35 @@ button, input, textarea { font-family: inherit; }
 @keyframes cardDropFromSleigh {
   0% {
     opacity: 0;
-    transform: translate3d(0, -34vh, 0) scale(0.45) rotate(-18deg);
+    transform: translate3d(-50%, calc(-50% - 34vh), 0) scale(0.45) rotate(-18deg);
   }
   25% { opacity: 1; }
   80% {
     opacity: 1;
-    transform: translate3d(0, 12px, 0) scale(1.08) rotate(5deg);
+    transform: translate3d(-50%, calc(-50% + 12px), 0) scale(1.08) rotate(5deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) scale(1.35) rotate(0deg);
+    transform: translate3d(-50%, -50%, 0) scale(1.35) rotate(0deg);
   }
 }
 
 @keyframes cardTossIntoChimney {
   0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1.12) rotate(0deg);
+    transform: translate3d(-50%, -50%, 0) scale(1.12) rotate(0deg);
   }
   30% {
     opacity: 1;
-    transform: translate3d(52px, -58px, 0) scale(0.92) rotate(14deg);
+    transform: translate3d(calc(-50% + 5vw), calc(-50% - 64px), 0) scale(0.92) rotate(14deg);
   }
   75% {
     opacity: 1;
-    transform: translate3d(78px, 28vh, 0) scale(0.62) rotate(-10deg);
+    transform: translate3d(calc(-50% + 7.5vw), calc(-50% + 26vh), 0) scale(0.62) rotate(-10deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(80px, 42vh, 0) scale(0.32) rotate(-18deg);
+    transform: translate3d(calc(-50% + 8vw), calc(-50% + 40vh), 0) scale(0.32) rotate(-18deg);
   }
 }
 
