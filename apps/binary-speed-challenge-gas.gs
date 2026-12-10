@@ -14,9 +14,17 @@
  * =====================================================================
  */
 
+var SPREADSHEET_ID = '1q_Uy8qyFFdzk0k1eqYIAJdwk71z7KT2NTKEhFRxPyRw';
 var SCHOOLS = ['萬芳高中', '竹崎高中', '竹北實中', '三民高中'];
 var CACHE_KEY = 'binary_4bit_stats_v1';
 var CACHE_TTL_SEC = 10;
+
+function getTargetSpreadsheet() {
+  if (SPREADSHEET_ID) {
+    return SpreadsheetApp.openById(SPREADSHEET_ID);
+  }
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
 
 function jsonOut(obj) {
   return ContentService
@@ -49,7 +57,7 @@ function computeScore(timeMs) {
  * 首次使用請手動執行一次此函式，建立 Attempts 與 Leaderboard 工作表
  */
 function setupSheets() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getTargetSpreadsheet();
 
   var attemptsSheet = ss.getSheetByName('Attempts');
   if (!attemptsSheet) {
@@ -277,7 +285,7 @@ function getCachedSummary(ss) {
  * 參數：?school=萬芳高中&name=王小明
  */
 function doGet(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getTargetSpreadsheet();
   var summary = getCachedSummary(ss);
 
   var qSchool = e && e.parameter && e.parameter.school ? normalizeSchool(e.parameter.school) : '';
@@ -356,7 +364,7 @@ function doPost(e) {
   }
 
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getTargetSpreadsheet();
     var sheet = ss.getSheetByName('Attempts');
     if (!sheet) {
       setupSheets();
