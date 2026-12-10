@@ -2393,8 +2393,9 @@
         const params = new URLSearchParams();
         if (state.school) params.set('school', state.school);
         if (state.playerName) params.set('name', state.playerName);
+        params.set('_t', String(Date.now()));
         const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}${params.toString()}`;
-        const res = await fetch(url, { method: 'GET' });
+        const res = await fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || '讀取排行榜失敗');
@@ -2425,6 +2426,7 @@
 
         const res = await fetch(state.gasUrl, {
           method: 'POST',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             school: state.school,
