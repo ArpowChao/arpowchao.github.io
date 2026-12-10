@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060d15"/>
+      <stop offset="1" stop-color="#0e1f31"/>
+    </linearGradient>
+    <linearGradient id="onBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14444a"/>
+      <stop offset="1" stop-color="#0a242a"/>
+    </linearGradient>
+    <linearGradient id="offBtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#162a3e"/>
+      <stop offset="1" stop-color="#0c1927"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(46,230,197,0.08)" stroke-width="1"/>
+    </pattern>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="480" fill="url(#bg)"/>
+  <rect width="800" height="480" fill="url(#grid)"/>
+
+  <!-- Header badge & title -->
+  <rect x="44" y="32" width="104" height="30" rx="8" fill="#d99b43"/>
+  <text x="96" y="53" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="16" font-weight="800" fill="#1a1100" text-anchor="middle">4-BIT</text>
+  <text x="162" y="56" font-family="sans-serif" font-size="28" font-weight="800" fill="#eef6fc">十進位轉二進位速度挑戰</text>
+
+  <!-- Timer Pill -->
+  <rect x="616" y="28" width="140" height="38" rx="10" fill="#09131e" stroke="#1e374f" stroke-width="2"/>
+  <text x="686" y="53" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="20" font-weight="800" fill="#2ee6c5" text-anchor="middle">08.42s</text>
+
+  <!-- Target Screen -->
+  <rect x="190" y="92" width="420" height="128" rx="18" fill="#08121c" stroke="#2ee6c5" stroke-width="2.5" filter="url(#glow)"/>
+  <text x="400" y="120" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="13" font-weight="700" fill="#7c95ad" text-anchor="middle" letter-spacing="3">TARGET DECIMAL (1–15)</text>
+  <text x="400" y="196" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="82" font-weight="900" fill="#eef6fc" text-anchor="middle">13</text>
+
+  <!-- PCB Traces connecting screen to 4 switches (13 = 8 + 4 + 0 + 1) -->
+  <path d="M 152 280 V 248 H 340 V 220" fill="none" stroke="#2ee6c5" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M 317 280 V 236 H 380 V 220" fill="none" stroke="#2ee6c5" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M 483 280 V 236 H 420 V 220" fill="none" stroke="#1f3a52" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 648 280 V 248 H 460 V 220" fill="none" stroke="#2ee6c5" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+
+  <!-- Vias -->
+  <circle cx="152" cy="248" r="5" fill="#2ee6c5"/>
+  <circle cx="317" cy="236" r="5" fill="#2ee6c5"/>
+  <circle cx="483" cy="236" r="5" fill="#08121c" stroke="#1f3a52" stroke-width="2.5"/>
+  <circle cx="648" cy="248" r="5" fill="#2ee6c5"/>
+
+  <!-- 4 Bit Switches: 8(1), 4(1), 2(0), 1(1) -->
+  <!-- Bit 8: ON -->
+  <g transform="translate(88,280)">
+    <text x="64" y="-8" font-family="ui-monospace,monospace" font-size="22" font-weight="800" fill="#d99b43" text-anchor="middle">8</text>
+    <rect width="128" height="136" rx="16" fill="url(#onBtn)" stroke="#2ee6c5" stroke-width="3" filter="url(#glow)"/>
+    <rect x="40" y="16" width="48" height="6" rx="3" fill="#9effec"/>
+    <text x="64" y="90" font-family="ui-monospace,monospace" font-size="56" font-weight="900" fill="#eef6fc" text-anchor="middle">1</text>
+    <text x="64" y="120" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#2ee6c5" text-anchor="middle">KEY [Q]</text>
+  </g>
+
+  <!-- Bit 4: ON -->
+  <g transform="translate(253,280)">
+    <text x="64" y="-8" font-family="ui-monospace,monospace" font-size="22" font-weight="800" fill="#d99b43" text-anchor="middle">4</text>
+    <rect width="128" height="136" rx="16" fill="url(#onBtn)" stroke="#2ee6c5" stroke-width="3" filter="url(#glow)"/>
+    <rect x="40" y="16" width="48" height="6" rx="3" fill="#9effec"/>
+    <text x="64" y="90" font-family="ui-monospace,monospace" font-size="56" font-weight="900" fill="#eef6fc" text-anchor="middle">1</text>
+    <text x="64" y="120" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#2ee6c5" text-anchor="middle">KEY [W]</text>
+  </g>
+
+  <!-- Bit 2: OFF -->
+  <g transform="translate(419,280)">
+    <text x="64" y="-8" font-family="ui-monospace,monospace" font-size="22" font-weight="800" fill="#d99b43" text-anchor="middle">2</text>
+    <rect width="128" height="136" rx="16" fill="url(#offBtn)" stroke="#223b54" stroke-width="2.5"/>
+    <rect x="40" y="16" width="48" height="6" rx="3" fill="#1a2f44"/>
+    <text x="64" y="90" font-family="ui-monospace,monospace" font-size="56" font-weight="900" fill="#4b6884" text-anchor="middle">0</text>
+    <text x="64" y="120" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#55708a" text-anchor="middle">KEY [E]</text>
+  </g>
+
+  <!-- Bit 1: ON -->
+  <g transform="translate(584,280)">
+    <text x="64" y="-8" font-family="ui-monospace,monospace" font-size="22" font-weight="800" fill="#d99b43" text-anchor="middle">1</text>
+    <rect width="128" height="136" rx="16" fill="url(#onBtn)" stroke="#2ee6c5" stroke-width="3" filter="url(#glow)"/>
+    <rect x="40" y="16" width="48" height="6" rx="3" fill="#9effec"/>
+    <text x="64" y="90" font-family="ui-monospace,monospace" font-size="56" font-weight="900" fill="#eef6fc" text-anchor="middle">1</text>
+    <text x="64" y="120" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#2ee6c5" text-anchor="middle">KEY [R]</text>
+  </g>
+</svg>

@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>4-Bit 十進位轉二進位計算速度挑戰｜半導體的世界</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-wafer: #060b11;
+      --pcb-surface: #0b1622;
+      --pcb-elevated: #112233;
+      --pcb-border: #1e374f;
+      --trace-idle: #1c354c;
+      --trace-copper: #d99b43;
+      --trace-copper-dim: rgba(217, 155, 67, 0.25);
+      --signal-cyan: #2ee6c5;
+      --signal-cyan-glow: rgba(46, 230, 197, 0.45);
+      --signal-cyan-soft: rgba(46, 230, 197, 0.12);
+      --text-primary: #eef6fc;
+      --text-secondary: #8ea8c2;
+      --text-muted: #55708a;
+      --danger: #ff6b6b;
+      --font-display: 'Orbitron', 'JetBrains Mono', monospace;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-sans: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-wafer);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 晶圓微影格線與電路底紋 */
+    body {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(46, 230, 197, 0.08), transparent 55%),
+        radial-gradient(circle at 85% 90%, rgba(217, 155, 67, 0.06), transparent 45%),
+        linear-gradient(rgba(30, 55, 79, 0.22) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 55, 79, 0.22) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100dvh;
+      padding: 14px;
+    }
+
+    /* 主機台外殼 */
+    .console-chassis {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      background: linear-gradient(180deg, #0d1a27 0%, #09121c 100%);
+      border: 1px solid var(--pcb-border);
+      border-radius: 20px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 0 0 1px rgba(46, 230, 197, 0.05);
+      padding: 20px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    /* 四角沉金螺絲/焊盤裝飾 */
+    .corner-pad {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--trace-copper);
+      background: #060b11;
+      opacity: 0.65;
+      pointer-events: none;
+    }
+    .corner-pad.tl { top: 10px; left: 10px; }
+    .corner-pad.tr { top: 10px; right: 10px; }
+    .corner-pad.bl { bottom: 10px; left: 10px; }
+    .corner-pad.br { bottom: 10px; right: 10px; }
+
+    /* 頂部 HUD 狀態列 */
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(30, 55, 79, 0.8);
+      flex-wrap: wrap;
+    }
+
+    .exhibit-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .exhibit-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--trace-copper);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .exhibit-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.03em;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .metric-box {
+      background: rgba(6, 11, 17, 0.7);
+      border: 1px solid var(--pcb-border);
+      border-radius: 10px;
+      padding: 6px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      min-width: 110px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+
+    .metric-value.timer-active {
+      color: var(--signal-cyan);
+      text-shadow: 0 0 12px var(--signal-cyan-glow);
+    }
+
+    .icon-btn {
+      background: rgba(17, 34, 51, 0.8);
+      border: 1px solid var(--pcb-border);
+      color: var(--text-secondary);
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      font-size: 18px;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--signal-cyan);
+      color: var(--text-primary);
+      background: rgba(46, 230, 197, 0.1);
+    }
+
+    .icon-btn:focus-visible,
+    .action-btn:focus-visible,
+    .bit-switch:focus-visible {
+      outline: 2px solid var(--signal-cyan);
+      outline-offset: 2px;
+    }
+
+    /* 10 顆微型 LED 進度列 */
+    .progress-strip {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+    }
+
+    .progress-led {
+      height: 6px;
+      border-radius: 3px;
+      background: #132436;
+      border: 1px solid rgba(30, 55, 79, 0.7);
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+
+    .progress-led.done {
+      background: var(--signal-cyan);
+      border-color: var(--signal-cyan);
+      box-shadow: 0 0 8px var(--signal-cyan-glow);
+    }
+
+    .progress-led.current {
+      background: var(--trace-copper);
+      border-color: var(--trace-copper);
+      box-shadow: 0 0 8px rgba(217, 155, 67, 0.55);
+    }
+
+    /* 中央目標顯示區 */
+    .stage-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .target-screen {
+      position: relative;
+      width: 100%;
+      background: radial-gradient(circle at 50% 45%, #0f2133 0%, #071019 100%);
+      border: 1.5px solid var(--pcb-border);
+      border-radius: 16px;
+      padding: 20px 24px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 176px;
+      box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.12s, box-shadow 0.12s;
+      overflow: hidden;
+    }
+
+    .target-screen.match-flash {
+      border-color: var(--signal-cyan);
+      box-shadow:
+        inset 0 0 36px rgba(46, 230, 197, 0.25),
+        0 0 24px rgba(46, 230, 197, 0.35);
+    }
+
+    .target-caption {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .target-number {
+      font-family: var(--font-display);
+      font-size: clamp(76px, 16vw, 118px);
+      font-weight: 900;
+      line-height: 1;
+      color: var(--text-primary);
+      text-shadow: 0 0 28px rgba(46, 230, 197, 0.22);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+      transition: transform 0.12s ease-out, color 0.12s;
+    }
+
+    .target-screen.match-flash .target-number {
+      color: var(--signal-cyan);
+      transform: scale(1.06);
+    }
+
+    .match-badge {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--signal-cyan);
+      background: rgba(46, 230, 197, 0.12);
+      border: 1px solid rgba(46, 230, 197, 0.45);
+      padding: 3px 8px;
+      border-radius: 6px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.15s, transform 0.15s;
+      pointer-events: none;
+    }
+
+    .target-screen.match-flash .match-badge {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* PCB 動態銅箔匯流排 SVG */
+    .bus-traces {
+      width: 100%;
+      height: 44px;
+      display: block;
+      overflow: visible;
+    }
+
+    .bus-path {
+      fill: none;
+      stroke: var(--trace-idle);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.12s, filter 0.12s;
+    }
+
+    .bus-path.active {
+      stroke: var(--signal-cyan);
+      filter: drop-shadow(0 0 6px var(--signal-cyan-glow));
+    }
+
+    .bus-via {
+      fill: #071019;
+      stroke: var(--trace-idle);
+      stroke-width: 2;
+      transition: stroke 0.12s, fill 0.12s;
+    }
+
+    .bus-via.active {
+      fill: var(--signal-cyan);
+      stroke: #b9fff2;
+    }
+
+    /* 4-Bit 實體按鍵操作區 */
+    .switches-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      width: 100%;
+    }
+
+    .bit-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bit-weight-header {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      user-select: none;
+    }
+
+    .weight-num {
+      font-family: var(--font-display);
+      font-size: clamp(20px, 4vw, 26px);
+      font-weight: 800;
+      color: var(--trace-copper);
+    }
+
+    .weight-pow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 實體帶燈機械開關 */
+    .bit-switch {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1.02;
+      max-height: 152px;
+      border-radius: 16px;
+      border: 2px solid #223b54;
+      background: linear-gradient(180deg, #162a3e 0%, #0d1b2a 100%);
+      box-shadow:
+        0 7px 0 #071019,
+        0 10px 18px rgba(0, 0, 0, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease, background 0.1s ease;
+    }
+
+    .bit-switch:hover:not(:disabled) {
+      border-color: #355a7e;
+    }
+
+    .bit-switch:active:not(:disabled),
+    .bit-switch.pressed {
+      transform: translateY(4px);
+      box-shadow:
+        0 3px 0 #071019,
+        0 4px 10px rgba(0, 0, 0, 0.5),
+        inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .bit-switch:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* 頂部 LED 指示燈條 */
+    .switch-led {
+      width: 38%;
+      height: 5px;
+      border-radius: 3px;
+      background: #1a2f44;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+      transition: background 0.1s, box-shadow 0.1s;
+    }
+
+    .switch-state-val {
+      font-family: var(--font-display);
+      font-size: clamp(38px, 8vw, 54px);
+      font-weight: 900;
+      line-height: 1;
+      color: #4b6884;
+      transition: color 0.1s, text-shadow 0.1s;
+    }
+
+    .switch-status-text {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      transition: color 0.1s;
+    }
+
+    /* 亮燈狀態 (1) */
+    .bit-switch[aria-pressed="true"] {
+      border-color: var(--signal-cyan);
+      background: linear-gradient(180deg, #123c42 0%, #0b262d 100%);
+      box-shadow:
+        0 4px 0 #061b20,
+        0 0 22px rgba(46, 230, 197, 0.32),
+        inset 0 1px 2px rgba(185, 255, 242, 0.35);
+      transform: translateY(3px);
+    }
+
+    .bit-switch[aria-pressed="true"] .switch-led {
+      background: #9effec;
+      box-shadow: 0 0 10px var(--signal-cyan), 0 0 20px var(--signal-cyan);
+    }
+
+    .bit-switch[aria-pressed="true"] .switch-state-val {
+      color: #e8fffb;
+      text-shadow: 0 0 18px var(--signal-cyan), 0 0 6px #ffffff;
+    }
+
+    .bit-switch[aria-pressed="true"] .switch-status-text {
+      color: var(--signal-cyan);
+    }
+
+    .key-cap {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: rgba(6, 11, 17, 0.75);
+      border: 1px solid var(--pcb-border);
+      border-radius: 6px;
+      padding: 2px 10px;
+      user-select: none;
+    }
+
+    /* 底部輔助提示與控制列 */
+    .control-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(30, 55, 79, 0.8);
+      flex-wrap: wrap;
+    }
+
+    .assist-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Toggle 開關 */
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+
+    .toggle-input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-track {
+      position: relative;
+      width: 38px;
+      height: 20px;
+      border-radius: 999px;
+      background: #142638;
+      border: 1px solid var(--pcb-border);
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    .toggle-input:checked + .toggle-track {
+      background: rgba(46, 230, 197, 0.2);
+      border-color: var(--signal-cyan);
+    }
+
+    .toggle-input:checked + .toggle-track::after {
+      transform: translateX(18px);
+      background: var(--signal-cyan);
+    }
+
+    .toggle-input:focus-visible + .toggle-track {
+      outline: 2px solid var(--signal-cyan);
+      outline-offset: 2px;
+    }
+
+    .assist-readout {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--signal-cyan);
+      background: var(--signal-cyan-soft);
+      border: 1px solid rgba(46, 230, 197, 0.3);
+      padding: 4px 10px;
+      border-radius: 8px;
+      transition: opacity 0.15s;
+    }
+
+    .assist-readout.hidden-mode {
+      opacity: 0.45;
+      color: var(--text-muted);
+      background: rgba(17, 34, 51, 0.4);
+      border-color: rgba(30, 55, 79, 0.6);
+    }
+
+    .footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--pcb-border);
+      background: #122436;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-btn:hover {
+      background: #183149;
+      border-color: var(--signal-cyan);
+    }
+
+    .action-btn:active {
+      transform: translateY(1px);
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(180deg, #2ee6c5 0%, #17b89c 100%);
+      border-color: #6ff5dd;
+      color: #041916;
+      box-shadow: 0 4px 16px rgba(46, 230, 197, 0.28);
+    }
+
+    .action-btn.primary:hover {
+      background: linear-gradient(180deg, #4df0d2 0%, #1ec9ab 100%);
+      border-color: #a6fff0;
+    }
+
+    .action-btn.gold {
+      border-color: rgba(217, 155, 67, 0.5);
+      color: #f3c47b;
+      background: rgba(217, 155, 67, 0.1);
+    }
+
+    .action-btn.gold:hover {
+      background: rgba(217, 155, 67, 0.2);
+      border-color: var(--trace-copper);
+    }
+
+    /* 覆蓋層：開始畫面 / 結算與排行榜 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 11, 17, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      background: linear-gradient(180deg, #0f1e2e 0%, #09131e 100%);
+      border: 1px solid var(--pcb-border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: 92%;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--trace-copper);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .modal-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .rule-chips {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .rule-chip {
+      background: rgba(6, 11, 17, 0.65);
+      border: 1px solid rgba(30, 55, 79, 0.85);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .rule-chip strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--signal-cyan);
+      margin-bottom: 2px;
+    }
+
+    .rule-chip span {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* 結算數據卡 */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .result-stat {
+      background: rgba(6, 11, 17, 0.75);
+      border: 1px solid var(--pcb-border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .result-stat.highlight {
+      border-color: rgba(46, 230, 197, 0.5);
+      background: rgba(46, 230, 197, 0.08);
+    }
+
+    .result-stat-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .result-stat-val {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-stat.highlight .result-stat-val {
+      color: var(--signal-cyan);
+      text-shadow: 0 0 12px var(--signal-cyan-glow);
+    }
+
+    /* 暱稱登錄表單 */
+    .record-form {
+      display: flex;
+      gap: 8px;
+      background: rgba(46, 230, 197, 0.07);
+      border: 1px solid rgba(46, 230, 197, 0.35);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .record-input {
+      flex: 1;
+      min-width: 0;
+      background: #060b11;
+      border: 1px solid var(--pcb-border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .record-input:focus {
+      border-color: var(--signal-cyan);
+    }
+
+    .record-notice {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    /* 排行榜清單 */
+    .leaderboard-box {
+      background: rgba(6, 11, 17, 0.65);
+      border: 1px solid var(--pcb-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .leaderboard-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--trace-copper);
+      letter-spacing: 0.08em;
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .clear-btn:hover {
+      color: var(--danger);
+      background: rgba(255, 107, 107, 0.1);
+    }
+
+    .leaderboard-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .leaderboard-row {
+      display: grid;
+      grid-template-columns: 30px 1fr auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(17, 34, 51, 0.55);
+      font-size: 13px;
+    }
+
+    .leaderboard-row.is-new {
+      background: rgba(46, 230, 197, 0.14);
+      border: 1px solid rgba(46, 230, 197, 0.45);
+    }
+
+    .lb-rank {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .leaderboard-row:nth-child(1) .lb-rank { color: #ffd166; }
+    .leaderboard-row:nth-child(2) .lb-rank { color: #d8e2ec; }
+    .leaderboard-row:nth-child(3) .lb-rank { color: #e09f67; }
+
+    .lb-name {
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lb-time {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      color: var(--signal-cyan);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lb-avg {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .leaderboard-empty {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 14px 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-actions .action-btn {
+      padding: 11px 22px;
+      font-size: 14px;
+    }
+
+    /* 響應式微調 */
+    @media (max-width: 600px) {
+      body {
+        padding: 8px;
+        align-items: stretch;
+      }
+
+      .console-chassis {
+        padding: 16px 14px 16px;
+        gap: 12px;
+        border-radius: 16px;
+        justify-content: space-between;
+      }
+
+      .hud-header {
+        padding-bottom: 10px;
+      }
+
+      .exhibit-title {
+        font-size: 14px;
+      }
+
+      .hud-metrics {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .metric-box {
+        flex: 1;
+        min-width: 0;
+        padding: 5px 10px;
+      }
+
+      .metric-value {
+        font-size: 19px;
+      }
+
+      .target-screen {
+        min-height: 142px;
+        padding: 14px;
+      }
+
+      .bus-traces {
+        height: 30px;
+      }
+
+      .switches-grid {
+        gap: 8px;
+      }
+
+      .bit-switch {
+        border-radius: 12px;
+        gap: 5px;
+      }
+
+      .key-cap {
+        display: none;
+      }
+
+      .rule-chips {
+        grid-template-columns: 1fr;
+      }
+
+      .control-footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .assist-group,
+      .footer-actions {
+        justify-content: space-between;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="console-chassis" aria-label="4-bit 二進位計算速度挑戰機台">
+    <span class="corner-pad tl" aria-hidden="true"></span>
+    <span class="corner-pad tr" aria-hidden="true"></span>
+    <span class="corner-pad bl" aria-hidden="true"></span>
+    <span class="corner-pad br" aria-hidden="true"></span>
+
+    <!-- 頂部 HUD -->
+    <header class="hud-header">
+      <div class="exhibit-brand">
+        <span class="exhibit-tag">NMNS · WORLD OF SEMICONDUCTORS</span>
+        <h1 class="exhibit-title">4-Bit 二進位計算速度挑戰</h1>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric-box" aria-live="polite">
+          <span class="metric-label">題數進度</span>
+          <span class="metric-value" id="questionCounter">00 / 10</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">碼錶計時</span>
+          <span class="metric-value" id="timerDisplay">0.00s</span>
+        </div>
+        <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="切換音效" title="切換音效">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- 10 顆進度 LED -->
+    <div class="progress-strip" id="progressStrip" aria-hidden="true"></div>
+
+    <!-- 中央目標顯示區與電路走線 -->
+    <section class="stage-panel" aria-label="目標數字與位元開關">
+      <div class="target-screen" id="targetScreen">
+        <span class="match-badge" id="matchBadge">MATCH ✓</span>
+        <span class="target-caption">TARGET DECIMAL (1–15)</span>
+        <div class="target-number" id="targetNumber">--</div>
+      </div>
+
+      <!-- 動態 PCB 銅箔走線（對應 4 個位元） -->
+      <svg class="bus-traces" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true">
+        <!-- Bit 8 -->
+        <path class="bus-path" id="trace-0" d="M 50 44 L 50 24 L 164 24 L 164 0" />
+        <circle class="bus-via" id="via-0" cx="50" cy="24" r="3.5" />
+        <!-- Bit 4 -->
+        <path class="bus-path" id="trace-1" d="M 150 44 L 150 16 L 188 16 L 188 0" />
+        <circle class="bus-via" id="via-1" cx="150" cy="16" r="3.5" />
+        <!-- Bit 2 -->
+        <path class="bus-path" id="trace-2" d="M 250 44 L 250 16 L 212 16 L 212 0" />
+        <circle class="bus-via" id="via-2" cx="250" cy="16" r="3.5" />
+        <!-- Bit 1 -->
+        <path class="bus-path" id="trace-3" d="M 350 44 L 350 24 L 236 24 L 236 0" />
+        <circle class="bus-via" id="via-3" cx="350" cy="24" r="3.5" />
+      </svg>
+
+      <!-- 4 個實體帶燈開關 -->
+      <div class="switches-grid" role="group" aria-label="4位元二進位開關">
+        <div class="bit-column">
+          <div class="bit-weight-header">
+            <span class="weight-num">8</span>
+            <span class="weight-pow">2³</span>
+          </div>
+          <button type="button" class="bit-switch" data-bit="0" data-weight="8" aria-pressed="false" aria-label="位元 8，目前 0，快捷鍵 Q" disabled>
+            <span class="switch-led"></span>
+            <span class="switch-state-val">0</span>
+            <span class="switch-status-text">OFF</span>
+          </button>
+          <span class="key-cap">Q</span>
+        </div>
+
+        <div class="bit-column">
+          <div class="bit-weight-header">
+            <span class="weight-num">4</span>
+            <span class="weight-pow">2²</span>
+          </div>
+          <button type="button" class="bit-switch" data-bit="1" data-weight="4" aria-pressed="false" aria-label="位元 4，目前 0，快捷鍵 W" disabled>
+            <span class="switch-led"></span>
+            <span class="switch-state-val">0</span>
+            <span class="switch-status-text">OFF</span>
+          </button>
+          <span class="key-cap">W</span>
+        </div>
+
+        <div class="bit-column">
+          <div class="bit-weight-header">
+            <span class="weight-num">2</span>
+            <span class="weight-pow">2¹</span>
+          </div>
+          <button type="button" class="bit-switch" data-bit="2" data-weight="2" aria-pressed="false" aria-label="位元 2，目前 0，快捷鍵 E" disabled>
+            <span class="switch-led"></span>
+            <span class="switch-state-val">0</span>
+            <span class="switch-status-text">OFF</span>
+          </button>
+          <span class="key-cap">E</span>
+        </div>
+
+        <div class="bit-column">
+          <div class="bit-weight-header">
+            <span class="weight-num">1</span>
+            <span class="weight-pow">2⁰</span>
+          </div>
+          <button type="button" class="bit-switch" data-bit="3" data-weight="1" aria-pressed="false" aria-label="位元 1，目前 0，快捷鍵 R" disabled>
+            <span class="switch-led"></span>
+            <span class="switch-state-val">0</span>
+            <span class="switch-status-text">OFF</span>
+          </button>
+          <span class="key-cap">R</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部輔助提示與操作列 -->
+    <footer class="control-footer">
+      <div class="assist-group">
+        <label class="toggle-label">
+          <input type="checkbox" class="toggle-input" id="assistToggle" />
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span>輔助加總提示</span>
+        </label>
+        <span class="assist-readout hidden-mode" id="assistReadout">盲測模式（已隱藏）</span>
+      </div>
+
+      <div class="footer-actions">
+        <button type="button" class="action-btn gold" id="openLeaderboardBtn">🏆 排行榜</button>
+        <button type="button" class="action-btn" id="restartMidBtn">↺ 重新挑戰</button>
+      </div>
+    </footer>
+
+    <!-- 開始 / 結算 / 排行榜覆蓋層 -->
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-eyebrow" id="modalEyebrow">SEMICONDUCTOR EXHIBIT CHALLENGE</span>
+          <h2 class="modal-title" id="modalTitle">4-Bit 十進位轉二進位速度賽</h2>
+          <p class="modal-desc" id="modalDesc">
+            切換下方 8、4、2、1 四顆位元開關，使加總等於畫面的十進位目標值。無須按確認鍵，答對瞬間立即自動跳下一題！
+          </p>
+        </div>
+
+        <!-- 開始模式規則卡 -->
+        <div class="rule-chips" id="startRuleChips">
+          <div class="rule-chip">
+            <strong>10 題連發</strong>
+            <span>1–15 連續不重複</span>
+          </div>
+          <div class="rule-chip">
+            <strong>即時判定</strong>
+            <span>相符即秒跳下題</span>
+          </div>
+          <div class="rule-chip">
+            <strong>Q W E R</strong>
+            <span>支援鍵盤極限手速</span>
+          </div>
+        </div>
+
+        <!-- 結算成績卡 -->
+        <div class="result-grid" id="resultGrid" style="display: none;">
+          <div class="result-stat highlight">
+            <div class="result-stat-label">總花費時間</div>
+            <div class="result-stat-val" id="resTotalTime">0.00s</div>
+          </div>
+          <div class="result-stat">
+            <div class="result-stat-label">平均每題反應</div>
+            <div class="result-stat-val" id="resAvgTime">0.00s</div>
+          </div>
+        </div>
+
+        <!-- 登錄排行榜表單 -->
+        <form class="record-form" id="recordForm" style="display: none;">
+          <input
+            type="text"
+            class="record-input"
+            id="nicknameInput"
+            maxlength="16"
+            placeholder="恭喜進入 Top 5！輸入暱稱登錄榜單..."
+            autocomplete="off"
+          />
+          <button type="submit" class="action-btn primary">寫入榜單</button>
+        </form>
+        <p class="record-notice" id="recordNotice" style="display: none;"></p>
+
+        <!-- 本地端 Top 5 排行榜 -->
+        <div class="leaderboard-box">
+          <div class="leaderboard-head">
+            <span>⚡ 計算速度排行榜（TOP 5）</span>
+            <button type="button" class="clear-btn" id="clearBoardBtn">清除紀錄</button>
+          </div>
+          <ol class="leaderboard-list" id="leaderboardList"></ol>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="action-btn primary" id="primaryModalBtn">開始挑戰（Space）</button>
+          <button type="button" class="action-btn" id="closeModalBtn" style="display: none;">返回畫面</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ===== 遊戲常數與設定 =====
+      const TOTAL_QUESTIONS = 10;
+      const WEIGHTS = [8, 4, 2, 1];
+      const KEY_TO_BIT = {
+        KeyQ: 0,
+        KeyW: 1,
+        KeyE: 2,
+        KeyR: 3
+      };
+      const STORAGE_KEY = 'nmns_4bit_binary_leaderboard_v1';
+      const MAX_LEADERBOARD = 5;
+
+      // ===== DOM 參照 =====
+      const questionCounterEl = document.getElementById('questionCounter');
+      const timerDisplayEl = document.getElementById('timerDisplay');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const progressStripEl = document.getElementById('progressStrip');
+      const targetScreenEl = document.getElementById('targetScreen');
+      const targetNumberEl = document.getElementById('targetNumber');
+      const switchButtons = Array.from(document.querySelectorAll('.bit-switch'));
+      const tracePaths = WEIGHTS.map((_, i) => document.getElementById(`trace-${i}`));
+      const traceVias = WEIGHTS.map((_, i) => document.getElementById(`via-${i}`));
+
+      const assistToggleEl = document.getElementById('assistToggle');
+      const assistReadoutEl = document.getElementById('assistReadout');
+      const openLeaderboardBtn = document.getElementById('openLeaderboardBtn');
+      const restartMidBtn = document.getElementById('restartMidBtn');
+
+      const overlayEl = document.getElementById('overlay');
+      const modalEyebrowEl = document.getElementById('modalEyebrow');
+      const modalTitleEl = document.getElementById('modalTitle');
+      const modalDescEl = document.getElementById('modalDesc');
+      const startRuleChipsEl = document.getElementById('startRuleChips');
+      const resultGridEl = document.getElementById('resultGrid');
+      const resTotalTimeEl = document.getElementById('resTotalTime');
+      const resAvgTimeEl = document.getElementById('resAvgTime');
+      const recordFormEl = document.getElementById('recordForm');
+      const nicknameInputEl = document.getElementById('nicknameInput');
+      const recordNoticeEl = document.getElementById('recordNotice');
+      const leaderboardListEl = document.getElementById('leaderboardList');
+      const clearBoardBtn = document.getElementById('clearBoardBtn');
+      const primaryModalBtn = document.getElementById('primaryModalBtn');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+
+      // ===== 遊戲狀態 =====
+      const state = {
+        phase: 'idle', // 'idle' | 'playing' | 'finished'
+        questionIndex: 0, // 0..9
+        targetValue: 0,
+        lastTargetValue: 0,
+        bits: [0, 0, 0, 0],
+        startTime: 0,
+        elapsedMs: 0,
+        rafId: null,
+        flashTimerId: null,
+        soundEnabled: true,
+        assistEnabled: false,
+        pendingScoreMs: null,
+        highlightedRecordId: null
+      };
+
+      // ===== Web Audio API 合成音效引擎 =====
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+        }
+
+        ensureContext() {
+          if (!state.soundEnabled) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        // 開關切換音效：1 為清脆高音，0 為微動回彈低音
+        playToggle(isOn) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = isOn ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(isOn ? 620 : 340, now);
+          osc.frequency.exponentialRampToValueAtTime(isOn ? 920 : 210, now + 0.045);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.14, now + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        }
+
+        // 單題答對清脆雙音
+        playMatch() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          const notes = [880, 1318.51]; // A5 -> E6
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const t = now + idx * 0.045;
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.16, t + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.15);
+          });
+        }
+
+        // 全部 10 題通關和弦
+        playFinish() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          const chord = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+          chord.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const t = now + idx * 0.07;
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.16, t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.36);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // ===== 排行榜 localStorage 管理 =====
+      function loadLeaderboard() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed
+            .filter(item => item && typeof item.timeMs === 'number' && typeof item.name === 'string')
+            .sort((a, b) => a.timeMs - b.timeMs)
+            .slice(0, MAX_LEADERBOARD);
+        } catch {
+          return [];
+        }
+      }
+
+      function saveLeaderboard(entries) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_LEADERBOARD)));
+        } catch {
+          // 忽略無痕模式或配額限制錯誤
+        }
+      }
+
+      function qualifiesForLeaderboard(timeMs) {
+        const board = loadLeaderboard();
+        if (board.length < MAX_LEADERBOARD) return true;
+        return timeMs < board[board.length - 1].timeMs;
+      }
+
+      function renderLeaderboard() {
+        const board = loadLeaderboard();
+        leaderboardListEl.innerHTML = '';
+
+        if (board.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'leaderboard-empty';
+          empty.textContent = '尚無挑戰紀錄，快來寫下第一筆最速傳說！';
+          leaderboardListEl.appendChild(empty);
+          return;
+        }
+
+        board.forEach((entry, idx) => {
+          const li = document.createElement('li');
+          li.className = 'leaderboard-row';
+          if (state.highlightedRecordId && entry.id === state.highlightedRecordId) {
+            li.classList.add('is-new');
+          }
+
+          const rank = document.createElement('span');
+          rank.className = 'lb-rank';
+          rank.textContent = `#${idx + 1}`;
+
+          const name = document.createElement('span');
+          name.className = 'lb-name';
+          name.textContent = entry.name;
+
+          const time = document.createElement('span');
+          time.className = 'lb-time';
+          time.textContent = formatSec(entry.timeMs);
+
+          const avg = document.createElement('span');
+          avg.className = 'lb-avg';
+          avg.textContent = `(${formatSec(entry.timeMs / TOTAL_QUESTIONS)}/題)`;
+
+          li.append(rank, name, time, avg);
+          leaderboardListEl.appendChild(li);
+        });
+      }
+
+      // ===== 工具函式 =====
+      function formatSec(ms) {
+        return `${(ms / 1000).toFixed(2)}s`;
+      }
+
+      function pickNextTarget(previous) {
+        let next = previous;
+        while (next === previous) {
+          next = Math.floor(Math.random() * 15) + 1; // 1..15
+        }
+        return next;
+      }
+
+      function computeCurrentSum() {
+        let sum = 0;
+        for (let i = 0; i < 4; i++) {
+          if (state.bits[i]) sum += WEIGHTS[i];
+        }
+        return sum;
+      }
+
+      // ===== 畫面渲染 =====
+      function initProgressLeds() {
+        progressStripEl.innerHTML = '';
+        for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+          const led = document.createElement('div');
+          led.className = 'progress-led';
+          progressStripEl.appendChild(led);
+        }
+      }
+
+      function updateProgressUI() {
+        const leds = progressStripEl.children;
+        for (let i = 0; i < leds.length; i++) {
+          leds[i].classList.remove('done', 'current');
+          if (state.phase === 'finished' || i < state.questionIndex) {
+            leds[i].classList.add('done');
+          } else if (state.phase === 'playing' && i === state.questionIndex) {
+            leds[i].classList.add('current');
+          }
+        }
+
+        if (state.phase === 'idle') {
+          questionCounterEl.textContent = `00 / ${TOTAL_QUESTIONS}`;
+        } else if (state.phase === 'finished') {
+          questionCounterEl.textContent = `${TOTAL_QUESTIONS} / ${TOTAL_QUESTIONS}`;
+        } else {
+          const num = String(state.questionIndex + 1).padStart(2, '0');
+          questionCounterEl.textContent = `${num} / ${TOTAL_QUESTIONS}`;
+        }
+      }
+
+      function updateSwitchesUI() {
+        const isPlaying = state.phase === 'playing';
+        for (let i = 0; i < 4; i++) {
+          const btn = switchButtons[i];
+          const isOn = state.bits[i] === 1;
+          btn.disabled = !isPlaying;
+          btn.setAttribute('aria-pressed', String(isOn));
+          btn.setAttribute('aria-label', `位元 ${WEIGHTS[i]}，目前 ${isOn ? 1 : 0}`);
+          btn.querySelector('.switch-state-val').textContent = isOn ? '1' : '0';
+          btn.querySelector('.switch-status-text').textContent = isOn ? 'ON' : 'OFF';
+
+          tracePaths[i].classList.toggle('active', isOn);
+          traceVias[i].classList.toggle('active', isOn);
+        }
+        updateAssistReadout();
+      }
+
+      function updateAssistReadout() {
+        if (!state.assistEnabled) {
+          assistReadoutEl.textContent = '盲測模式（已隱藏）';
+          assistReadoutEl.classList.add('hidden-mode');
+          return;
+        }
+        assistReadoutEl.classList.remove('hidden-mode');
+        const sum = computeCurrentSum();
+        const binStr = state.bits.join('');
+        assistReadoutEl.textContent = `目前二進位 ${binStr} = ${sum}`;
+      }
+
+      function triggerMatchFlash() {
+        targetScreenEl.classList.remove('match-flash');
+        void targetScreenEl.offsetWidth; // 強制 reflow 讓連點也能重新觸發閃光
+        targetScreenEl.classList.add('match-flash');
+        clearTimeout(state.flashTimerId);
+        state.flashTimerId = setTimeout(() => {
+          targetScreenEl.classList.remove('match-flash');
+        }, 180);
+      }
+
+      // ===== 計時器迴圈 =====
+      function tickTimer() {
+        if (state.phase !== 'playing') return;
+        state.elapsedMs = performance.now() - state.startTime;
+        timerDisplayEl.textContent = formatSec(state.elapsedMs);
+        state.rafId = requestAnimationFrame(tickTimer);
+      }
+
+      function stopTimer() {
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        timerDisplayEl.classList.remove('timer-active');
+      }
+
+      // ===== 核心遊戲流程 =====
+      function resetBits() {
+        state.bits[0] = 0;
+        state.bits[1] = 0;
+        state.bits[2] = 0;
+        state.bits[3] = 0;
+      }
+
+      function startGame() {
+        sound.ensureContext();
+        stopTimer();
+
+        state.phase = 'playing';
+        state.questionIndex = 0;
+        state.lastTargetValue = 0;
+        state.targetValue = pickNextTarget(0);
+        state.lastTargetValue = state.targetValue;
+        state.elapsedMs = 0;
+        state.pendingScoreMs = null;
+        state.highlightedRecordId = null;
+        resetBits();
+
+        targetNumberEl.textContent = String(state.targetValue);
+        timerDisplayEl.textContent = '0.00s';
+        timerDisplayEl.classList.add('timer-active');
+        overlayEl.classList.add('hidden');
+
+        updateProgressUI();
+        updateSwitchesUI();
+
+        state.startTime = performance.now();
+        state.rafId = requestAnimationFrame(tickTimer);
+      }
+
+      function toggleBit(bitIndex) {
+        if (state.phase !== 'playing') return;
+
+        state.bits[bitIndex] = state.bits[bitIndex] ? 0 : 1;
+        const currentSum = computeCurrentSum();
+
+        // 即時自動判定
+        if (currentSum === state.targetValue) {
+          handleQuestionMatched();
+        } else {
+          sound.playToggle(state.bits[bitIndex] === 1);
+          updateSwitchesUI();
+        }
+      }
+
+      function handleQuestionMatched() {
+        triggerMatchFlash();
+
+        if (state.questionIndex + 1 >= TOTAL_QUESTIONS) {
+          finishGame();
+          return;
+        }
+
+        // 立刻跳下一題並歸零按鈕（不阻塞極限手速輸入）
+        sound.playMatch();
+        state.questionIndex += 1;
+        state.targetValue = pickNextTarget(state.lastTargetValue);
+        state.lastTargetValue = state.targetValue;
+        resetBits();
+
+        targetNumberEl.textContent = String(state.targetValue);
+        updateProgressUI();
+        updateSwitchesUI();
+      }
+
+      function finishGame() {
+        const endTime = performance.now();
+        state.elapsedMs = endTime - state.startTime;
+        state.phase = 'finished';
+        stopTimer();
+
+        resetBits();
+        timerDisplayEl.textContent = formatSec(state.elapsedMs);
+        updateProgressUI();
+        updateSwitchesUI();
+        sound.playFinish();
+
+        showResultModal(state.elapsedMs);
+      }
+
+      // ===== 覆蓋層視窗模式 =====
+      function showStartModal() {
+        modalEyebrowEl.textContent = 'SEMICONDUCTOR EXHIBIT CHALLENGE';
+        modalTitleEl.textContent = '4-Bit 十進位轉二進位速度賽';
+        modalDescEl.textContent = '切換下方 8、4、2、1 四顆位元開關，使加總等於畫面的十進位目標值。無須按確認鍵，答對瞬間立即自動跳下一題！';
+        startRuleChipsEl.style.display = 'grid';
+        resultGridEl.style.display = 'none';
+        recordFormEl.style.display = 'none';
+        recordNoticeEl.style.display = 'none';
+        primaryModalBtn.textContent = '開始挑戰（Space）';
+        closeModalBtn.style.display = 'none';
+
+        renderLeaderboard();
+        overlayEl.classList.remove('hidden');
+      }
+
+      function showLeaderboardModal() {
+        modalEyebrowEl.textContent = 'LOCAL HALL OF FAME';
+        modalTitleEl.textContent = '計算速度排行榜';
+        modalDescEl.textContent = '挑戰完成 10 題總耗時最短的前 5 名玩家紀錄（儲存在本機瀏覽器）。';
+        startRuleChipsEl.style.display = 'none';
+        resultGridEl.style.display = 'none';
+        recordFormEl.style.display = 'none';
+        recordNoticeEl.style.display = 'none';
+        primaryModalBtn.textContent = state.phase === 'playing' ? '重新開始挑戰' : '開始挑戰（Space）';
+        closeModalBtn.style.display = state.phase === 'playing' ? 'inline-flex' : 'none';
+
+        renderLeaderboard();
+        overlayEl.classList.remove('hidden');
+      }
+
+      function showResultModal(totalMs) {
+        const avgMs = totalMs / TOTAL_QUESTIONS;
+        state.pendingScoreMs = totalMs;
+
+        modalEyebrowEl.textContent = 'CHALLENGE COMPLETE';
+        modalTitleEl.textContent = '10 題計算完成！';
+        modalDescEl.textContent = '已記錄本次反應速度，看看你是否成功刷新展區榜單！';
+        startRuleChipsEl.style.display = 'none';
+        resultGridEl.style.display = 'grid';
+        resTotalTimeEl.textContent = formatSec(totalMs);
+        resAvgTimeEl.textContent = formatSec(avgMs);
+
+        const canSubmit = qualifiesForLeaderboard(totalMs);
+        if (canSubmit) {
+          recordFormEl.style.display = 'flex';
+          recordNoticeEl.style.display = 'none';
+          nicknameInputEl.value = '';
+          setTimeout(() => nicknameInputEl.focus(), 60);
+        } else {
+          recordFormEl.style.display = 'none';
+          const board = loadLeaderboard();
+          const fifthMs = board[board.length - 1].timeMs;
+          const diff = (totalMs - fifthMs) / 1000;
+          recordNoticeEl.textContent = `距離 Top 5 門檻只差 ${diff.toFixed(2)} 秒，再衝一次！`;
+          recordNoticeEl.style.display = 'block';
+        }
+
+        primaryModalBtn.textContent = '再挑戰一次（Space）';
+        closeModalBtn.style.display = 'none';
+
+        renderLeaderboard();
+        overlayEl.classList.remove('hidden');
+      }
+
+      // ===== 事件綁定 =====
+      // 使用 pointerdown 達成零延遲點擊與觸控手感
+      switchButtons.forEach((btn, idx) => {
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.preventDefault();
+          toggleBit(idx);
+        });
+      });
+
+      // 鍵盤快捷鍵（以 e.code 判斷，不受中文輸入法影響）
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+
+        // 若正在輸入暱稱，不攔截鍵盤
+        if (document.activeElement === nicknameInputEl) return;
+
+        if (state.phase === 'playing' && overlayEl.classList.contains('hidden')) {
+          if (e.code in KEY_TO_BIT) {
+            e.preventDefault();
+            const bitIdx = KEY_TO_BIT[e.code];
+            const btn = switchButtons[bitIdx];
+            btn.classList.add('pressed');
+            toggleBit(bitIdx);
+            setTimeout(() => btn.classList.remove('pressed'), 80);
+          }
+          return;
+        }
+
+        // 覆蓋層開啟時，按 Space 快速開始/重來
+        if (!overlayEl.classList.contains('hidden') && e.code === 'Space') {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      assistToggleEl.addEventListener('change', () => {
+        state.assistEnabled = assistToggleEl.checked;
+        updateAssistReadout();
+      });
+
+      soundToggleBtn.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        soundToggleBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+        soundToggleBtn.setAttribute('aria-label', state.soundEnabled ? '關閉音效' : '開啟音效');
+        if (state.soundEnabled) sound.playToggle(true);
+      });
+
+      primaryModalBtn.addEventListener('click', startGame);
+      restartMidBtn.addEventListener('click', startGame);
+      openLeaderboardBtn.addEventListener('click', showLeaderboardModal);
+      closeModalBtn.addEventListener('click', () => {
+        overlayEl.classList.add('hidden');
+      });
+
+      recordFormEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (state.pendingScoreMs === null) return;
+
+        const rawName = nicknameInputEl.value.trim();
+        const playerName = rawName || '匿名工程師';
+        const recordId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+        const board = loadLeaderboard();
+        board.push({
+          id: recordId,
+          name: playerName,
+          timeMs: state.pendingScoreMs,
+          createdAt: Date.now()
+        });
+        board.sort((a, b) => a.timeMs - b.timeMs);
+        saveLeaderboard(board.slice(0, MAX_LEADERBOARD));
+
+        state.pendingScoreMs = null;
+        state.highlightedRecordId = recordId;
+        recordFormEl.style.display = 'none';
+        recordNoticeEl.textContent = `已將「${playerName}」寫入 Top 5 榜單！`;
+        recordNoticeEl.style.display = 'block';
+        renderLeaderboard();
+      });
+
+      clearBoardBtn.addEventListener('click', () => {
+        const board = loadLeaderboard();
+        if (board.length === 0) return;
+        if (window.confirm('確定要清除所有本機排行榜紀錄嗎？')) {
+          saveLeaderboard([]);
+          state.highlightedRecordId = null;
+          renderLeaderboard();
+        }
+      });
+
+      // ===== 初始化 =====
+      initProgressLeds();
+      updateProgressUI();
+      updateSwitchesUI();
+      showStartModal();
+    })();
+  </script>
+</body>
+</html>

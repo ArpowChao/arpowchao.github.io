@@ -1,4 +1,6 @@
 changelog:
+  - date: "2026年12月10日"
+    entry: "新增「4-Bit 十進位轉二進位計算速度挑戰」：模擬台中科博館「半導體的世界」展區互動機台，採矽晶圓與電路板風格，提供 10 題（1–15 連續不重複）即時自動判定、Q/W/E/R 快捷鍵極限手速、Web Audio 合成音效、可切換盲測加總提示與 localStorage 本機 Top 5 排行榜。"
   - date: "2026年12月9日"
     entry: "新增「SAFETY 煞車距離與汽車安全探究室」：改採探究式不先給答案設計，包含① 接尺反應時間互動實驗、② 煞車距離跑道模擬（探索車速平方關係、車重與摩擦力）、③ 慢動作撞擊測試台與即時 F–t 曲線（比較潰縮區、安全帶、安全氣囊與剛性安全籠），以及④ 最後統一對答案與課本解析，支援全螢幕上課投影。"
   - date: "2026年12月9日"
@@ -71,6 +73,12 @@ changelog:
     entry: "為首頁增加了淺色/深色模式切換功能。"
 
 projects:
+  - title: "4-Bit 十進位轉二進位計算速度挑戰"
+    image: "/assets/img/apps/binary-speed-challenge.svg"
+    description: "模擬台中科博館「半導體的世界」展區互動挑戰！透過 8、4、2、1 四顆帶燈實體位元開關（支援手機觸控與鍵盤 Q/W/E/R），在 10 題連發中體驗零延遲即時自動判定、0.01 秒精準碼錶、可切換盲測提示與本機 Top 5 速度排行榜。"
+    url: "/apps/binary-speed-challenge.html"
+    category: "現代物理"
+    tags: ["Semiconductor", "Binary", "4-Bit", "Speedrun", "Game", "Interactive"]
   - title: "SAFETY 煞車距離與汽車安全探究室"
     image: "/assets/img/apps/car-safety.svg"
     description: "不先劇透答案的互動探究實驗室！學生親手做「接尺反應時間實驗」、操控「煞車跑道」找出速度加倍與煞車距離的關係、自由開關「潰縮區、安全帶、安全氣囊、剛性安全籠」觀察慢動作撞擊與 F–t 曲線，最後統一對答案並揭曉解析。"
