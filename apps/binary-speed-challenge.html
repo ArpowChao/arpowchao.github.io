@@ -1125,6 +1125,107 @@
     .school-tag[data-school="竹北實中"] { color: var(--school-zb); background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.35); }
     .school-tag[data-school="三民高中"] { color: var(--school-sm); background: rgba(244, 114, 182, 0.14); border-color: rgba(244, 114, 182, 0.35); }
 
+    /* 冠軍專屬特效影片全螢幕覆蓋層（支援 Google Flow 產出 MP4/WebM） */
+    .champion-fx-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 20, 4, 0.92), rgba(3, 6, 12, 0.98));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 16px;
+      opacity: 1;
+      transition: opacity 0.28s ease;
+    }
+
+    .champion-fx-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .champion-video-frame {
+      position: relative;
+      width: min(92vw, 960px);
+      aspect-ratio: 16 / 9;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 3px solid var(--sprint-gold);
+      box-shadow:
+        0 0 60px rgba(255, 209, 102, 0.45),
+        0 24px 70px rgba(0, 0, 0, 0.85);
+      background: #050a10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .champion-video-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .champion-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at 50% 40%, #2a2008 0%, #071019 72%);
+      text-align: center;
+      padding: 24px;
+    }
+
+    .champion-crown-icon {
+      font-size: 76px;
+      filter: drop-shadow(0 0 26px rgba(255, 209, 102, 0.9));
+      animation: mascotJump 0.6s ease-in-out infinite;
+    }
+
+    .champion-banner-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 22px 26px 18px;
+      background: linear-gradient(180deg, transparent 0%, rgba(5, 10, 16, 0.88) 65%);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .champion-title-badge {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 3.2vw, 34px);
+      font-weight: 900;
+      color: var(--sprint-gold);
+      text-shadow: 0 0 22px rgba(255, 209, 102, 0.85);
+      letter-spacing: 0.06em;
+    }
+
+    .champion-player-meta {
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 800;
+      color: #ffffff;
+      margin-top: 4px;
+    }
+
+    .champion-controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
     /* 覆蓋層彈窗 */
     .overlay {
       position: absolute;
@@ -1882,6 +1983,29 @@
             <button type="button" class="action-btn" id="clearGasBtn">切換回本機模式</button>
           </div>
           <div class="upload-status" id="gasTestStatus" style="text-align: left;"></div>
+
+          <div style="height: 1px; background: rgba(32, 59, 84, 0.85); margin: 4px 0;"></div>
+
+          <span class="field-label">🏆 冠軍專屬特效影片（Google Flow 生成 MP4 / WebM）</span>
+          <input
+            type="text"
+            class="text-input"
+            id="champVideoUrlInput"
+            placeholder="/assets/video/champion-fx.mp4 或貼上影片直連網址"
+            autocomplete="off"
+          />
+          <p class="gas-hint">
+            只要把 Google Flow 下載的影片放進 <code>assets/video/champion-fx.mp4</code>，或在此貼上影片網址／選取本機影片檔，當玩家奪下全場第 1 名時就會自動全螢幕播放！
+          </p>
+          <div class="gas-actions">
+            <button type="button" class="action-btn primary" id="saveChampVideoBtn">儲存影片設定</button>
+            <label class="action-btn" style="cursor: pointer;">
+              📁 選本機 MP4 試播
+              <input type="file" id="champVideoFileInput" accept="video/mp4,video/webm" style="display: none;" />
+            </label>
+            <button type="button" class="action-btn gold" id="previewChampBtn">🎬 預覽冠軍特效</button>
+          </div>
+          <div class="upload-status" id="champVideoStatus" style="text-align: left;"></div>
         </div>
 
         <div class="leaderboard-box" id="leaderboardBox">
@@ -1905,12 +2029,37 @@
     </div>
   </main>
 
+  <!-- 冠軍專屬特效影片覆蓋層 -->
+  <div class="champion-fx-overlay hidden" id="championOverlay" role="dialog" aria-modal="true" aria-label="冠軍專屬特效影片">
+    <div class="champion-video-frame">
+      <video id="championVideo" playsinline muted preload="auto"></video>
+      <div class="champion-fallback" id="championFallback" style="display: none;">
+        <div class="champion-crown-icon">👑</div>
+        <div class="champion-title-badge">NEW #1 CHAMPION!</div>
+        <div class="modal-desc" style="max-width: 520px;">
+          尚未偵測到 Google Flow 影片檔（<code>assets/video/champion-fx.mp4</code>），目前以內建黃金煙火加冕特效播放！可點右上角「雲端同步」設定自訂影片。
+        </div>
+      </div>
+      <div class="champion-banner-overlay">
+        <div>
+          <div class="champion-title-badge">🏆 NEW #1 CHAMPION!</div>
+          <div class="champion-player-meta" id="championPlayerMeta">全場新冠軍誕生！</div>
+        </div>
+      </div>
+    </div>
+    <div class="champion-controls">
+      <button type="button" class="action-btn gold" id="toggleChampAudioBtn">🔇 開啟影片聲音</button>
+      <button type="button" class="action-btn primary" id="closeChampionBtn">查看冠軍榜單 →</button>
+    </div>
+  </div>
+
   <script>
     (() => {
       'use strict';
 
-      // ===== 預設 GAS 部署網址 =====
+      // ===== 預設 GAS 部署網址與冠軍特效影片路徑 =====
       const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxsPvUCt1CrU1T6pQ-LoRqta1T9nZGiB1ovkIUEvcCO_-junjda_r-orUUySg737FXhHw/exec';
+      const DEFAULT_CHAMPION_VIDEO_URL = '/assets/video/champion-fx.mp4';
 
       // ===== 遊戲與四校常數 =====
       const SCHOOLS = ['萬芳高中', '竹崎高中', '竹北實中', '三民高中'];
@@ -1930,6 +2079,7 @@
       const PROFILE_KEY = 'nmns_4bit_profile_v2';
       const LOCAL_ATTEMPTS_KEY = 'nmns_4bit_local_attempts_v2';
       const GAS_URL_KEY = 'nmns_4bit_gas_url_v2';
+      const CHAMP_VIDEO_KEY = 'nmns_4bit_champ_video_v1';
 
       // ===== DOM 參照 =====
       const consoleChassisEl = document.getElementById('consoleChassis');
@@ -2000,6 +2150,18 @@
       const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
       const clearGasBtn = document.getElementById('clearGasBtn');
       const gasTestStatusEl = document.getElementById('gasTestStatus');
+      const champVideoUrlInputEl = document.getElementById('champVideoUrlInput');
+      const saveChampVideoBtn = document.getElementById('saveChampVideoBtn');
+      const champVideoFileInputEl = document.getElementById('champVideoFileInput');
+      const previewChampBtn = document.getElementById('previewChampBtn');
+      const champVideoStatusEl = document.getElementById('champVideoStatus');
+
+      const championOverlayEl = document.getElementById('championOverlay');
+      const championVideoEl = document.getElementById('championVideo');
+      const championFallbackEl = document.getElementById('championFallback');
+      const championPlayerMetaEl = document.getElementById('championPlayerMeta');
+      const toggleChampAudioBtn = document.getElementById('toggleChampAudioBtn');
+      const closeChampionBtn = document.getElementById('closeChampionBtn');
 
       const leaderboardBoxEl = document.getElementById('leaderboardBox');
       const lbTabButtons = Array.from(document.querySelectorAll('.lb-tab'));
@@ -2031,6 +2193,7 @@
         school: SCHOOLS[0],
         playerName: '',
         gasUrl: '',
+        championVideoUrl: DEFAULT_CHAMPION_VIDEO_URL,
         activeTab: 'players',
         schoolFilter: 'ALL',
         boardData: {
@@ -2529,6 +2692,51 @@
           }
         }
         updateSyncBadge();
+        try {
+          const savedVid = (localStorage.getItem(CHAMP_VIDEO_KEY) || '').trim();
+          state.championVideoUrl = savedVid || DEFAULT_CHAMPION_VIDEO_URL;
+        } catch {
+          state.championVideoUrl = DEFAULT_CHAMPION_VIDEO_URL;
+        }
+      }
+
+      // ===== 冠軍專屬特效影片播放器 =====
+      function playChampionCelebration(metaText) {
+        audio.stopBgm();
+        championPlayerMetaEl.textContent = metaText || '🏆 全場第 1 名冠軍誕生！';
+        championOverlayEl.classList.remove('hidden');
+        fx.celebrate();
+
+        const src = state.championVideoUrl || DEFAULT_CHAMPION_VIDEO_URL;
+        championFallbackEl.style.display = 'none';
+        championVideoEl.style.display = 'block';
+        championVideoEl.muted = true;
+        toggleChampAudioBtn.textContent = '🔇 開啟影片聲音';
+
+        if (!src) {
+          championVideoEl.style.display = 'none';
+          championFallbackEl.style.display = 'flex';
+          return;
+        }
+
+        championVideoEl.onerror = () => {
+          championVideoEl.style.display = 'none';
+          championFallbackEl.style.display = 'flex';
+        };
+        championVideoEl.onended = () => {
+          fx.celebrate();
+        };
+        championVideoEl.src = src;
+        championVideoEl.currentTime = 0;
+        championVideoEl.play().catch(() => {
+          championVideoEl.style.display = 'none';
+          championFallbackEl.style.display = 'flex';
+        });
+      }
+
+      function closeChampionCelebration() {
+        championVideoEl.pause();
+        championOverlayEl.classList.add('hidden');
       }
 
       function updateSyncBadge() {
@@ -3307,6 +3515,13 @@
           uploadStatusEl.textContent = state.gasUrl
             ? `✅ 已同步雲端！目前四校共 ${data.totalPlayers} 位選手、累計 ${data.totalAttempts} 次挑戰`
             : '💾 本機紀錄已更新';
+
+          // 若刷新並站上全場總榜第 1 名（rank === 1），自動觸發冠軍專屬 Google Flow 特效影片！
+          if (data.me && data.me.rank === 1 && data.attempt && data.attempt.isNewBest) {
+            playChampionCelebration(
+              `${data.me.school} · ${data.me.playerName} ｜ ${data.me.bestScore} 分（${formatSec(data.me.bestTimeMs)}）奪下全場第 1 名！`
+            );
+          }
         } catch (err) {
           uploadStatusEl.className = 'upload-status error';
           uploadStatusEl.textContent = `⚠️ 雲端上傳失敗：${err.message}`;
@@ -3352,6 +3567,8 @@
         gasUrlInputEl.value = state.gasUrl;
         gasTestStatusEl.textContent = '';
         gasTestStatusEl.className = 'upload-status';
+        champVideoUrlInputEl.value = state.championVideoUrl;
+        champVideoStatusEl.textContent = '';
 
         primaryModalBtn.style.display = 'none';
         closeModalBtn.style.display = 'inline-flex';
@@ -3537,6 +3754,35 @@
         gasTestStatusEl.className = 'upload-status';
         gasTestStatusEl.textContent = '已切換回本機模式。';
       });
+
+      saveChampVideoBtn.addEventListener('click', () => {
+        const v = champVideoUrlInputEl.value.trim() || DEFAULT_CHAMPION_VIDEO_URL;
+        state.championVideoUrl = v;
+        try { localStorage.setItem(CHAMP_VIDEO_KEY, v); } catch {}
+        champVideoStatusEl.className = 'upload-status';
+        champVideoStatusEl.textContent = `✅ 已儲存冠軍特效影片路徑：${v}`;
+      });
+
+      champVideoFileInputEl.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const blobUrl = URL.createObjectURL(file);
+        state.championVideoUrl = blobUrl;
+        champVideoUrlInputEl.value = file.name;
+        champVideoStatusEl.className = 'upload-status';
+        champVideoStatusEl.textContent = `🎬 已載入本機影片「${file.name}」，可立刻點擊預覽！`;
+      });
+
+      previewChampBtn.addEventListener('click', () => {
+        playChampionCelebration(`${state.school} · ${state.playerName || '冠軍測試選手'} ｜ 冠軍影片預覽模式 🏆`);
+      });
+
+      toggleChampAudioBtn.addEventListener('click', () => {
+        championVideoEl.muted = !championVideoEl.muted;
+        toggleChampAudioBtn.textContent = championVideoEl.muted ? '🔇 開啟影片聲音' : '🔊 影片聲音開啟中';
+      });
+
+      closeChampionBtn.addEventListener('click', closeChampionCelebration);
 
       // ===== 初始化 =====
       initProgressTrack();
