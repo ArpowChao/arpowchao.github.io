@@ -9,18 +9,19 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-wafer: #060b11;
+      --bg-wafer: #050a10;
       --pcb-surface: #0b1622;
       --pcb-elevated: #112233;
-      --pcb-border: #1e374f;
+      --pcb-border: #203b54;
       --trace-idle: #1c354c;
-      --trace-copper: #d99b43;
+      --trace-copper: #e5a54b;
       --signal-cyan: #2ee6c5;
-      --signal-cyan-glow: rgba(46, 230, 197, 0.45);
-      --signal-cyan-soft: rgba(46, 230, 197, 0.12);
-      --text-primary: #eef6fc;
-      --text-secondary: #8ea8c2;
-      --text-muted: #55708a;
+      --signal-cyan-glow: rgba(46, 230, 197, 0.52);
+      --signal-cyan-soft: rgba(46, 230, 197, 0.14);
+      --sprint-gold: #ffd166;
+      --text-primary: #f0f8ff;
+      --text-secondary: #95b1cc;
+      --text-muted: #5a7794;
       --danger: #ff6b6b;
       --school-wf: #38bdf8;
       --school-zq: #4ade80;
@@ -49,59 +50,104 @@
 
     body {
       background-image:
-        radial-gradient(circle at 50% 0%, rgba(46, 230, 197, 0.08), transparent 55%),
-        radial-gradient(circle at 85% 90%, rgba(217, 155, 67, 0.06), transparent 45%),
-        linear-gradient(rgba(30, 55, 79, 0.22) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(30, 55, 79, 0.22) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+        radial-gradient(circle at 50% 0%, rgba(46, 230, 197, 0.12), transparent 55%),
+        radial-gradient(circle at 85% 95%, rgba(229, 165, 75, 0.08), transparent 45%),
+        linear-gradient(rgba(32, 59, 84, 0.24) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(32, 59, 84, 0.24) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100dvh;
       padding: 12px;
+      position: relative;
     }
 
+    /* 全畫面高速粒子與衝刺速度線畫布 */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    /* 大型寬螢幕街機控制台外殼 */
     .console-chassis {
       position: relative;
+      z-index: 5;
       width: 100%;
-      max-width: 820px;
-      background: linear-gradient(180deg, #0d1a27 0%, #09121c 100%);
-      border: 1px solid var(--pcb-border);
-      border-radius: 20px;
+      max-width: 1120px;
+      min-height: min(92dvh, 760px);
+      background: linear-gradient(180deg, rgba(13, 27, 42, 0.95) 0%, rgba(8, 17, 27, 0.97) 100%);
+      border: 1.5px solid var(--pcb-border);
+      border-radius: 24px;
       box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.65),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06),
-        0 0 0 1px rgba(46, 230, 197, 0.05);
-      padding: 18px 22px 20px;
+        0 28px 80px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 0 0 1px rgba(46, 230, 197, 0.08);
+      padding: 20px 28px 22px;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
       gap: 14px;
       overflow: hidden;
+      transition: border-color 0.25s, box-shadow 0.25s, transform 0.08s;
+    }
+
+    /* 衝刺階段機殼光環升級 */
+    .console-chassis.stage-turbo {
+      border-color: rgba(46, 230, 197, 0.55);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.75),
+        0 0 36px rgba(46, 230, 197, 0.16),
+        inset 0 1px 0 rgba(46, 230, 197, 0.22);
+    }
+
+    .console-chassis.stage-final {
+      border-color: rgba(255, 209, 102, 0.8);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.78),
+        0 0 48px rgba(255, 209, 102, 0.24),
+        inset 0 0 28px rgba(255, 209, 102, 0.08);
+    }
+
+    @keyframes microShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-3px, 2px); }
+      50% { transform: translate(3px, -2px); }
+      75% { transform: translate(-2px, -1px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .console-chassis.shake {
+      animation: microShake 0.16s ease-out;
     }
 
     .corner-pad {
       position: absolute;
-      width: 10px;
-      height: 10px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       border: 2px solid var(--trace-copper);
       background: #060b11;
-      opacity: 0.65;
+      opacity: 0.7;
       pointer-events: none;
     }
-    .corner-pad.tl { top: 10px; left: 10px; }
-    .corner-pad.tr { top: 10px; right: 10px; }
-    .corner-pad.bl { bottom: 10px; left: 10px; }
-    .corner-pad.br { bottom: 10px; right: 10px; }
+    .corner-pad.tl { top: 12px; left: 12px; }
+    .corner-pad.tr { top: 12px; right: 12px; }
+    .corner-pad.bl { bottom: 12px; left: 12px; }
+    .corner-pad.br { bottom: 12px; right: 12px; }
 
     /* 頂部 HUD */
     .hud-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       padding-bottom: 12px;
-      border-bottom: 1px solid rgba(30, 55, 79, 0.8);
+      border-bottom: 1px solid rgba(32, 59, 84, 0.85);
       flex-wrap: wrap;
     }
 
@@ -120,7 +166,7 @@
 
     .exhibit-tag {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 11px;
       letter-spacing: 0.14em;
       color: var(--trace-copper);
       text-transform: uppercase;
@@ -128,23 +174,23 @@
     }
 
     .exhibit-title {
-      font-size: 16px;
-      font-weight: 800;
+      font-size: clamp(18px, 2.2vw, 23px);
+      font-weight: 900;
       color: var(--text-primary);
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
     }
 
     .player-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--text-primary);
-      background: rgba(17, 34, 51, 0.85);
+      background: rgba(17, 34, 51, 0.9);
       border: 1px solid var(--pcb-border);
       border-radius: 999px;
-      padding: 3px 10px;
+      padding: 3px 11px;
       cursor: pointer;
       transition: border-color 0.15s;
     }
@@ -161,14 +207,14 @@
     }
 
     .metric-box {
-      background: rgba(6, 11, 17, 0.7);
+      background: rgba(5, 10, 16, 0.8);
       border: 1px solid var(--pcb-border);
-      border-radius: 10px;
-      padding: 5px 12px;
+      border-radius: 12px;
+      padding: 6px 14px;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      min-width: 98px;
+      min-width: 112px;
     }
 
     .metric-label {
@@ -179,7 +225,7 @@
 
     .metric-value {
       font-family: var(--font-mono);
-      font-size: 20px;
+      font-size: 24px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
@@ -188,18 +234,18 @@
 
     .metric-value.timer-active {
       color: var(--signal-cyan);
-      text-shadow: 0 0 12px var(--signal-cyan-glow);
+      text-shadow: 0 0 14px var(--signal-cyan-glow);
     }
 
     .sync-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      height: 38px;
-      padding: 0 11px;
-      border-radius: 10px;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 11px;
       border: 1px solid var(--pcb-border);
-      background: rgba(17, 34, 51, 0.8);
+      background: rgba(17, 34, 51, 0.85);
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 700;
@@ -225,24 +271,30 @@
     }
 
     .icon-btn {
-      background: rgba(17, 34, 51, 0.8);
+      background: rgba(17, 34, 51, 0.85);
       border: 1px solid var(--pcb-border);
       color: var(--text-secondary);
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       transition: border-color 0.15s, color 0.15s, background 0.15s;
-      font-size: 17px;
+      font-size: 18px;
     }
 
     .icon-btn:hover {
       border-color: var(--signal-cyan);
       color: var(--text-primary);
-      background: rgba(46, 230, 197, 0.1);
+      background: rgba(46, 230, 197, 0.12);
+    }
+
+    .icon-btn.active {
+      border-color: rgba(46, 230, 197, 0.55);
+      color: var(--signal-cyan);
+      background: rgba(46, 230, 197, 0.12);
     }
 
     .icon-btn:focus-visible,
@@ -253,126 +305,271 @@
       outline-offset: 2px;
     }
 
-    /* 10 顆進度 LED */
-    .progress-strip {
-      display: grid;
-      grid-template-columns: repeat(10, 1fr);
+    /* 10 關衝刺跑道進度列 */
+    .sprint-track-wrap {
+      display: flex;
+      flex-direction: column;
       gap: 6px;
     }
 
-    .progress-led {
-      height: 6px;
-      border-radius: 3px;
-      background: #132436;
-      border: 1px solid rgba(30, 55, 79, 0.7);
-      transition: background 0.15s, box-shadow 0.15s;
+    .sprint-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
     }
 
-    .progress-led.done {
-      background: var(--signal-cyan);
+    .phase-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(46, 230, 197, 0.12);
+      border: 1px solid rgba(46, 230, 197, 0.35);
+      color: var(--signal-cyan);
+      transition: all 0.2s;
+    }
+
+    .phase-pill.turbo {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    .phase-pill.final {
+      background: rgba(255, 209, 102, 0.2);
+      border-color: rgba(255, 209, 102, 0.75);
+      color: var(--sprint-gold);
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.35);
+    }
+
+    .combo-badge {
+      font-weight: 800;
+      color: var(--sprint-gold);
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.15s, transform 0.15s;
+    }
+
+    .combo-badge.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .progress-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 8px;
+      align-items: center;
+      padding: 4px 0;
+    }
+
+    .progress-bar-bg {
+      position: absolute;
+      left: 2%;
+      right: 2%;
+      top: 50%;
+      height: 4px;
+      transform: translateY(-50%);
+      background: #132538;
+      border-radius: 4px;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2ee6c5, #38bdf8, #ffd166);
+      box-shadow: 0 0 12px var(--signal-cyan);
+      transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .progress-node {
+      position: relative;
+      z-index: 1;
+      height: 22px;
+      border-radius: 7px;
+      background: #0d1c2b;
+      border: 1.5px solid #203b54;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-muted);
+      transition: all 0.18s;
+    }
+
+    .progress-node.done {
+      background: rgba(46, 230, 197, 0.22);
       border-color: var(--signal-cyan);
-      box-shadow: 0 0 8px var(--signal-cyan-glow);
+      color: #cafff5;
+      box-shadow: 0 0 10px rgba(46, 230, 197, 0.35);
     }
 
-    .progress-led.current {
-      background: var(--trace-copper);
-      border-color: var(--trace-copper);
-      box-shadow: 0 0 8px rgba(217, 155, 67, 0.55);
+    @keyframes nodePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.65); }
+      50% { box-shadow: 0 0 0 7px rgba(255, 209, 102, 0); }
     }
 
-    /* 中央目標顯示區 */
+    .progress-node.current {
+      background: linear-gradient(180deg, #ffd166 0%, #e5a54b 100%);
+      border-color: #fff0c2;
+      color: #1c1200;
+      transform: scale(1.1);
+      animation: nodePulse 1s infinite;
+    }
+
+    /* 中央大氣目標顯示螢幕 */
     .stage-panel {
       position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
+      flex: 1;
+      justify-content: center;
     }
 
     .target-screen {
       position: relative;
       width: 100%;
-      background: radial-gradient(circle at 50% 45%, #0f2133 0%, #071019 100%);
-      border: 1.5px solid var(--pcb-border);
-      border-radius: 16px;
-      padding: 18px 24px 16px;
+      background: radial-gradient(circle at 50% 45%, #12283d 0%, #07111b 100%);
+      border: 2px solid var(--pcb-border);
+      border-radius: 20px;
+      padding: 20px 28px 18px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 166px;
-      box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.65);
-      transition: border-color 0.12s, box-shadow 0.12s;
+      min-height: clamp(190px, 27vh, 250px);
+      box-shadow: inset 0 6px 28px rgba(0, 0, 0, 0.72);
+      transition: border-color 0.14s, box-shadow 0.14s;
       overflow: hidden;
+    }
+
+    /* 掃描線微質感 */
+    .target-screen::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      pointer-events: none;
     }
 
     .target-screen.match-flash {
       border-color: var(--signal-cyan);
       box-shadow:
-        inset 0 0 36px rgba(46, 230, 197, 0.25),
-        0 0 24px rgba(46, 230, 197, 0.35);
+        inset 0 0 48px rgba(46, 230, 197, 0.3),
+        0 0 32px rgba(46, 230, 197, 0.42);
     }
 
     .target-screen.wrong-flash {
       border-color: var(--danger);
       box-shadow:
-        inset 0 0 32px rgba(255, 107, 107, 0.22),
-        0 0 20px rgba(255, 107, 107, 0.3);
+        inset 0 0 38px rgba(255, 107, 107, 0.28),
+        0 0 26px rgba(255, 107, 107, 0.35);
     }
 
     .target-caption {
       font-family: var(--font-mono);
-      font-size: 12px;
-      letter-spacing: 0.18em;
+      font-size: 13px;
+      letter-spacing: 0.22em;
       color: var(--text-secondary);
       text-transform: uppercase;
       margin-bottom: 4px;
+      z-index: 1;
+    }
+
+    @keyframes numberWarpIn {
+      0% {
+        opacity: 0;
+        transform: scale(1.45) translateY(-10px);
+        filter: blur(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        filter: blur(0);
+      }
     }
 
     .target-number {
       font-family: var(--font-display);
-      font-size: clamp(72px, 15vw, 114px);
+      font-size: clamp(104px, 18vw, 168px);
       font-weight: 900;
-      line-height: 1;
+      line-height: 0.98;
       color: var(--text-primary);
-      text-shadow: 0 0 28px rgba(46, 230, 197, 0.22);
+      text-shadow: 0 0 38px rgba(46, 230, 197, 0.28);
       font-variant-numeric: tabular-nums;
       user-select: none;
-      transition: transform 0.12s ease-out, color 0.12s;
+      z-index: 1;
     }
 
-    .target-screen.match-flash .target-number {
-      color: var(--signal-cyan);
-      transform: scale(1.06);
+    .target-number.warp-in {
+      animation: numberWarpIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .match-badge {
+    .target-screen.stage-final-num .target-number {
+      color: #fff6d6;
+      text-shadow: 0 0 40px rgba(255, 209, 102, 0.48);
+    }
+
+    /* 單題飆速飛出評語 */
+    @keyframes calloutPop {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+      25% { opacity: 1; transform: translate(-50%, -6px) scale(1.08); }
+      100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
+    }
+
+    .speed-callout {
       position: absolute;
-      top: 12px;
-      right: 14px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
+      left: 50%;
+      top: 24px;
+      transform: translateX(-50%);
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 900;
       letter-spacing: 0.1em;
       color: var(--signal-cyan);
-      background: rgba(46, 230, 197, 0.12);
-      border: 1px solid rgba(46, 230, 197, 0.45);
-      padding: 3px 8px;
-      border-radius: 6px;
-      opacity: 0;
-      transform: translateY(-4px);
-      transition: opacity 0.15s, transform 0.15s;
+      text-shadow: 0 0 16px var(--signal-cyan);
       pointer-events: none;
+      opacity: 0;
+      z-index: 3;
+      white-space: nowrap;
     }
 
-    .target-screen.match-flash .match-badge {
-      opacity: 1;
-      transform: translateY(0);
+    .speed-callout.pop {
+      animation: calloutPop 0.65s ease-out forwards;
+    }
+
+    .speed-callout.gold {
+      color: var(--sprint-gold);
+      text-shadow: 0 0 18px rgba(255, 209, 102, 0.75);
+    }
+
+    .speed-callout.err {
+      color: var(--danger);
+      text-shadow: 0 0 14px rgba(255, 107, 107, 0.7);
     }
 
     /* PCB 動態銅箔匯流排 */
     .bus-traces {
       width: 100%;
-      height: 40px;
+      height: 44px;
       display: block;
       overflow: visible;
     }
@@ -380,7 +577,7 @@
     .bus-path {
       fill: none;
       stroke: var(--trace-idle);
-      stroke-width: 3;
+      stroke-width: 3.5;
       stroke-linecap: round;
       stroke-linejoin: round;
       transition: stroke 0.12s, filter 0.12s;
@@ -388,12 +585,12 @@
 
     .bus-path.active {
       stroke: var(--signal-cyan);
-      filter: drop-shadow(0 0 6px var(--signal-cyan-glow));
+      filter: drop-shadow(0 0 7px var(--signal-cyan-glow));
     }
 
     .bus-path.low {
       stroke: var(--trace-copper);
-      opacity: 0.85;
+      opacity: 0.9;
     }
 
     .bus-via {
@@ -413,11 +610,11 @@
       stroke: #ffe0a8;
     }
 
-    /* 4-Bit 顯式 1/0 雙鍵操作區 */
+    /* 4-Bit 放大版顯式 1/0 雙鍵操作區 */
     .switches-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
+      gap: 16px;
       width: 100%;
     }
 
@@ -425,57 +622,56 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 7px;
-      background: rgba(8, 17, 27, 0.72);
-      border: 1px solid rgba(30, 55, 79, 0.85);
-      border-radius: 14px;
-      padding: 10px 8px 9px;
-      transition: border-color 0.12s, box-shadow 0.12s;
+      gap: 10px;
+      background: rgba(8, 17, 27, 0.78);
+      border: 1.5px solid rgba(32, 59, 84, 0.9);
+      border-radius: 18px;
+      padding: 12px 12px 12px;
+      transition: border-color 0.12s, box-shadow 0.12s, transform 0.1s;
     }
 
     .bit-column.state-1 {
-      border-color: rgba(46, 230, 197, 0.6);
-      box-shadow: 0 0 18px rgba(46, 230, 197, 0.14);
+      border-color: rgba(46, 230, 197, 0.72);
+      box-shadow: 0 0 24px rgba(46, 230, 197, 0.18);
     }
 
     .bit-column.state-0 {
-      border-color: rgba(217, 155, 67, 0.55);
-      box-shadow: 0 0 14px rgba(217, 155, 67, 0.1);
+      border-color: rgba(229, 165, 75, 0.65);
+      box-shadow: 0 0 18px rgba(229, 165, 75, 0.14);
     }
 
     .bit-weight-header {
       display: flex;
       align-items: baseline;
       justify-content: center;
-      gap: 5px;
+      gap: 6px;
       user-select: none;
     }
 
     .weight-num {
       font-family: var(--font-display);
-      font-size: clamp(19px, 3.8vw, 24px);
-      font-weight: 800;
+      font-size: clamp(24px, 3.8vw, 32px);
+      font-weight: 900;
       color: var(--trace-copper);
     }
 
     .weight-pow {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 13px;
       color: var(--text-muted);
     }
 
-    /* 位元目前狀態視窗（? / 1 / 0） */
     .bit-display {
       width: 100%;
-      height: 44px;
-      border-radius: 9px;
-      background: #060d15;
+      height: 58px;
+      border-radius: 12px;
+      background: #050c14;
       border: 1.5px solid #1d354c;
       display: flex;
       align-items: center;
       justify-content: center;
       font-family: var(--font-display);
-      font-size: 26px;
+      font-size: 36px;
       font-weight: 900;
       color: #35516c;
       user-select: none;
@@ -485,95 +681,94 @@
     .bit-column.state-1 .bit-display {
       border-color: var(--signal-cyan);
       color: #e8fffb;
-      background: rgba(46, 230, 197, 0.12);
-      text-shadow: 0 0 14px var(--signal-cyan);
+      background: rgba(46, 230, 197, 0.15);
+      text-shadow: 0 0 18px var(--signal-cyan);
     }
 
     .bit-column.state-0 .bit-display {
       border-color: var(--trace-copper);
-      color: #ffd794;
-      background: rgba(217, 155, 67, 0.12);
-      text-shadow: 0 0 10px rgba(217, 155, 67, 0.4);
+      color: #ffe0a3;
+      background: rgba(229, 165, 75, 0.14);
+      text-shadow: 0 0 12px rgba(229, 165, 75, 0.45);
     }
 
-    /* 1 與 0 獨立實體按鍵 */
     .bit-btn-pair {
       width: 100%;
       display: grid;
       grid-template-columns: 1fr;
-      gap: 7px;
+      gap: 9px;
     }
 
     .bit-choice-btn {
       position: relative;
       width: 100%;
-      height: 50px;
-      border-radius: 11px;
-      border: 1.5px solid #233d57;
-      background: linear-gradient(180deg, #162a3e 0%, #0d1b2a 100%);
+      height: clamp(54px, 7.5vh, 68px);
+      border-radius: 13px;
+      border: 2px solid #233d57;
+      background: linear-gradient(180deg, #172e44 0%, #0d1c2b 100%);
       box-shadow:
-        0 4px 0 #071019,
-        inset 0 1px 1px rgba(255, 255, 255, 0.08);
+        0 5px 0 #060e17,
+        inset 0 1px 1px rgba(255, 255, 255, 0.1);
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 10px;
       color: var(--text-secondary);
       font-family: var(--font-display);
-      font-size: 22px;
+      font-size: clamp(24px, 3.2vw, 32px);
       font-weight: 900;
       transition: transform 0.05s ease, box-shadow 0.05s ease, border-color 0.1s ease, background 0.1s ease, color 0.1s ease;
     }
 
     .bit-choice-btn:hover:not(:disabled) {
-      border-color: #3d648a;
+      border-color: #46729c;
       color: var(--text-primary);
     }
 
     .bit-choice-btn:active:not(:disabled),
     .bit-choice-btn.pressed {
-      transform: translateY(3px);
-      box-shadow: 0 1px 0 #071019;
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #060e17;
     }
 
     .bit-choice-btn:disabled {
-      opacity: 0.5;
+      opacity: 0.48;
       cursor: not-allowed;
     }
 
     .bit-choice-btn[data-val="1"][aria-pressed="true"] {
       border-color: var(--signal-cyan);
-      background: linear-gradient(180deg, #13444b 0%, #0a272e 100%);
+      background: linear-gradient(180deg, #144d55 0%, #0a2a31 100%);
       color: #eafffb;
-      text-shadow: 0 0 12px var(--signal-cyan);
+      text-shadow: 0 0 16px var(--signal-cyan);
       box-shadow:
         0 2px 0 #061b20,
-        0 0 16px rgba(46, 230, 197, 0.32);
-      transform: translateY(2px);
+        0 0 22px rgba(46, 230, 197, 0.38);
+      transform: translateY(3px);
     }
 
     .bit-choice-btn[data-val="0"][aria-pressed="true"] {
       border-color: var(--trace-copper);
-      background: linear-gradient(180deg, #3f2d14 0%, #24190a 100%);
-      color: #ffe2ad;
-      text-shadow: 0 0 10px rgba(217, 155, 67, 0.45);
+      background: linear-gradient(180deg, #473215 0%, #261b0b 100%);
+      color: #ffe4b0;
+      text-shadow: 0 0 12px rgba(229, 165, 75, 0.5);
       box-shadow:
         0 2px 0 #171005,
-        0 0 14px rgba(217, 155, 67, 0.25);
-      transform: translateY(2px);
+        0 0 18px rgba(229, 165, 75, 0.3);
+      transform: translateY(3px);
     }
 
     .btn-key-hint {
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 5px;
-      background: rgba(6, 11, 17, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(6, 11, 17, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: var(--text-secondary);
     }
 
@@ -585,7 +780,7 @@
     .keyboard-tip {
       margin-top: 8px;
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
       text-align: center;
       user-select: none;
@@ -598,7 +793,7 @@
       align-items: center;
       gap: 10px;
       padding-top: 12px;
-      border-top: 1px solid rgba(30, 55, 79, 0.8);
+      border-top: 1px solid rgba(32, 59, 84, 0.85);
       flex-wrap: wrap;
     }
 
@@ -628,8 +823,8 @@
 
     .toggle-track {
       position: relative;
-      width: 38px;
-      height: 20px;
+      width: 40px;
+      height: 22px;
       border-radius: 999px;
       background: #142638;
       border: 1px solid var(--pcb-border);
@@ -641,15 +836,15 @@
       position: absolute;
       top: 2px;
       left: 2px;
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       background: var(--text-secondary);
       transition: transform 0.15s, background 0.15s;
     }
 
     .toggle-input:checked + .toggle-track {
-      background: rgba(46, 230, 197, 0.2);
+      background: rgba(46, 230, 197, 0.22);
       border-color: var(--signal-cyan);
     }
 
@@ -660,11 +855,11 @@
 
     .assist-readout {
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 13px;
       color: var(--signal-cyan);
       background: var(--signal-cyan-soft);
-      border: 1px solid rgba(46, 230, 197, 0.3);
-      padding: 4px 10px;
+      border: 1px solid rgba(46, 230, 197, 0.35);
+      padding: 4px 12px;
       border-radius: 8px;
     }
 
@@ -672,7 +867,7 @@
       opacity: 0.5;
       color: var(--text-muted);
       background: rgba(17, 34, 51, 0.4);
-      border-color: rgba(30, 55, 79, 0.6);
+      border-color: rgba(32, 59, 84, 0.6);
     }
 
     .footer-actions {
@@ -683,10 +878,10 @@
 
     .action-btn {
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 700;
-      padding: 8px 14px;
-      border-radius: 10px;
+      padding: 9px 16px;
+      border-radius: 11px;
       border: 1px solid var(--pcb-border);
       background: #122436;
       color: var(--text-primary);
@@ -710,7 +905,7 @@
       background: linear-gradient(180deg, #2ee6c5 0%, #17b89c 100%);
       border-color: #6ff5dd;
       color: #041916;
-      box-shadow: 0 4px 16px rgba(46, 230, 197, 0.28);
+      box-shadow: 0 4px 18px rgba(46, 230, 197, 0.32);
     }
 
     .action-btn.primary:hover {
@@ -719,13 +914,13 @@
     }
 
     .action-btn.gold {
-      border-color: rgba(217, 155, 67, 0.5);
-      color: #f3c47b;
-      background: rgba(217, 155, 67, 0.1);
+      border-color: rgba(229, 165, 75, 0.55);
+      color: #f6ca82;
+      background: rgba(229, 165, 75, 0.12);
     }
 
     .action-btn.gold:hover {
-      background: rgba(217, 155, 67, 0.2);
+      background: rgba(229, 165, 75, 0.22);
       border-color: var(--trace-copper);
     }
 
@@ -733,9 +928,9 @@
     .school-tag {
       display: inline-flex;
       align-items: center;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 6px;
       white-space: nowrap;
       border: 1px solid transparent;
@@ -749,13 +944,13 @@
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(6, 11, 17, 0.94);
+      background: rgba(5, 10, 16, 0.93);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 18px;
       z-index: 20;
       opacity: 1;
       transition: opacity 0.2s ease;
@@ -768,12 +963,12 @@
 
     .modal-card {
       width: 100%;
-      max-width: 600px;
+      max-width: 680px;
       background: linear-gradient(180deg, #0f1e2e 0%, #09131e 100%);
       border: 1px solid var(--pcb-border);
-      border-radius: 16px;
-      padding: 20px 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.07);
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -785,43 +980,42 @@
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .modal-eyebrow {
       font-family: var(--font-mono);
       font-size: 11px;
-      letter-spacing: 0.15em;
+      letter-spacing: 0.16em;
       color: var(--trace-copper);
       text-transform: uppercase;
       font-weight: 700;
     }
 
     .modal-title {
-      font-size: 21px;
+      font-size: 24px;
       font-weight: 900;
       color: var(--text-primary);
     }
 
     .modal-desc {
-      font-size: 12.5px;
+      font-size: 13px;
       line-height: 1.55;
       color: var(--text-secondary);
     }
 
-    /* 選手資料設定區 */
     .profile-box {
-      background: rgba(6, 11, 17, 0.7);
+      background: rgba(5, 10, 16, 0.72);
       border: 1px solid var(--pcb-border);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
     .field-label {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--text-secondary);
     }
@@ -833,13 +1027,13 @@
     }
 
     .school-option {
-      padding: 8px 6px;
-      border-radius: 9px;
+      padding: 10px 6px;
+      border-radius: 10px;
       border: 1.5px solid var(--pcb-border);
       background: #0c1724;
       color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.14s;
@@ -851,21 +1045,21 @@
     }
 
     .school-option.selected {
-      background: rgba(46, 230, 197, 0.15);
+      background: rgba(46, 230, 197, 0.16);
       border-color: var(--signal-cyan);
       color: #ffffff;
-      box-shadow: 0 0 12px rgba(46, 230, 197, 0.2);
+      box-shadow: 0 0 14px rgba(46, 230, 197, 0.24);
     }
 
     .text-input {
       width: 100%;
-      background: #060b11;
+      background: #050a10;
       border: 1px solid var(--pcb-border);
-      border-radius: 8px;
-      padding: 9px 12px;
+      border-radius: 9px;
+      padding: 10px 13px;
       color: var(--text-primary);
       font-family: var(--font-sans);
-      font-size: 14px;
+      font-size: 15px;
       outline: none;
     }
 
@@ -879,35 +1073,34 @@
       min-height: 16px;
     }
 
-    /* 結算數據卡 */
     .result-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 10px;
     }
 
     .result-stat {
-      background: rgba(6, 11, 17, 0.75);
+      background: rgba(5, 10, 16, 0.78);
       border: 1px solid var(--pcb-border);
       border-radius: 12px;
-      padding: 10px 8px;
+      padding: 12px 10px;
       text-align: center;
     }
 
     .result-stat.highlight {
-      border-color: rgba(46, 230, 197, 0.55);
-      background: rgba(46, 230, 197, 0.08);
+      border-color: rgba(46, 230, 197, 0.6);
+      background: rgba(46, 230, 197, 0.1);
     }
 
     .result-stat-label {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-secondary);
       margin-bottom: 3px;
     }
 
     .result-stat-val {
       font-family: var(--font-display);
-      font-size: 22px;
+      font-size: 26px;
       font-weight: 800;
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
@@ -915,22 +1108,21 @@
 
     .result-stat.highlight .result-stat-val {
       color: var(--signal-cyan);
-      text-shadow: 0 0 12px var(--signal-cyan-glow);
+      text-shadow: 0 0 14px var(--signal-cyan-glow);
     }
 
-    /* 個人歷次紀錄與最高分標示 */
     .personal-summary {
-      background: rgba(217, 155, 67, 0.08);
-      border: 1px solid rgba(217, 155, 67, 0.38);
+      background: rgba(229, 165, 75, 0.09);
+      border: 1px solid rgba(229, 165, 75, 0.42);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
     .personal-best-line {
-      font-size: 13px;
+      font-size: 13.5px;
       color: var(--text-primary);
       display: flex;
       justify-content: space-between;
@@ -940,7 +1132,7 @@
     }
 
     .personal-best-line strong {
-      color: #ffd166;
+      color: var(--sprint-gold);
     }
 
     .history-chips {
@@ -951,23 +1143,23 @@
 
     .history-chip {
       font-family: var(--font-mono);
-      font-size: 11px;
-      padding: 3px 8px;
+      font-size: 11.5px;
+      padding: 3px 9px;
       border-radius: 6px;
-      background: rgba(6, 11, 17, 0.75);
+      background: rgba(5, 10, 16, 0.8);
       border: 1px solid var(--pcb-border);
       color: var(--text-secondary);
     }
 
     .history-chip.is-best {
-      border-color: #ffd166;
-      color: #ffd166;
-      background: rgba(255, 209, 102, 0.14);
+      border-color: var(--sprint-gold);
+      color: var(--sprint-gold);
+      background: rgba(255, 209, 102, 0.15);
       font-weight: 700;
     }
 
     .upload-status {
-      font-size: 12px;
+      font-size: 12.5px;
       text-align: center;
       color: var(--signal-cyan);
     }
@@ -976,12 +1168,11 @@
       color: var(--danger);
     }
 
-    /* 排行榜 Tabs 與篩選 */
     .leaderboard-box {
-      background: rgba(6, 11, 17, 0.68);
+      background: rgba(5, 10, 16, 0.72);
       border: 1px solid var(--pcb-border);
       border-radius: 12px;
-      padding: 12px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -1009,9 +1200,9 @@
       border: none;
       color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
-      padding: 5px 10px;
+      padding: 6px 12px;
       border-radius: 6px;
       cursor: pointer;
     }
@@ -1024,14 +1215,14 @@
     .school-filters {
       display: flex;
       flex-wrap: wrap;
-      gap: 5px;
+      gap: 6px;
     }
 
     .filter-pill {
       font-family: var(--font-sans);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       border: 1px solid var(--pcb-border);
       background: #0c1724;
@@ -1042,7 +1233,7 @@
     .filter-pill.active {
       border-color: var(--signal-cyan);
       color: var(--signal-cyan);
-      background: rgba(46, 230, 197, 0.14);
+      background: rgba(46, 230, 197, 0.15);
     }
 
     .leaderboard-list {
@@ -1050,31 +1241,31 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 220px;
+      max-height: 230px;
       overflow-y: auto;
       padding-right: 2px;
     }
 
     .leaderboard-row {
       display: grid;
-      grid-template-columns: 32px auto 1fr auto;
+      grid-template-columns: 34px auto 1fr auto;
       align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      border-radius: 8px;
-      background: rgba(17, 34, 51, 0.55);
-      font-size: 12.5px;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(17, 34, 51, 0.58);
+      font-size: 13px;
     }
 
     .leaderboard-row.is-me {
-      background: rgba(46, 230, 197, 0.14);
-      border: 1px solid rgba(46, 230, 197, 0.45);
+      background: rgba(46, 230, 197, 0.15);
+      border: 1px solid rgba(46, 230, 197, 0.5);
     }
 
     .lb-rank {
       font-family: var(--font-display);
       font-weight: 800;
-      font-size: 13px;
+      font-size: 14px;
       color: var(--text-secondary);
       text-align: center;
     }
@@ -1086,7 +1277,7 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 1px;
+      gap: 2px;
     }
 
     .lb-name {
@@ -1098,7 +1289,7 @@
     }
 
     .lb-attempt-meta {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-secondary);
     }
 
@@ -1112,26 +1303,25 @@
     .lb-score {
       font-family: var(--font-mono);
       font-weight: 800;
-      font-size: 14px;
+      font-size: 15px;
       color: var(--signal-cyan);
     }
 
     .lb-time {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-muted);
     }
 
-    /* 四校戰況卡片列 */
     .school-rank-row {
       display: grid;
-      grid-template-columns: 32px 1fr auto;
+      grid-template-columns: 34px 1fr auto;
       align-items: center;
       gap: 10px;
-      padding: 9px 10px;
-      border-radius: 9px;
-      background: rgba(17, 34, 51, 0.55);
-      border: 1px solid rgba(30, 55, 79, 0.65);
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(17, 34, 51, 0.58);
+      border: 1px solid rgba(32, 59, 84, 0.7);
     }
 
     .school-rank-info {
@@ -1148,23 +1338,22 @@
     }
 
     .school-rank-sub {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-secondary);
     }
 
     .leaderboard-empty {
       text-align: center;
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--text-muted);
       padding: 16px 0;
     }
 
-    /* GAS 設定區 */
     .gas-panel {
-      background: rgba(6, 11, 17, 0.78);
+      background: rgba(5, 10, 16, 0.78);
       border: 1px solid var(--pcb-border);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -1190,33 +1379,50 @@
     }
 
     .modal-actions .action-btn {
-      padding: 10px 20px;
-      font-size: 14px;
+      padding: 12px 26px;
+      font-size: 15px;
     }
 
-    @media (max-width: 600px) {
-      body { padding: 8px; align-items: stretch; }
-      .console-chassis { padding: 14px 12px; gap: 10px; border-radius: 16px; }
-      .exhibit-title { font-size: 14px; }
+    @media (max-width: 720px) {
+      body { padding: 6px; align-items: stretch; }
+      .console-chassis {
+        padding: 12px 10px;
+        gap: 10px;
+        border-radius: 16px;
+        min-height: calc(100dvh - 12px);
+      }
       .hud-metrics { width: 100%; justify-content: space-between; gap: 6px; }
       .metric-box { flex: 1; min-width: 0; padding: 4px 8px; }
-      .metric-value { font-size: 18px; }
-      .target-screen { min-height: 136px; padding: 12px; }
-      .bus-traces { height: 28px; }
-      .switches-grid { gap: 6px; }
-      .bit-column { padding: 8px 5px; border-radius: 11px; gap: 5px; }
-      .bit-display { height: 36px; font-size: 22px; }
-      .bit-choice-btn { height: 46px; font-size: 20px; gap: 4px; }
+      .metric-value { font-size: 19px; }
+      .progress-track { gap: 4px; }
+      .progress-node { height: 20px; font-size: 10px; }
+      .target-screen { min-height: 144px; padding: 12px; }
+      .bus-traces { height: 26px; }
+      .switches-grid { gap: 7px; }
+      .bit-column { padding: 8px 5px; border-radius: 12px; gap: 6px; }
+      .bit-display { height: 42px; font-size: 26px; }
+      .bit-choice-btn { height: 50px; font-size: 22px; gap: 4px; }
       .btn-key-hint, .keyboard-tip { display: none; }
       .school-selector { grid-template-columns: repeat(2, 1fr); }
       .result-grid { grid-template-columns: 1fr; }
       .control-footer { flex-direction: column; align-items: stretch; }
       .assist-group, .footer-actions { justify-content: space-between; }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .console-chassis.shake,
+      .progress-node.current,
+      .target-number.warp-in,
+      .speed-callout.pop {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <main class="console-chassis" aria-label="4-bit 二進位計算速度挑戰機台">
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+  <main class="console-chassis" id="consoleChassis" aria-label="4-bit 二進位計算速度挑戰機台">
     <span class="corner-pad tl" aria-hidden="true"></span>
     <span class="corner-pad tr" aria-hidden="true"></span>
     <span class="corner-pad bl" aria-hidden="true"></span>
@@ -1237,7 +1443,7 @@
 
       <div class="hud-metrics">
         <div class="metric-box" aria-live="polite">
-          <span class="metric-label">題數進度</span>
+          <span class="metric-label">關卡推進</span>
           <span class="metric-value" id="questionCounter">00 / 10</span>
         </div>
         <div class="metric-box">
@@ -1248,32 +1454,48 @@
           <span class="sync-dot"></span>
           <span id="syncLabel">本機模式</span>
         </button>
-        <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="切換音效" title="切換音效">
+        <button type="button" class="icon-btn active" id="musicToggleBtn" aria-label="切換背景音樂" title="背景電音開關">
+          🎵
+        </button>
+        <button type="button" class="icon-btn active" id="soundToggleBtn" aria-label="切換音效" title="按鍵與過關音效開關">
           🔊
+        </button>
+        <button type="button" class="icon-btn" id="fullscreenBtn" aria-label="切換全螢幕" title="全螢幕模式">
+          ⛶
         </button>
       </div>
     </header>
 
-    <!-- 10 顆進度 LED -->
-    <div class="progress-strip" id="progressStrip" aria-hidden="true"></div>
+    <!-- 10 站衝刺跑道進度列 -->
+    <div class="sprint-track-wrap">
+      <div class="sprint-meta-row">
+        <span class="phase-pill" id="phasePill">⚡ READY · 待機充能</span>
+        <span class="combo-badge" id="comboBadge">🔥 0 STREAK</span>
+      </div>
+      <div class="progress-track" id="progressTrack" aria-hidden="true">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressBarFill"></div>
+        </div>
+      </div>
+    </div>
 
-    <!-- 中央目標顯示區與電路走線 -->
+    <!-- 中央大畫面目標與 4-Bit 顯式 1/0 操作區 -->
     <section class="stage-panel" aria-label="目標數字與位元開關">
       <div class="target-screen" id="targetScreen">
-        <span class="match-badge" id="matchBadge">MATCH ✓</span>
-        <span class="target-caption">TARGET DECIMAL (1–15)</span>
+        <span class="speed-callout" id="speedCallout"></span>
+        <span class="target-caption" id="targetCaption">TARGET DECIMAL (1–15)</span>
         <div class="target-number" id="targetNumber">--</div>
       </div>
 
-      <svg class="bus-traces" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
-        <path class="bus-path" id="trace-0" d="M 50 40 L 50 22 L 164 22 L 164 0" />
-        <circle class="bus-via" id="via-0" cx="50" cy="22" r="3.5" />
-        <path class="bus-path" id="trace-1" d="M 150 40 L 150 14 L 188 14 L 188 0" />
-        <circle class="bus-via" id="via-1" cx="150" cy="14" r="3.5" />
-        <path class="bus-path" id="trace-2" d="M 250 40 L 250 14 L 212 14 L 212 0" />
-        <circle class="bus-via" id="via-2" cx="250" cy="14" r="3.5" />
-        <path class="bus-path" id="trace-3" d="M 350 40 L 350 22 L 236 22 L 236 0" />
-        <circle class="bus-via" id="via-3" cx="350" cy="22" r="3.5" />
+      <svg class="bus-traces" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true">
+        <path class="bus-path" id="trace-0" d="M 50 44 L 50 24 L 164 24 L 164 0" />
+        <circle class="bus-via" id="via-0" cx="50" cy="24" r="4" />
+        <path class="bus-path" id="trace-1" d="M 150 44 L 150 15 L 188 15 L 188 0" />
+        <circle class="bus-via" id="via-1" cx="150" cy="15" r="4" />
+        <path class="bus-path" id="trace-2" d="M 250 44 L 250 15 L 212 15 L 212 0" />
+        <circle class="bus-via" id="via-2" cx="250" cy="15" r="4" />
+        <path class="bus-path" id="trace-3" d="M 350 44 L 350 24 L 236 24 L 236 0" />
+        <circle class="bus-via" id="via-3" cx="350" cy="24" r="4" />
       </svg>
 
       <div class="switches-grid" role="group" aria-label="4位元二進位開關（每一位皆須明確選擇 1 或 0）">
@@ -1341,7 +1563,7 @@
           </div>
         </div>
       </div>
-      <div class="keyboard-tip">鍵盤手速：Q W E R 填 1 ／ A S D F 填 0，或直接依序按數字鍵 1 / 0（Backspace 退格）</div>
+      <div class="keyboard-tip">鍵盤極限手速：Q W E R 填 1 ／ A S D F 填 0，或直接依序敲數字鍵 1 / 0（Backspace 退格）</div>
     </section>
 
     <!-- 底部輔助提示與操作列 -->
@@ -1368,11 +1590,10 @@
           <span class="modal-eyebrow" id="modalEyebrow">FOUR-SCHOOL BINARY SPEED CUP</span>
           <h2 class="modal-title" id="modalTitle">4-Bit 二進位計算速度挑戰</h2>
           <p class="modal-desc" id="modalDesc">
-            選擇學校並輸入姓名，完成 10 題即自動計分並同步至四校即時排行榜（計分公式：15000 ÷ (15 + 秒數)）。
+            每一位元都要明確按下 1 或 0！連闖 10 關加速衝刺，完成即自動同步四校即時排行榜（計分：15000 ÷ (15 + 秒數)）。
           </p>
         </div>
 
-        <!-- 選手學校與姓名設定（開始畫面用） -->
         <div class="profile-box" id="profileBox">
           <span class="field-label">1. 選擇所屬學校</span>
           <div class="school-selector" id="schoolSelector"></div>
@@ -1388,7 +1609,6 @@
           <div class="form-error" id="profileError"></div>
         </div>
 
-        <!-- 結算成績卡 -->
         <div class="result-grid" id="resultGrid" style="display: none;">
           <div class="result-stat highlight">
             <div class="result-stat-label" id="resScoreLabel">本次得分</div>
@@ -1404,7 +1624,6 @@
           </div>
         </div>
 
-        <!-- 同一位玩家的最高分與歷次紀錄 -->
         <div class="personal-summary" id="personalSummary" style="display: none;">
           <div class="personal-best-line" id="personalBestLine"></div>
           <div class="history-chips" id="historyChips"></div>
@@ -1412,7 +1631,6 @@
 
         <div class="upload-status" id="uploadStatus" style="display: none;"></div>
 
-        <!-- GAS 連線設定面板 -->
         <div class="gas-panel" id="gasPanel" style="display: none;">
           <span class="field-label">Google Apps Script Web App 部署網址（以 /exec 結尾）</span>
           <input
@@ -1423,7 +1641,7 @@
             autocomplete="off"
           />
           <p class="gas-hint">
-            將 <code>apps/binary-speed-challenge-gas.gs</code> 貼進 Google 試算表的 Apps Script、執行 <code>setupSheets</code> 並部署為「所有人可存取」的網頁應用程式後，把網址貼在此處即可啟用四校即時雲端排名。留空則使用本機儲存模式。
+            已支援四校即時雲端排名。留空則切換為本機儲存模式。
           </p>
           <div class="gas-actions">
             <button type="button" class="action-btn primary" id="saveGasBtn">儲存並測試連線</button>
@@ -1433,14 +1651,13 @@
           <div class="upload-status" id="gasTestStatus" style="text-align: left;"></div>
         </div>
 
-        <!-- 即時排行榜區 -->
         <div class="leaderboard-box" id="leaderboardBox">
           <div class="lb-toolbar">
             <div class="lb-tabs" role="tablist">
               <button type="button" class="lb-tab active" data-tab="players">🏆 個人即時排行</button>
               <button type="button" class="lb-tab" data-tab="schools">🏫 四校即時戰況</button>
             </div>
-            <button type="button" class="action-btn" id="refreshBoardBtn" style="padding: 4px 10px; font-size: 12px;">↻ 更新</button>
+            <button type="button" class="action-btn" id="refreshBoardBtn" style="padding: 5px 11px; font-size: 12px;">↻ 更新</button>
           </div>
 
           <div class="school-filters" id="schoolFilters"></div>
@@ -1459,7 +1676,7 @@
     (() => {
       'use strict';
 
-      // ===== 預設 GAS 部署網址（部署後可直接填在這裡，四校打開即自動連線） =====
+      // ===== 預設 GAS 部署網址 =====
       const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxsPvUCt1CrU1T6pQ-LoRqta1T9nZGiB1ovkIUEvcCO_-junjda_r-orUUySg737FXhHw/exec';
 
       // ===== 遊戲與四校常數 =====
@@ -1482,6 +1699,7 @@
       const GAS_URL_KEY = 'nmns_4bit_gas_url_v2';
 
       // ===== DOM 參照 =====
+      const consoleChassisEl = document.getElementById('consoleChassis');
       const hudSchoolTagEl = document.getElementById('hudSchoolTag');
       const hudPlayerNameEl = document.getElementById('hudPlayerName');
       const playerPillBtn = document.getElementById('playerPillBtn');
@@ -1489,10 +1707,19 @@
       const timerDisplayEl = document.getElementById('timerDisplay');
       const gasSettingBtn = document.getElementById('gasSettingBtn');
       const syncLabelEl = document.getElementById('syncLabel');
+      const musicToggleBtn = document.getElementById('musicToggleBtn');
       const soundToggleBtn = document.getElementById('soundToggleBtn');
-      const progressStripEl = document.getElementById('progressStrip');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+      const phasePillEl = document.getElementById('phasePill');
+      const comboBadgeEl = document.getElementById('comboBadge');
+      const progressTrackEl = document.getElementById('progressTrack');
+      const progressBarFillEl = document.getElementById('progressBarFill');
+
       const targetScreenEl = document.getElementById('targetScreen');
+      const targetCaptionEl = document.getElementById('targetCaption');
       const targetNumberEl = document.getElementById('targetNumber');
+      const speedCalloutEl = document.getElementById('speedCallout');
       const bitColumns = Array.from(document.querySelectorAll('.bit-column'));
       const bitDisplays = WEIGHTS.map((_, i) => document.getElementById(`bitDisp-${i}`));
       const choiceButtons = Array.from(document.querySelectorAll('.bit-choice-btn'));
@@ -1542,23 +1769,26 @@
 
       // ===== 遊戲狀態 =====
       const state = {
-        phase: 'idle', // 'idle' | 'playing' | 'finished'
-        modalMode: 'start', // 'start' | 'result' | 'leaderboard' | 'gas'
+        phase: 'idle',
+        modalMode: 'start',
         questionIndex: 0,
         targetValue: 0,
         lastTargetValue: 0,
         bits: [null, null, null, null],
         startTime: 0,
+        questionStartTime: 0,
         elapsedMs: 0,
+        streak: 0,
         rafId: null,
         flashTimerId: null,
         pollTimerId: null,
+        musicEnabled: true,
         soundEnabled: true,
         assistEnabled: false,
         school: SCHOOLS[0],
         playerName: '',
         gasUrl: '',
-        activeTab: 'players', // 'players' | 'schools'
+        activeTab: 'players',
         schoolFilter: 'ALL',
         boardData: {
           leaderboard: [],
@@ -1569,56 +1799,373 @@
         }
       };
 
-      // ===== Web Audio API 音效引擎 =====
-      class SoundEngine {
-        constructor() { this.ctx = null; }
+      // ===== Canvas 2D 特效引擎（前進速度線 + 粒子火花 + 衝擊波） =====
+      class FxEngine {
+        constructor(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext('2d');
+          this.particles = [];
+          this.rings = [];
+          this.speedLines = [];
+          this.intensity = 0; // 0:待機, 1:巡航, 2:加速, 3:最終衝刺
+          this.reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          this.resize();
+          window.addEventListener('resize', () => this.resize());
+          this.initSpeedLines();
+          this.loop();
+        }
+
+        resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.w = window.innerWidth;
+          this.h = window.innerHeight;
+          this.canvas.width = Math.floor(this.w * dpr);
+          this.canvas.height = Math.floor(this.h * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        initSpeedLines() {
+          this.speedLines = [];
+          for (let i = 0; i < 42; i++) {
+            this.speedLines.push(this.createSpeedLine());
+          }
+        }
+
+        createSpeedLine() {
+          const angle = Math.random() * Math.PI * 2;
+          return {
+            angle,
+            dist: 60 + Math.random() * Math.max(this.w, this.h) * 0.65,
+            speed: 4 + Math.random() * 7,
+            len: 26 + Math.random() * 55,
+            alpha: 0.15 + Math.random() * 0.35
+          };
+        }
+
+        setIntensity(level) {
+          this.intensity = level;
+        }
+
+        burstAtElement(el, color, count = 12) {
+          if (this.reduceMotion || !el) return;
+          const rect = el.getBoundingClientRect();
+          this.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, color, count, false);
+        }
+
+        burst(x, y, color, count = 24, withRing = true) {
+          if (this.reduceMotion) return;
+          if (withRing) {
+            this.rings.push({ x, y, r: 16, maxR: Math.min(this.w, this.h) * 0.32, alpha: 0.9, color });
+          }
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2.5 + Math.random() * 8.5;
+            this.particles.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              size: 2.2 + Math.random() * 3.8,
+              alpha: 1,
+              decay: 0.022 + Math.random() * 0.024,
+              color
+            });
+          }
+        }
+
+        celebrate() {
+          if (this.reduceMotion) return;
+          const colors = ['#2ee6c5', '#ffd166', '#38bdf8', '#f472b6', '#4ade80'];
+          for (let wave = 0; wave < 4; wave++) {
+            setTimeout(() => {
+              const x = this.w * (0.2 + Math.random() * 0.6);
+              const y = this.h * (0.2 + Math.random() * 0.45);
+              this.burst(x, y, colors[wave % colors.length], 34, true);
+            }, wave * 150);
+          }
+        }
+
+        loop() {
+          const ctx = this.ctx;
+          ctx.clearRect(0, 0, this.w, this.h);
+
+          // 1. 前進速度線（Warp Speed Lines）
+          if (!this.reduceMotion && this.intensity > 0) {
+            const cx = this.w / 2;
+            const cy = this.h / 2;
+            const speedMult = this.intensity === 3 ? 2.4 : this.intensity === 2 ? 1.55 : 0.9;
+            const activeCount = this.intensity === 3 ? 42 : this.intensity === 2 ? 28 : 16;
+            const lineColor = this.intensity === 3 ? '255, 209, 102' : '46, 230, 197';
+
+            ctx.lineCap = 'round';
+            for (let i = 0; i < activeCount; i++) {
+              const s = this.speedLines[i];
+              s.dist += s.speed * speedMult;
+              const maxDist = Math.hypot(cx, cy) + 100;
+              if (s.dist > maxDist) {
+                s.dist = 50 + Math.random() * 90;
+                s.angle = Math.random() * Math.PI * 2;
+              }
+              const x1 = cx + Math.cos(s.angle) * s.dist;
+              const y1 = cy + Math.sin(s.angle) * s.dist;
+              const x2 = cx + Math.cos(s.angle) * (s.dist + s.len * speedMult * 0.65);
+              const y2 = cy + Math.sin(s.angle) * (s.dist + s.len * speedMult * 0.65);
+
+              ctx.strokeStyle = `rgba(${lineColor}, ${s.alpha * (this.intensity === 3 ? 0.65 : 0.42)})`;
+              ctx.lineWidth = this.intensity === 3 ? 2 : 1.3;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+            }
+          }
+
+          // 2. 擴散衝擊波光環
+          for (let i = this.rings.length - 1; i >= 0; i--) {
+            const r = this.rings[i];
+            r.r += (r.maxR - r.r) * 0.16 + 4;
+            r.alpha -= 0.045;
+            if (r.alpha <= 0) {
+              this.rings.splice(i, 1);
+              continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = r.alpha;
+            ctx.strokeStyle = r.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 3. 粒子火花
+          for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.96;
+            p.vy *= 0.96;
+            p.vy += 0.06;
+            p.alpha -= p.decay;
+            if (p.alpha <= 0) {
+              this.particles.splice(i, 1);
+              continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          requestAnimationFrame(() => this.loop());
+        }
+      }
+
+      const fx = new FxEngine(document.getElementById('fxCanvas'));
+
+      // ===== Web Audio API 動態電音 BGM + 音效引擎 =====
+      class AudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.bgmTimer = null;
+          this.step = 0;
+          this.bgmRunning = false;
+          this.noiseBuffer = null;
+        }
+
         ensureContext() {
-          if (!state.soundEnabled) return null;
           if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return null;
             this.ctx = new AudioCtx();
           }
-          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          if (!this.noiseBuffer && this.ctx) {
+            const len = this.ctx.sampleRate * 0.08;
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+            this.noiseBuffer = buf;
+          }
           return this.ctx;
         }
+
+        getStageLevel() {
+          if (state.questionIndex >= 7) return 3; // 第 8-10 題最終衝刺
+          if (state.questionIndex >= 3) return 2; // 第 4-7 題加速
+          return 1; // 第 1-3 題巡航
+        }
+
+        startBgm() {
+          if (!state.musicEnabled) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          this.stopBgm();
+          this.bgmRunning = true;
+          this.step = 0;
+          this.scheduleNextStep();
+        }
+
+        stopBgm() {
+          this.bgmRunning = false;
+          if (this.bgmTimer) {
+            clearTimeout(this.bgmTimer);
+            this.bgmTimer = null;
+          }
+        }
+
+        scheduleNextStep() {
+          if (!this.bgmRunning || !state.musicEnabled || state.phase !== 'playing') {
+            this.stopBgm();
+            return;
+          }
+          const level = this.getStageLevel();
+          const bpm = level === 3 ? 148 : level === 2 ? 134 : 122;
+          const stepMs = (60000 / bpm) / 4; // 16分音符
+
+          this.playBgmStep(this.step, level);
+          this.step = (this.step + 1) % 64;
+          this.bgmTimer = setTimeout(() => this.scheduleNextStep(), stepMs);
+        }
+
+        playBgmStep(step, level) {
+          const ctx = this.ctx;
+          if (!ctx || ctx.state !== 'running') return;
+          const now = ctx.currentTime;
+
+          // 和弦進行：Am (0-15) -> F (16-31) -> C (32-47) -> G (48-63)
+          const bar = Math.floor(step / 16);
+          const pos = step % 16;
+          const bassRoots = [110.0, 87.31, 130.81, 98.0]; // A2, F2, C3, G2
+          const arpChords = [
+            [220.0, 261.63, 329.63, 440.0], // Am
+            [174.61, 220.0, 261.63, 349.23], // F
+            [261.63, 329.63, 392.0, 523.25], // C
+            [196.0, 246.94, 293.66, 392.0]   // G
+          ];
+
+          // 1. Kick（每拍 0, 4, 8, 12）
+          if (pos % 4 === 0) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(135, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          }
+
+          // 2. 推進 Synth Bass（每 2 步或衝刺每步）
+          if (pos % 2 === 0 || level === 3) {
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            const freq = bassRoots[bar] * (pos % 4 === 2 ? 2 : 1);
+            osc.frequency.setValueAtTime(freq, now);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(level === 3 ? 980 : 620, now);
+            filter.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+            gain.gain.setValueAtTime(0.065, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          }
+
+          // 3. Hi-Hat（加速與最終衝刺階段加入高能節拍）
+          if (this.noiseBuffer && ((level >= 2 && pos % 2 === 1) || (level === 3 && pos % 4 === 2))) {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.setValueAtTime(6500, now);
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.032, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            src.connect(hp);
+            hp.connect(gain);
+            gain.connect(ctx.destination);
+            src.start(now);
+            src.stop(now + 0.05);
+          }
+
+          // 4. 晶片琶音主旋律（Arp Lead）
+          const arpPattern = [0, 1, 2, 3, 2, 1, 3, 2];
+          if (pos % 2 === 0) {
+            const chord = arpChords[bar];
+            const noteFreq = chord[arpPattern[(pos / 2) % arpPattern.length]] * (level === 3 ? 2 : 1);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = level === 3 ? 'square' : 'triangle';
+            osc.frequency.setValueAtTime(noteFreq, now);
+            gain.gain.setValueAtTime(level === 3 ? 0.038 : 0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          }
+        }
+
         playToggle(isOn) {
+          if (!state.soundEnabled) return;
           const ctx = this.ensureContext();
           if (!ctx) return;
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = isOn ? 'triangle' : 'sine';
-          osc.frequency.setValueAtTime(isOn ? 620 : 340, now);
-          osc.frequency.exponentialRampToValueAtTime(isOn ? 920 : 210, now + 0.045);
+          osc.frequency.setValueAtTime(isOn ? 640 : 360, now);
+          osc.frequency.exponentialRampToValueAtTime(isOn ? 980 : 230, now + 0.045);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.14, now + 0.005);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.005);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now);
           osc.stop(now + 0.06);
         }
-        playMatch() {
+
+        playMatch(combo) {
+          if (!state.soundEnabled) return;
           const ctx = this.ensureContext();
           if (!ctx) return;
           const now = ctx.currentTime;
-          [880, 1318.51].forEach((freq, idx) => {
+          // 隨連擊微微升調，越闖越熱血！
+          const pitchBoost = Math.pow(1.045, Math.min(combo, 9));
+          [784 * pitchBoost, 1174.66 * pitchBoost].forEach((freq, idx) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            const t = now + idx * 0.045;
+            const t = now + idx * 0.042;
             osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, t);
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.16, t + 0.008);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            gain.gain.linearRampToValueAtTime(0.18, t + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(t);
-            osc.stop(t + 0.15);
+            osc.stop(t + 0.16);
           });
         }
+
         playWrong() {
+          if (!state.soundEnabled) return;
           const ctx = this.ensureContext();
           if (!ctx) return;
           const now = ctx.currentTime;
@@ -1626,36 +2173,39 @@
           const gain = ctx.createGain();
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(210, now);
-          osc.frequency.linearRampToValueAtTime(140, now + 0.12);
+          osc.frequency.linearRampToValueAtTime(135, now + 0.13);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          gain.gain.linearRampToValueAtTime(0.13, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now);
-          osc.stop(now + 0.15);
+          osc.stop(now + 0.16);
         }
+
         playFinish() {
+          if (!state.soundEnabled) return;
           const ctx = this.ensureContext();
           if (!ctx) return;
           const now = ctx.currentTime;
-          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, idx) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            const t = now + idx * 0.07;
+            const t = now + idx * 0.065;
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(freq, t);
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.16, t + 0.012);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+            gain.gain.linearRampToValueAtTime(0.18, t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(t);
-            osc.stop(t + 0.36);
+            osc.stop(t + 0.4);
           });
         }
       }
-      const sound = new SoundEngine();
+
+      const audio = new AudioEngine();
 
       // ===== 共用計算與工具 =====
       function computeScore(timeMs) {
@@ -1689,6 +2239,14 @@
 
       function isAllBitsFilled() {
         return state.bits.every((b) => b === 0 || b === 1);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
       }
 
       // ===== 選手與 GAS 設定儲存 =====
@@ -1742,21 +2300,17 @@
         hudPlayerNameEl.textContent = state.playerName || '點擊設定姓名';
       }
 
-      // ===== 本機降級資料彙整（與 GAS 結構一致） =====
+      // ===== 本機降級資料彙整 =====
       function loadLocalAttempts() {
         try {
           const raw = localStorage.getItem(LOCAL_ATTEMPTS_KEY);
           const arr = raw ? JSON.parse(raw) : [];
           return Array.isArray(arr) ? arr : [];
-        } catch {
-          return [];
-        }
+        } catch { return []; }
       }
 
       function saveLocalAttempts(list) {
-        try {
-          localStorage.setItem(LOCAL_ATTEMPTS_KEY, JSON.stringify(list));
-        } catch {}
+        try { localStorage.setItem(LOCAL_ATTEMPTS_KEY, JSON.stringify(list)); } catch {}
       }
 
       function aggregateLocalAttempts(attempts, school, playerName) {
@@ -1765,26 +2319,14 @@
           const key = makePlayerKey(a.school, a.playerName);
           if (!playerMap[key]) {
             playerMap[key] = {
-              key,
-              school: a.school,
-              playerName: a.playerName,
-              bestScore: -1,
-              bestTimeMs: Infinity,
-              bestAvgMs: Infinity,
-              bestAttemptNo: 1,
-              totalAttempts: 0,
-              history: []
+              key, school: a.school, playerName: a.playerName,
+              bestScore: -1, bestTimeMs: Infinity, bestAvgMs: Infinity,
+              bestAttemptNo: 1, totalAttempts: 0, history: []
             };
           }
           const p = playerMap[key];
           p.totalAttempts += 1;
-          p.history.push({
-            attemptNo: a.attemptNo,
-            score: a.score,
-            timeMs: a.timeMs,
-            assistUsed: a.assistUsed,
-            timestamp: a.timestamp
-          });
+          p.history.push({ attemptNo: a.attemptNo, score: a.score, timeMs: a.timeMs, assistUsed: a.assistUsed, timestamp: a.timestamp });
           if (a.score > p.bestScore || (a.score === p.bestScore && a.timeMs < p.bestTimeMs)) {
             p.bestScore = a.score;
             p.bestTimeMs = a.timeMs;
@@ -1794,27 +2336,13 @@
         });
 
         const players = Object.values(playerMap);
-        players.sort((a, b) => {
-          if (b.bestScore !== a.bestScore) return b.bestScore - a.bestScore;
-          if (a.bestTimeMs !== b.bestTimeMs) return a.bestTimeMs - b.bestTimeMs;
-          return a.bestAttemptNo - b.bestAttemptNo;
-        });
+        players.sort((a, b) => (b.bestScore - a.bestScore) || (a.bestTimeMs - b.bestTimeMs) || (a.bestAttemptNo - b.bestAttemptNo));
         players.forEach((p, idx) => { p.rank = idx + 1; });
 
         const schoolMap = {};
         SCHOOLS.forEach((s) => {
-          schoolMap[s] = {
-            school: s,
-            playerCount: 0,
-            totalAttempts: 0,
-            sumBestScore: 0,
-            avgBestScore: 0,
-            topScore: 0,
-            topPlayer: '',
-            topAttemptNo: 0
-          };
+          schoolMap[s] = { school: s, playerCount: 0, totalAttempts: 0, sumBestScore: 0, avgBestScore: 0, topScore: 0, topPlayer: '', topAttemptNo: 0 };
         });
-
         players.forEach((p) => {
           const st = schoolMap[p.school];
           if (!st) return;
@@ -1833,27 +2361,21 @@
           st.avgBestScore = st.playerCount > 0 ? Math.round(st.sumBestScore / st.playerCount) : 0;
           return st;
         });
-        schoolStats.sort((a, b) => {
-          if (b.avgBestScore !== a.avgBestScore) return b.avgBestScore - a.avgBestScore;
-          if (b.topScore !== a.topScore) return b.topScore - a.topScore;
-          return b.playerCount - a.playerCount;
-        });
+        schoolStats.sort((a, b) => (b.avgBestScore - a.avgBestScore) || (b.topScore - a.topScore) || (b.playerCount - a.playerCount));
         schoolStats.forEach((st, idx) => { st.rank = idx + 1; });
 
         const meKey = school && playerName ? makePlayerKey(school, playerName) : '';
-        const me = meKey ? (playerMap[meKey] || null) : null;
-
         return {
           ok: true,
           totalPlayers: players.length,
           totalAttempts: attempts.length,
           schoolStats,
           leaderboard: players,
-          me
+          me: meKey ? (playerMap[meKey] || null) : null
         };
       }
 
-      // ===== 雲端 GAS / 本機 API 封裝 =====
+      // ===== 雲端 GAS / 本機 API =====
       async function fetchRankings() {
         if (!state.gasUrl) {
           const localData = aggregateLocalAttempts(loadLocalAttempts(), state.school, state.playerName);
@@ -1861,12 +2383,10 @@
           renderLeaderboard();
           return localData;
         }
-
         const params = new URLSearchParams();
         if (state.school) params.set('school', state.school);
         if (state.playerName) params.set('name', state.playerName);
         const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}${params.toString()}`;
-
         const res = await fetch(url, { method: 'GET' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -1883,28 +2403,17 @@
         if (!state.gasUrl) {
           const attempts = loadLocalAttempts();
           const key = makePlayerKey(state.school, state.playerName);
-          const count = attempts.filter((a) => makePlayerKey(a.school, a.playerName) === key).length;
-          const attemptNo = count + 1;
+          const attemptNo = attempts.filter((a) => makePlayerKey(a.school, a.playerName) === key).length + 1;
           const entry = {
-            attemptId: `local-${Date.now()}`,
-            timestamp: new Date().toISOString(),
-            school: state.school,
-            playerName: state.playerName,
-            attemptNo,
-            score,
-            timeMs: Math.round(timeMs),
-            avgMs,
-            assistUsed: state.assistEnabled
+            attemptId: `local-${Date.now()}`, timestamp: new Date().toISOString(),
+            school: state.school, playerName: state.playerName,
+            attemptNo, score, timeMs: Math.round(timeMs), avgMs, assistUsed: state.assistEnabled
           };
           attempts.push(entry);
           saveLocalAttempts(attempts);
           const summary = aggregateLocalAttempts(attempts, state.school, state.playerName);
           state.boardData = summary;
-          return {
-            ok: true,
-            attempt: { ...entry, isNewBest: summary.me ? summary.me.bestAttemptNo === attemptNo : true },
-            ...summary
-          };
+          return { ok: true, attempt: { ...entry, isNewBest: summary.me ? summary.me.bestAttemptNo === attemptNo : true }, ...summary };
         }
 
         const res = await fetch(state.gasUrl, {
@@ -1949,8 +2458,7 @@
           return;
         }
         schoolFiltersEl.style.display = 'flex';
-        const options = ['ALL', ...SCHOOLS];
-        options.forEach((opt) => {
+        ['ALL', ...SCHOOLS].forEach((opt) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `filter-pill${state.schoolFilter === opt ? ' active' : ''}`;
@@ -1984,23 +2492,13 @@
 
         historyChipsEl.innerHTML = '';
         const history = Array.isArray(me.history) ? me.history : [];
-        // 顯示最近 8 次，確保最高分那次一定清楚標註
-        const recent = history.slice(-8);
-        recent.forEach((item) => {
+        history.slice(-8).forEach((item) => {
           const chip = document.createElement('span');
           const isBest = item.attemptNo === me.bestAttemptNo;
           chip.className = `history-chip${isBest ? ' is-best' : ''}`;
           chip.textContent = `第${item.attemptNo}次: ${item.score}分${isBest ? ' ★最高' : ''}`;
           historyChipsEl.appendChild(chip);
         });
-      }
-
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
       }
 
       function renderLeaderboard() {
@@ -2069,32 +2567,84 @@
         });
       }
 
-      // ===== 遊戲畫面渲染 =====
-      function initProgressLeds() {
-        progressStripEl.innerHTML = '';
+      // ===== 衝刺跑道與視覺階段渲染 =====
+      let progressNodes = [];
+      function initProgressTrack() {
+        progressNodes.forEach((n) => n.remove());
+        progressNodes = [];
         for (let i = 0; i < TOTAL_QUESTIONS; i++) {
-          const led = document.createElement('div');
-          led.className = 'progress-led';
-          progressStripEl.appendChild(led);
+          const node = document.createElement('div');
+          node.className = 'progress-node';
+          node.textContent = String(i + 1);
+          progressTrackEl.appendChild(node);
+          progressNodes.push(node);
         }
       }
 
       function updateProgressUI() {
-        const leds = progressStripEl.children;
-        for (let i = 0; i < leds.length; i++) {
-          leds[i].classList.remove('done', 'current');
+        progressNodes.forEach((node, i) => {
+          node.classList.remove('done', 'current');
           if (state.phase === 'finished' || i < state.questionIndex) {
-            leds[i].classList.add('done');
+            node.classList.add('done');
+            node.textContent = '✓';
           } else if (state.phase === 'playing' && i === state.questionIndex) {
-            leds[i].classList.add('current');
+            node.classList.add('current');
+            node.textContent = String(i + 1);
+          } else {
+            node.textContent = String(i + 1);
           }
-        }
+        });
+
+        // 能量進度條寬度
+        const pct = state.phase === 'finished'
+          ? 100
+          : state.phase === 'playing'
+            ? (state.questionIndex / (TOTAL_QUESTIONS - 1)) * 100
+            : 0;
+        progressBarFillEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+
+        // 衝刺階段樣式與背景速度線強度
+        consoleChassisEl.classList.remove('stage-turbo', 'stage-final');
+        targetScreenEl.classList.remove('stage-final-num');
+        phasePillEl.classList.remove('turbo', 'final');
+
         if (state.phase === 'idle') {
           questionCounterEl.textContent = `00 / ${TOTAL_QUESTIONS}`;
+          phasePillEl.textContent = '⚡ READY · 待機充能';
+          targetCaptionEl.textContent = 'TARGET DECIMAL (1–15)';
+          fx.setIntensity(0);
         } else if (state.phase === 'finished') {
           questionCounterEl.textContent = `${TOTAL_QUESTIONS} / ${TOTAL_QUESTIONS}`;
+          phasePillEl.textContent = '🏆 ALL CLEAR · 衝線完成！';
+          phasePillEl.classList.add('final');
+          fx.setIntensity(0);
         } else {
           questionCounterEl.textContent = `${String(state.questionIndex + 1).padStart(2, '0')} / ${TOTAL_QUESTIONS}`;
+          if (state.questionIndex >= 7) {
+            consoleChassisEl.classList.add('stage-final');
+            targetScreenEl.classList.add('stage-final-num');
+            phasePillEl.classList.add('final');
+            phasePillEl.textContent = state.questionIndex === 9 ? '🔥 FINAL BIT · 最後一題衝線！' : '🔥 FINAL SPRINT · 超頻最終衝刺！';
+            targetCaptionEl.textContent = state.questionIndex === 9 ? 'FINAL STAGE · TARGET DECIMAL' : 'OVERCLOCK SPRINT · TARGET DECIMAL';
+            fx.setIntensity(3);
+          } else if (state.questionIndex >= 3) {
+            consoleChassisEl.classList.add('stage-turbo');
+            phasePillEl.classList.add('turbo');
+            phasePillEl.textContent = '🚀 TURBO BOOST · 加速推進中';
+            targetCaptionEl.textContent = 'TURBO MODE · TARGET DECIMAL';
+            fx.setIntensity(2);
+          } else {
+            phasePillEl.textContent = '⚡ CRUISE · 啟動加速';
+            targetCaptionEl.textContent = 'TARGET DECIMAL (1–15)';
+            fx.setIntensity(1);
+          }
+        }
+
+        if (state.streak >= 2 && state.phase === 'playing') {
+          comboBadgeEl.textContent = `🔥 ${state.streak} 連過不卡關`;
+          comboBadgeEl.classList.add('visible');
+        } else {
+          comboBadgeEl.classList.remove('visible');
         }
       }
 
@@ -2131,11 +2681,30 @@
         assistReadoutEl.classList.remove('hidden-mode');
         const binStr = state.bits.map((b) => (b === null ? '?' : String(b))).join('');
         const missing = state.bits.filter((b) => b === null).length;
-        if (missing > 0) {
-          assistReadoutEl.textContent = `目前 ${binStr} = ${computeCurrentSum()}（尚缺 ${missing} 位）`;
-        } else {
-          assistReadoutEl.textContent = `目前二進位 ${binStr} = ${computeCurrentSum()}`;
-        }
+        assistReadoutEl.textContent = missing > 0
+          ? `目前 ${binStr} = ${computeCurrentSum()}（尚缺 ${missing} 位）`
+          : `目前二進位 ${binStr} = ${computeCurrentSum()}`;
+      }
+
+      function showCallout(text, type = '') {
+        speedCalloutEl.className = 'speed-callout';
+        if (type) speedCalloutEl.classList.add(type);
+        speedCalloutEl.textContent = text;
+        void speedCalloutEl.offsetWidth;
+        speedCalloutEl.classList.add('pop');
+      }
+
+      function triggerWarpNumber(num) {
+        targetNumberEl.textContent = String(num);
+        targetNumberEl.classList.remove('warp-in');
+        void targetNumberEl.offsetWidth;
+        targetNumberEl.classList.add('warp-in');
+      }
+
+      function triggerChassisShake() {
+        consoleChassisEl.classList.remove('shake');
+        void consoleChassisEl.offsetWidth;
+        consoleChassisEl.classList.add('shake');
       }
 
       function triggerMatchFlash() {
@@ -2143,9 +2712,7 @@
         void targetScreenEl.offsetWidth;
         targetScreenEl.classList.add('match-flash');
         clearTimeout(state.flashTimerId);
-        state.flashTimerId = setTimeout(() => {
-          targetScreenEl.classList.remove('match-flash');
-        }, 180);
+        state.flashTimerId = setTimeout(() => targetScreenEl.classList.remove('match-flash'), 180);
       }
 
       function triggerWrongFlash() {
@@ -2153,9 +2720,7 @@
         void targetScreenEl.offsetWidth;
         targetScreenEl.classList.add('wrong-flash');
         clearTimeout(state.flashTimerId);
-        state.flashTimerId = setTimeout(() => {
-          targetScreenEl.classList.remove('wrong-flash');
-        }, 240);
+        state.flashTimerId = setTimeout(() => targetScreenEl.classList.remove('wrong-flash'), 240);
       }
 
       // ===== 計時器與輪詢 =====
@@ -2219,19 +2784,20 @@
           return;
         }
 
-        sound.ensureContext();
+        audio.ensureContext();
         stopTimer();
         stopPolling();
 
         state.phase = 'playing';
         state.questionIndex = 0;
+        state.streak = 0;
         state.lastTargetValue = 0;
         state.targetValue = pickNextTarget(0);
         state.lastTargetValue = state.targetValue;
         state.elapsedMs = 0;
         resetBits();
 
-        targetNumberEl.textContent = String(state.targetValue);
+        triggerWarpNumber(state.targetValue);
         timerDisplayEl.textContent = '0.00s';
         timerDisplayEl.classList.add('timer-active');
         overlayEl.classList.add('hidden');
@@ -2239,34 +2805,42 @@
         updateProgressUI();
         updateSwitchesUI();
 
-        state.startTime = performance.now();
+        const now = performance.now();
+        state.startTime = now;
+        state.questionStartTime = now;
         state.rafId = requestAnimationFrame(tickTimer);
+        audio.startBgm();
       }
 
-      function setBit(bitIndex, val) {
+      function setBit(bitIndex, val, sourceEl = null) {
         if (state.phase !== 'playing') return;
         state.bits[bitIndex] = val;
 
-        // 必須 4 個位元皆明確填入 0 或 1 才進行自動判定
+        const btnEl = sourceEl || choiceButtons.find((b) => Number(b.dataset.bit) === bitIndex && Number(b.dataset.val) === val);
+        fx.burstAtElement(btnEl, val === 1 ? '#2ee6c5' : '#e5a54b', 10);
+
         if (isAllBitsFilled()) {
           if (computeCurrentSum() === state.targetValue) {
             handleQuestionMatched();
           } else {
-            sound.playWrong();
+            state.streak = 0;
+            audio.playWrong();
             triggerWrongFlash();
+            triggerChassisShake();
+            showCallout('CHECK BITS!', 'err');
+            updateProgressUI();
             updateSwitchesUI();
           }
           return;
         }
 
-        sound.playToggle(val === 1);
+        audio.playToggle(val === 1);
         updateSwitchesUI();
       }
 
       function inputSequentialBit(val) {
         if (state.phase !== 'playing') return;
         let nextIdx = state.bits.indexOf(null);
-        // 若 4 位皆已填滿（表示前一次填錯），直接清空並從第 0 位重新輸入
         if (nextIdx === -1) {
           resetBits();
           nextIdx = 0;
@@ -2279,7 +2853,7 @@
         for (let i = 3; i >= 0; i--) {
           if (state.bits[i] !== null) {
             state.bits[i] = null;
-            sound.playToggle(false);
+            audio.playToggle(false);
             updateSwitchesUI();
             return;
           }
@@ -2287,17 +2861,39 @@
       }
 
       function handleQuestionMatched() {
+        const now = performance.now();
+        const splitSec = (now - state.questionStartTime) / 1000;
+        state.questionStartTime = now;
+        state.streak += 1;
+
         triggerMatchFlash();
+        triggerChassisShake();
+
+        // 中央螢幕粒子與衝擊波大爆發
+        const rect = targetScreenEl.getBoundingClientRect();
+        const burstColor = state.questionIndex >= 7 ? '#ffd166' : '#2ee6c5';
+        fx.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, burstColor, 26, true);
+
+        if (splitSec < 1.3) {
+          showCallout(`⚡ LIGHTSPEED! ${splitSec.toFixed(2)}s`, 'gold');
+        } else if (splitSec < 2.2) {
+          showCallout(`🚀 TURBO! ${splitSec.toFixed(2)}s`, '');
+        } else {
+          showCallout(`CLEAR! ${splitSec.toFixed(2)}s`, '');
+        }
+
         if (state.questionIndex + 1 >= TOTAL_QUESTIONS) {
           finishGame();
           return;
         }
-        sound.playMatch();
+
+        audio.playMatch(state.streak);
         state.questionIndex += 1;
         state.targetValue = pickNextTarget(state.lastTargetValue);
         state.lastTargetValue = state.targetValue;
         resetBits();
-        targetNumberEl.textContent = String(state.targetValue);
+
+        triggerWarpNumber(state.targetValue);
         updateProgressUI();
         updateSwitchesUI();
       }
@@ -2307,21 +2903,24 @@
         state.elapsedMs = endTime - state.startTime;
         state.phase = 'finished';
         stopTimer();
+        audio.stopBgm();
         resetBits();
         timerDisplayEl.textContent = formatSec(state.elapsedMs);
         updateProgressUI();
         updateSwitchesUI();
-        sound.playFinish();
+        audio.playFinish();
+        fx.celebrate();
 
         showResultModal(state.elapsedMs);
       }
 
-      // ===== 覆蓋層模式切換 =====
+      // ===== 覆蓋層模式 =====
       function showStartModal() {
         state.modalMode = 'start';
+        audio.stopBgm();
         modalEyebrowEl.textContent = 'FOUR-SCHOOL BINARY SPEED CUP';
         modalTitleEl.textContent = '4-Bit 二進位計算速度挑戰';
-        modalDescEl.textContent = '選擇學校並輸入姓名，完成 10 題即自動計分並即時更新四校排名（萬芳高中／竹崎高中／竹北實中／三民高中）。';
+        modalDescEl.textContent = '每一位元都要明確按下 1 或 0！連闖 10 關加速衝刺，完成即自動同步四校即時排行榜（萬芳高中／竹崎高中／竹北實中／三民高中）。';
 
         profileBoxEl.style.display = 'flex';
         resultGridEl.style.display = 'none';
@@ -2348,9 +2947,9 @@
         const score = computeScore(totalMs);
         const avgMs = totalMs / TOTAL_QUESTIONS;
 
-        modalEyebrowEl.textContent = 'CHALLENGE COMPLETE';
-        modalTitleEl.textContent = '10 題計算完成！';
-        modalDescEl.textContent = '成績會自動記錄本次為第幾次挑戰、獲得分數，並標示你在第幾次締造最高得分。';
+        modalEyebrowEl.textContent = 'ALL 10 STAGES CLEARED!';
+        modalTitleEl.textContent = '10 關極速衝線完成！';
+        modalDescEl.textContent = '成績已自動記錄本次為第幾次挑戰、獲得分數，並標示你在第幾次締造最高得分。';
 
         profileBoxEl.style.display = 'none';
         resultGridEl.style.display = 'grid';
@@ -2364,7 +2963,7 @@
 
         uploadStatusEl.style.display = 'block';
         uploadStatusEl.className = 'upload-status';
-        uploadStatusEl.textContent = state.gasUrl ? '⏳ 正在同步成績至 Google 試算表即時排名...' : '💾 已儲存至本機（尚未設定 GAS 雲端連線）';
+        uploadStatusEl.textContent = state.gasUrl ? '⏳ 正在同步成績至四校即時排行榜...' : '💾 已儲存至本機';
         personalSummaryEl.style.display = 'none';
 
         primaryModalBtn.style.display = 'inline-flex';
@@ -2383,10 +2982,10 @@
           renderLeaderboard();
           uploadStatusEl.textContent = state.gasUrl
             ? `✅ 已同步雲端！目前四校共 ${data.totalPlayers} 位選手、累計 ${data.totalAttempts} 次挑戰`
-            : '💾 本機紀錄已更新（點右上角「本機模式」可串接 GAS 雲端即時排名）';
+            : '💾 本機紀錄已更新';
         } catch (err) {
           uploadStatusEl.className = 'upload-status error';
-          uploadStatusEl.textContent = `⚠️ 雲端上傳失敗：${err.message}（請檢查 GAS 部署權限是否為「所有人」）`;
+          uploadStatusEl.textContent = `⚠️ 雲端上傳失敗：${err.message}`;
         }
 
         startPollingIfNeeded();
@@ -2409,9 +3008,7 @@
         closeModalBtn.style.display = state.phase === 'playing' ? 'inline-flex' : 'none';
 
         overlayEl.classList.remove('hidden');
-        fetchRankings().then((data) => {
-          renderPersonalSummary(data.me, null);
-        }).catch(() => {});
+        fetchRankings().then((data) => renderPersonalSummary(data.me, null)).catch(() => {});
         startPollingIfNeeded();
       }
 
@@ -2419,7 +3016,7 @@
         state.modalMode = 'gas';
         modalEyebrowEl.textContent = 'GOOGLE APPS SCRIPT SYNC';
         modalTitleEl.textContent = 'GAS 即時排名連線設定';
-        modalDescEl.textContent = '連接你部署的 Google Apps Script 網頁應用程式，即可即時彙整四校所有同學的挑戰次數與最高分。';
+        modalDescEl.textContent = '連接 Google Apps Script 網頁應用程式，即時彙整四校所有同學的挑戰次數與最高分。';
 
         profileBoxEl.style.display = 'none';
         resultGridEl.style.display = 'none';
@@ -2442,9 +3039,7 @@
         btn.addEventListener('pointerdown', (e) => {
           if (e.button !== 0 && e.pointerType === 'mouse') return;
           e.preventDefault();
-          const bitIdx = Number(btn.dataset.bit);
-          const val = Number(btn.dataset.val);
-          setBit(bitIdx, val);
+          setBit(Number(btn.dataset.bit), Number(btn.dataset.val), btn);
         });
       });
 
@@ -2462,7 +3057,7 @@
               btn.classList.add('pressed');
               setTimeout(() => btn.classList.remove('pressed'), 80);
             }
-            setBit(bit, val);
+            setBit(bit, val, btn);
             return;
           }
           if (e.code === 'Digit1' || e.code === 'Numpad1') {
@@ -2494,15 +3089,37 @@
         updateAssistReadout();
       });
 
+      musicToggleBtn.addEventListener('click', () => {
+        state.musicEnabled = !state.musicEnabled;
+        musicToggleBtn.classList.toggle('active', state.musicEnabled);
+        musicToggleBtn.textContent = state.musicEnabled ? '🎵' : '🔇';
+        if (state.musicEnabled && state.phase === 'playing') {
+          audio.startBgm();
+        } else {
+          audio.stopBgm();
+        }
+      });
+
       soundToggleBtn.addEventListener('click', () => {
         state.soundEnabled = !state.soundEnabled;
-        soundToggleBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
-        if (state.soundEnabled) sound.playToggle(true);
+        soundToggleBtn.classList.toggle('active', state.soundEnabled);
+        soundToggleBtn.textContent = state.soundEnabled ? '🔊' : '🔈';
+        if (state.soundEnabled) audio.playToggle(true);
+      });
+
+      fullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
       });
 
       playerPillBtn.addEventListener('click', () => {
         if (state.phase === 'playing') stopTimer();
+        audio.stopBgm();
         state.phase = 'idle';
+        updateProgressUI();
         updateSwitchesUI();
         showStartModal();
       });
@@ -2530,9 +3147,7 @@
 
       refreshBoardBtn.addEventListener('click', async () => {
         refreshBoardBtn.textContent = '更新中...';
-        try {
-          await fetchRankings();
-        } catch {}
+        try { await fetchRankings(); } catch {}
         refreshBoardBtn.textContent = '↻ 更新';
       });
 
@@ -2548,7 +3163,7 @@
         }
         if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
           gasTestStatusEl.className = 'upload-status error';
-          gasTestStatusEl.textContent = '網址格式不符，請確認是以 https://script.google.com/macros/s/.../exec 結尾的網頁應用程式網址。';
+          gasTestStatusEl.textContent = '網址格式不符，請確認是以 https://script.google.com/macros/s/.../exec 結尾。';
           return;
         }
         state.gasUrl = url;
@@ -2561,7 +3176,7 @@
           gasTestStatusEl.textContent = `✅ 連線成功！目前雲端已有 ${data.totalPlayers} 位選手、${data.totalAttempts} 筆挑戰紀錄。`;
         } catch (err) {
           gasTestStatusEl.className = 'upload-status error';
-          gasTestStatusEl.textContent = `⚠️ 連線失敗：${err.message}（請確認部署身分為「我」、存取權限為「所有人」）`;
+          gasTestStatusEl.textContent = `⚠️ 連線失敗：${err.message}`;
         }
       });
 
@@ -2569,14 +3184,14 @@
         const url = gasUrlInputEl.value.trim() || state.gasUrl;
         if (!url) {
           gasTestStatusEl.className = 'upload-status error';
-          gasTestStatusEl.textContent = '請先貼上並儲存 GAS 部署網址，才能產生四校分享連結。';
+          gasTestStatusEl.textContent = '請先貼上並儲存 GAS 部署網址。';
           return;
         }
         const shareUrl = `${window.location.origin}${window.location.pathname}?gas=${encodeURIComponent(url)}`;
         try {
           await navigator.clipboard.writeText(shareUrl);
           gasTestStatusEl.className = 'upload-status';
-          gasTestStatusEl.textContent = '📋 已複製四校連線網址！學生點開即自動綁定此 GAS 試算表。';
+          gasTestStatusEl.textContent = '📋 已複製四校連線網址！';
         } catch {
           window.prompt('請複製以下四校連線網址：', shareUrl);
         }
@@ -2593,7 +3208,7 @@
       });
 
       // ===== 初始化 =====
-      initProgressLeds();
+      initProgressTrack();
       loadProfile();
       loadGasUrl();
       updateHudProfile();
