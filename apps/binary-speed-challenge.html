@@ -247,7 +247,7 @@
 
     .icon-btn:focus-visible,
     .action-btn:focus-visible,
-    .bit-switch:focus-visible,
+    .bit-choice-btn:focus-visible,
     .sync-badge:focus-visible {
       outline: 2px solid var(--signal-cyan);
       outline-offset: 2px;
@@ -310,6 +310,13 @@
       box-shadow:
         inset 0 0 36px rgba(46, 230, 197, 0.25),
         0 0 24px rgba(46, 230, 197, 0.35);
+    }
+
+    .target-screen.wrong-flash {
+      border-color: var(--danger);
+      box-shadow:
+        inset 0 0 32px rgba(255, 107, 107, 0.22),
+        0 0 20px rgba(255, 107, 107, 0.3);
     }
 
     .target-caption {
@@ -384,6 +391,11 @@
       filter: drop-shadow(0 0 6px var(--signal-cyan-glow));
     }
 
+    .bus-path.low {
+      stroke: var(--trace-copper);
+      opacity: 0.85;
+    }
+
     .bus-via {
       fill: #071019;
       stroke: var(--trace-idle);
@@ -396,11 +408,16 @@
       stroke: #b9fff2;
     }
 
-    /* 4-Bit 實體按鍵操作區 */
+    .bus-via.low {
+      fill: var(--trace-copper);
+      stroke: #ffe0a8;
+    }
+
+    /* 4-Bit 顯式 1/0 雙鍵操作區 */
     .switches-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
+      gap: 12px;
       width: 100%;
     }
 
@@ -409,18 +426,34 @@
       flex-direction: column;
       align-items: center;
       gap: 7px;
+      background: rgba(8, 17, 27, 0.72);
+      border: 1px solid rgba(30, 55, 79, 0.85);
+      border-radius: 14px;
+      padding: 10px 8px 9px;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+
+    .bit-column.state-1 {
+      border-color: rgba(46, 230, 197, 0.6);
+      box-shadow: 0 0 18px rgba(46, 230, 197, 0.14);
+    }
+
+    .bit-column.state-0 {
+      border-color: rgba(217, 155, 67, 0.55);
+      box-shadow: 0 0 14px rgba(217, 155, 67, 0.1);
     }
 
     .bit-weight-header {
       display: flex;
       align-items: baseline;
+      justify-content: center;
       gap: 5px;
       user-select: none;
     }
 
     .weight-num {
       font-family: var(--font-display);
-      font-size: clamp(20px, 4vw, 26px);
+      font-size: clamp(19px, 3.8vw, 24px);
       font-weight: 800;
       color: var(--trace-copper);
     }
@@ -431,106 +464,130 @@
       color: var(--text-muted);
     }
 
-    .bit-switch {
+    /* 位元目前狀態視窗（? / 1 / 0） */
+    .bit-display {
+      width: 100%;
+      height: 44px;
+      border-radius: 9px;
+      background: #060d15;
+      border: 1.5px solid #1d354c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 900;
+      color: #35516c;
+      user-select: none;
+      transition: all 0.1s;
+    }
+
+    .bit-column.state-1 .bit-display {
+      border-color: var(--signal-cyan);
+      color: #e8fffb;
+      background: rgba(46, 230, 197, 0.12);
+      text-shadow: 0 0 14px var(--signal-cyan);
+    }
+
+    .bit-column.state-0 .bit-display {
+      border-color: var(--trace-copper);
+      color: #ffd794;
+      background: rgba(217, 155, 67, 0.12);
+      text-shadow: 0 0 10px rgba(217, 155, 67, 0.4);
+    }
+
+    /* 1 與 0 獨立實體按鍵 */
+    .bit-btn-pair {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .bit-choice-btn {
       position: relative;
       width: 100%;
-      aspect-ratio: 1 / 1.02;
-      max-height: 148px;
-      border-radius: 16px;
-      border: 2px solid #223b54;
+      height: 50px;
+      border-radius: 11px;
+      border: 1.5px solid #233d57;
       background: linear-gradient(180deg, #162a3e 0%, #0d1b2a 100%);
       box-shadow:
-        0 7px 0 #071019,
-        0 10px 18px rgba(0, 0, 0, 0.55),
-        inset 0 1px 1px rgba(255, 255, 255, 0.1);
+        0 4px 0 #071019,
+        inset 0 1px 1px rgba(255, 255, 255, 0.08);
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease, background 0.1s ease;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 900;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, border-color 0.1s ease, background 0.1s ease, color 0.1s ease;
     }
 
-    .bit-switch:hover:not(:disabled) {
-      border-color: #355a7e;
+    .bit-choice-btn:hover:not(:disabled) {
+      border-color: #3d648a;
+      color: var(--text-primary);
     }
 
-    .bit-switch:active:not(:disabled),
-    .bit-switch.pressed {
-      transform: translateY(4px);
-      box-shadow:
-        0 3px 0 #071019,
-        0 4px 10px rgba(0, 0, 0, 0.5),
-        inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    .bit-choice-btn:active:not(:disabled),
+    .bit-choice-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #071019;
     }
 
-    .bit-switch:disabled {
-      opacity: 0.55;
+    .bit-choice-btn:disabled {
+      opacity: 0.5;
       cursor: not-allowed;
     }
 
-    .switch-led {
-      width: 38%;
-      height: 5px;
-      border-radius: 3px;
-      background: #1a2f44;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
-      transition: background 0.1s, box-shadow 0.1s;
-    }
-
-    .switch-state-val {
-      font-family: var(--font-display);
-      font-size: clamp(36px, 8vw, 52px);
-      font-weight: 900;
-      line-height: 1;
-      color: #4b6884;
-      transition: color 0.1s, text-shadow 0.1s;
-    }
-
-    .switch-status-text {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.14em;
-      color: var(--text-muted);
-      transition: color 0.1s;
-    }
-
-    .bit-switch[aria-pressed="true"] {
+    .bit-choice-btn[data-val="1"][aria-pressed="true"] {
       border-color: var(--signal-cyan);
-      background: linear-gradient(180deg, #123c42 0%, #0b262d 100%);
+      background: linear-gradient(180deg, #13444b 0%, #0a272e 100%);
+      color: #eafffb;
+      text-shadow: 0 0 12px var(--signal-cyan);
       box-shadow:
-        0 4px 0 #061b20,
-        0 0 22px rgba(46, 230, 197, 0.32),
-        inset 0 1px 2px rgba(185, 255, 242, 0.35);
-      transform: translateY(3px);
+        0 2px 0 #061b20,
+        0 0 16px rgba(46, 230, 197, 0.32);
+      transform: translateY(2px);
     }
 
-    .bit-switch[aria-pressed="true"] .switch-led {
-      background: #9effec;
-      box-shadow: 0 0 10px var(--signal-cyan), 0 0 20px var(--signal-cyan);
+    .bit-choice-btn[data-val="0"][aria-pressed="true"] {
+      border-color: var(--trace-copper);
+      background: linear-gradient(180deg, #3f2d14 0%, #24190a 100%);
+      color: #ffe2ad;
+      text-shadow: 0 0 10px rgba(217, 155, 67, 0.45);
+      box-shadow:
+        0 2px 0 #171005,
+        0 0 14px rgba(217, 155, 67, 0.25);
+      transform: translateY(2px);
     }
 
-    .bit-switch[aria-pressed="true"] .switch-state-val {
-      color: #e8fffb;
-      text-shadow: 0 0 18px var(--signal-cyan), 0 0 6px #ffffff;
-    }
-
-    .bit-switch[aria-pressed="true"] .switch-status-text {
-      color: var(--signal-cyan);
-    }
-
-    .key-cap {
+    .btn-key-hint {
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(6, 11, 17, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       color: var(--text-secondary);
-      background: rgba(6, 11, 17, 0.75);
-      border: 1px solid var(--pcb-border);
-      border-radius: 6px;
-      padding: 2px 10px;
+    }
+
+    .bit-choice-btn[aria-pressed="true"] .btn-key-hint {
+      color: inherit;
+      border-color: currentColor;
+    }
+
+    .keyboard-tip {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
       user-select: none;
     }
 
@@ -1146,9 +1203,11 @@
       .metric-value { font-size: 18px; }
       .target-screen { min-height: 136px; padding: 12px; }
       .bus-traces { height: 28px; }
-      .switches-grid { gap: 8px; }
-      .bit-switch { border-radius: 12px; gap: 4px; }
-      .key-cap { display: none; }
+      .switches-grid { gap: 6px; }
+      .bit-column { padding: 8px 5px; border-radius: 11px; gap: 5px; }
+      .bit-display { height: 36px; font-size: 22px; }
+      .bit-choice-btn { height: 46px; font-size: 20px; gap: 4px; }
+      .btn-key-hint, .keyboard-tip { display: none; }
       .school-selector { grid-template-columns: repeat(2, 1fr); }
       .result-grid { grid-template-columns: 1fr; }
       .control-footer { flex-direction: column; align-items: stretch; }
@@ -1217,59 +1276,72 @@
         <circle class="bus-via" id="via-3" cx="350" cy="22" r="3.5" />
       </svg>
 
-      <div class="switches-grid" role="group" aria-label="4位元二進位開關">
-        <div class="bit-column">
+      <div class="switches-grid" role="group" aria-label="4位元二進位開關（每一位皆須明確選擇 1 或 0）">
+        <div class="bit-column" data-col="0">
           <div class="bit-weight-header">
             <span class="weight-num">8</span>
             <span class="weight-pow">2³</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="0" data-weight="8" aria-pressed="false" disabled>
-            <span class="switch-led"></span>
-            <span class="switch-state-val">0</span>
-            <span class="switch-status-text">OFF</span>
-          </button>
-          <span class="key-cap">Q</span>
+          <div class="bit-display" id="bitDisp-0">?</div>
+          <div class="bit-btn-pair">
+            <button type="button" class="bit-choice-btn" data-bit="0" data-val="1" aria-pressed="false" aria-label="位元 8 設為 1，快捷鍵 Q" disabled>
+              <span>1</span><span class="btn-key-hint">Q</span>
+            </button>
+            <button type="button" class="bit-choice-btn" data-bit="0" data-val="0" aria-pressed="false" aria-label="位元 8 設為 0，快捷鍵 A" disabled>
+              <span>0</span><span class="btn-key-hint">A</span>
+            </button>
+          </div>
         </div>
 
-        <div class="bit-column">
+        <div class="bit-column" data-col="1">
           <div class="bit-weight-header">
             <span class="weight-num">4</span>
             <span class="weight-pow">2²</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="1" data-weight="4" aria-pressed="false" disabled>
-            <span class="switch-led"></span>
-            <span class="switch-state-val">0</span>
-            <span class="switch-status-text">OFF</span>
-          </button>
-          <span class="key-cap">W</span>
+          <div class="bit-display" id="bitDisp-1">?</div>
+          <div class="bit-btn-pair">
+            <button type="button" class="bit-choice-btn" data-bit="1" data-val="1" aria-pressed="false" aria-label="位元 4 設為 1，快捷鍵 W" disabled>
+              <span>1</span><span class="btn-key-hint">W</span>
+            </button>
+            <button type="button" class="bit-choice-btn" data-bit="1" data-val="0" aria-pressed="false" aria-label="位元 4 設為 0，快捷鍵 S" disabled>
+              <span>0</span><span class="btn-key-hint">S</span>
+            </button>
+          </div>
         </div>
 
-        <div class="bit-column">
+        <div class="bit-column" data-col="2">
           <div class="bit-weight-header">
             <span class="weight-num">2</span>
             <span class="weight-pow">2¹</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="2" data-weight="2" aria-pressed="false" disabled>
-            <span class="switch-led"></span>
-            <span class="switch-state-val">0</span>
-            <span class="switch-status-text">OFF</span>
-          </button>
-          <span class="key-cap">E</span>
+          <div class="bit-display" id="bitDisp-2">?</div>
+          <div class="bit-btn-pair">
+            <button type="button" class="bit-choice-btn" data-bit="2" data-val="1" aria-pressed="false" aria-label="位元 2 設為 1，快捷鍵 E" disabled>
+              <span>1</span><span class="btn-key-hint">E</span>
+            </button>
+            <button type="button" class="bit-choice-btn" data-bit="2" data-val="0" aria-pressed="false" aria-label="位元 2 設為 0，快捷鍵 D" disabled>
+              <span>0</span><span class="btn-key-hint">D</span>
+            </button>
+          </div>
         </div>
 
-        <div class="bit-column">
+        <div class="bit-column" data-col="3">
           <div class="bit-weight-header">
             <span class="weight-num">1</span>
             <span class="weight-pow">2⁰</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="3" data-weight="1" aria-pressed="false" disabled>
-            <span class="switch-led"></span>
-            <span class="switch-state-val">0</span>
-            <span class="switch-status-text">OFF</span>
-          </button>
-          <span class="key-cap">R</span>
+          <div class="bit-display" id="bitDisp-3">?</div>
+          <div class="bit-btn-pair">
+            <button type="button" class="bit-choice-btn" data-bit="3" data-val="1" aria-pressed="false" aria-label="位元 1 設為 1，快捷鍵 R" disabled>
+              <span>1</span><span class="btn-key-hint">R</span>
+            </button>
+            <button type="button" class="bit-choice-btn" data-bit="3" data-val="0" aria-pressed="false" aria-label="位元 1 設為 0，快捷鍵 F" disabled>
+              <span>0</span><span class="btn-key-hint">F</span>
+            </button>
+          </div>
         </div>
       </div>
+      <div class="keyboard-tip">鍵盤手速：Q W E R 填 1 ／ A S D F 填 0，或直接依序按數字鍵 1 / 0（Backspace 退格）</div>
     </section>
 
     <!-- 底部輔助提示與操作列 -->
@@ -1394,7 +1466,16 @@
       const SCHOOLS = ['萬芳高中', '竹崎高中', '竹北實中', '三民高中'];
       const TOTAL_QUESTIONS = 10;
       const WEIGHTS = [8, 4, 2, 1];
-      const KEY_TO_BIT = { KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 };
+      const KEY_TO_ACTION = {
+        KeyQ: { bit: 0, val: 1 },
+        KeyW: { bit: 1, val: 1 },
+        KeyE: { bit: 2, val: 1 },
+        KeyR: { bit: 3, val: 1 },
+        KeyA: { bit: 0, val: 0 },
+        KeyS: { bit: 1, val: 0 },
+        KeyD: { bit: 2, val: 0 },
+        KeyF: { bit: 3, val: 0 }
+      };
 
       const PROFILE_KEY = 'nmns_4bit_profile_v2';
       const LOCAL_ATTEMPTS_KEY = 'nmns_4bit_local_attempts_v2';
@@ -1412,7 +1493,9 @@
       const progressStripEl = document.getElementById('progressStrip');
       const targetScreenEl = document.getElementById('targetScreen');
       const targetNumberEl = document.getElementById('targetNumber');
-      const switchButtons = Array.from(document.querySelectorAll('.bit-switch'));
+      const bitColumns = Array.from(document.querySelectorAll('.bit-column'));
+      const bitDisplays = WEIGHTS.map((_, i) => document.getElementById(`bitDisp-${i}`));
+      const choiceButtons = Array.from(document.querySelectorAll('.bit-choice-btn'));
       const tracePaths = WEIGHTS.map((_, i) => document.getElementById(`trace-${i}`));
       const traceVias = WEIGHTS.map((_, i) => document.getElementById(`via-${i}`));
 
@@ -1464,7 +1547,7 @@
         questionIndex: 0,
         targetValue: 0,
         lastTargetValue: 0,
-        bits: [0, 0, 0, 0],
+        bits: [null, null, null, null],
         startTime: 0,
         elapsedMs: 0,
         rafId: null,
@@ -1535,6 +1618,23 @@
             osc.stop(t + 0.15);
           });
         }
+        playWrong() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.linearRampToValueAtTime(140, now + 0.12);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        }
         playFinish() {
           const ctx = this.ensureContext();
           if (!ctx) return;
@@ -1582,9 +1682,13 @@
       function computeCurrentSum() {
         let sum = 0;
         for (let i = 0; i < 4; i++) {
-          if (state.bits[i]) sum += WEIGHTS[i];
+          if (state.bits[i] === 1) sum += WEIGHTS[i];
         }
         return sum;
+      }
+
+      function isAllBitsFilled() {
+        return state.bits.every((b) => b === 0 || b === 1);
       }
 
       // ===== 選手與 GAS 設定儲存 =====
@@ -1997,15 +2101,24 @@
       function updateSwitchesUI() {
         const isPlaying = state.phase === 'playing';
         for (let i = 0; i < 4; i++) {
-          const btn = switchButtons[i];
-          const isOn = state.bits[i] === 1;
-          btn.disabled = !isPlaying;
-          btn.setAttribute('aria-pressed', String(isOn));
-          btn.querySelector('.switch-state-val').textContent = isOn ? '1' : '0';
-          btn.querySelector('.switch-status-text').textContent = isOn ? 'ON' : 'OFF';
-          tracePaths[i].classList.toggle('active', isOn);
-          traceVias[i].classList.toggle('active', isOn);
+          const val = state.bits[i];
+          const col = bitColumns[i];
+          col.classList.toggle('state-1', val === 1);
+          col.classList.toggle('state-0', val === 0);
+          bitDisplays[i].textContent = val === null ? '?' : String(val);
+
+          tracePaths[i].classList.toggle('active', val === 1);
+          tracePaths[i].classList.toggle('low', val === 0);
+          traceVias[i].classList.toggle('active', val === 1);
+          traceVias[i].classList.toggle('low', val === 0);
         }
+
+        choiceButtons.forEach((btn) => {
+          const bitIdx = Number(btn.dataset.bit);
+          const btnVal = Number(btn.dataset.val);
+          btn.disabled = !isPlaying;
+          btn.setAttribute('aria-pressed', String(state.bits[bitIdx] === btnVal));
+        });
         updateAssistReadout();
       }
 
@@ -2016,17 +2129,33 @@
           return;
         }
         assistReadoutEl.classList.remove('hidden-mode');
-        assistReadoutEl.textContent = `目前二進位 ${state.bits.join('')} = ${computeCurrentSum()}`;
+        const binStr = state.bits.map((b) => (b === null ? '?' : String(b))).join('');
+        const missing = state.bits.filter((b) => b === null).length;
+        if (missing > 0) {
+          assistReadoutEl.textContent = `目前 ${binStr} = ${computeCurrentSum()}（尚缺 ${missing} 位）`;
+        } else {
+          assistReadoutEl.textContent = `目前二進位 ${binStr} = ${computeCurrentSum()}`;
+        }
       }
 
       function triggerMatchFlash() {
-        targetScreenEl.classList.remove('match-flash');
+        targetScreenEl.classList.remove('match-flash', 'wrong-flash');
         void targetScreenEl.offsetWidth;
         targetScreenEl.classList.add('match-flash');
         clearTimeout(state.flashTimerId);
         state.flashTimerId = setTimeout(() => {
           targetScreenEl.classList.remove('match-flash');
         }, 180);
+      }
+
+      function triggerWrongFlash() {
+        targetScreenEl.classList.remove('match-flash', 'wrong-flash');
+        void targetScreenEl.offsetWidth;
+        targetScreenEl.classList.add('wrong-flash');
+        clearTimeout(state.flashTimerId);
+        state.flashTimerId = setTimeout(() => {
+          targetScreenEl.classList.remove('wrong-flash');
+        }, 240);
       }
 
       // ===== 計時器與輪詢 =====
@@ -2064,10 +2193,10 @@
 
       // ===== 核心遊戲流程 =====
       function resetBits() {
-        state.bits[0] = 0;
-        state.bits[1] = 0;
-        state.bits[2] = 0;
-        state.bits[3] = 0;
+        state.bits[0] = null;
+        state.bits[1] = null;
+        state.bits[2] = null;
+        state.bits[3] = null;
       }
 
       function ensurePlayerProfile() {
@@ -2114,14 +2243,46 @@
         state.rafId = requestAnimationFrame(tickTimer);
       }
 
-      function toggleBit(bitIndex) {
+      function setBit(bitIndex, val) {
         if (state.phase !== 'playing') return;
-        state.bits[bitIndex] = state.bits[bitIndex] ? 0 : 1;
-        if (computeCurrentSum() === state.targetValue) {
-          handleQuestionMatched();
-        } else {
-          sound.playToggle(state.bits[bitIndex] === 1);
-          updateSwitchesUI();
+        state.bits[bitIndex] = val;
+
+        // 必須 4 個位元皆明確填入 0 或 1 才進行自動判定
+        if (isAllBitsFilled()) {
+          if (computeCurrentSum() === state.targetValue) {
+            handleQuestionMatched();
+          } else {
+            sound.playWrong();
+            triggerWrongFlash();
+            updateSwitchesUI();
+          }
+          return;
+        }
+
+        sound.playToggle(val === 1);
+        updateSwitchesUI();
+      }
+
+      function inputSequentialBit(val) {
+        if (state.phase !== 'playing') return;
+        let nextIdx = state.bits.indexOf(null);
+        // 若 4 位皆已填滿（表示前一次填錯），直接清空並從第 0 位重新輸入
+        if (nextIdx === -1) {
+          resetBits();
+          nextIdx = 0;
+        }
+        setBit(nextIdx, val);
+      }
+
+      function backspaceBit() {
+        if (state.phase !== 'playing') return;
+        for (let i = 3; i >= 0; i--) {
+          if (state.bits[i] !== null) {
+            state.bits[i] = null;
+            sound.playToggle(false);
+            updateSwitchesUI();
+            return;
+          }
         }
       }
 
@@ -2277,11 +2438,13 @@
       }
 
       // ===== 事件綁定 =====
-      switchButtons.forEach((btn, idx) => {
+      choiceButtons.forEach((btn) => {
         btn.addEventListener('pointerdown', (e) => {
           if (e.button !== 0 && e.pointerType === 'mouse') return;
           e.preventDefault();
-          toggleBit(idx);
+          const bitIdx = Number(btn.dataset.bit);
+          const val = Number(btn.dataset.val);
+          setBit(bitIdx, val);
         });
       });
 
@@ -2291,13 +2454,31 @@
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
 
         if (state.phase === 'playing' && overlayEl.classList.contains('hidden')) {
-          if (e.code in KEY_TO_BIT) {
+          if (e.code in KEY_TO_ACTION) {
             e.preventDefault();
-            const bitIdx = KEY_TO_BIT[e.code];
-            const btn = switchButtons[bitIdx];
-            btn.classList.add('pressed');
-            toggleBit(bitIdx);
-            setTimeout(() => btn.classList.remove('pressed'), 80);
+            const { bit, val } = KEY_TO_ACTION[e.code];
+            const btn = choiceButtons.find((b) => Number(b.dataset.bit) === bit && Number(b.dataset.val) === val);
+            if (btn) {
+              btn.classList.add('pressed');
+              setTimeout(() => btn.classList.remove('pressed'), 80);
+            }
+            setBit(bit, val);
+            return;
+          }
+          if (e.code === 'Digit1' || e.code === 'Numpad1') {
+            e.preventDefault();
+            inputSequentialBit(1);
+            return;
+          }
+          if (e.code === 'Digit0' || e.code === 'Numpad0') {
+            e.preventDefault();
+            inputSequentialBit(0);
+            return;
+          }
+          if (e.code === 'Backspace') {
+            e.preventDefault();
+            backspaceBit();
+            return;
           }
           return;
         }
