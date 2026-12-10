@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>4-Bit 十進位轉二進位計算速度挑戰｜半導體的世界</title>
+  <title>4-Bit 十進位轉二進位計算速度挑戰｜四校即時排名</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
@@ -15,7 +15,6 @@
       --pcb-border: #1e374f;
       --trace-idle: #1c354c;
       --trace-copper: #d99b43;
-      --trace-copper-dim: rgba(217, 155, 67, 0.25);
       --signal-cyan: #2ee6c5;
       --signal-cyan-glow: rgba(46, 230, 197, 0.45);
       --signal-cyan-soft: rgba(46, 230, 197, 0.12);
@@ -23,6 +22,10 @@
       --text-secondary: #8ea8c2;
       --text-muted: #55708a;
       --danger: #ff6b6b;
+      --school-wf: #38bdf8;
+      --school-zq: #4ade80;
+      --school-zb: #fbbf24;
+      --school-sm: #f472b6;
       --font-display: 'Orbitron', 'JetBrains Mono', monospace;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       --font-sans: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -44,7 +47,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* 晶圓微影格線與電路底紋 */
     body {
       background-image:
         radial-gradient(circle at 50% 0%, rgba(46, 230, 197, 0.08), transparent 55%),
@@ -56,14 +58,13 @@
       justify-content: center;
       align-items: center;
       min-height: 100dvh;
-      padding: 14px;
+      padding: 12px;
     }
 
-    /* 主機台外殼 */
     .console-chassis {
       position: relative;
       width: 100%;
-      max-width: 780px;
+      max-width: 820px;
       background: linear-gradient(180deg, #0d1a27 0%, #09121c 100%);
       border: 1px solid var(--pcb-border);
       border-radius: 20px;
@@ -71,14 +72,13 @@
         0 24px 60px rgba(0, 0, 0, 0.65),
         inset 0 1px 0 rgba(255, 255, 255, 0.06),
         0 0 0 1px rgba(46, 230, 197, 0.05);
-      padding: 20px 24px 22px;
+      padding: 18px 22px 20px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       overflow: hidden;
     }
 
-    /* 四角沉金螺絲/焊盤裝飾 */
     .corner-pad {
       position: absolute;
       width: 10px;
@@ -94,13 +94,13 @@
     .corner-pad.bl { bottom: 10px; left: 10px; }
     .corner-pad.br { bottom: 10px; right: 10px; }
 
-    /* 頂部 HUD 狀態列 */
+    /* 頂部 HUD */
     .hud-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding-bottom: 14px;
+      gap: 10px;
+      padding-bottom: 12px;
       border-bottom: 1px solid rgba(30, 55, 79, 0.8);
       flex-wrap: wrap;
     }
@@ -108,12 +108,19 @@
     .exhibit-brand {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
+    }
+
+    .exhibit-tag-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .exhibit-tag {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10px;
       letter-spacing: 0.14em;
       color: var(--trace-copper);
       text-transform: uppercase;
@@ -122,38 +129,57 @@
 
     .exhibit-title {
       font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: 0.02em;
+    }
+
+    .player-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text-primary);
-      letter-spacing: 0.03em;
+      background: rgba(17, 34, 51, 0.85);
+      border: 1px solid var(--pcb-border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+
+    .player-pill:hover {
+      border-color: var(--signal-cyan);
     }
 
     .hud-metrics {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .metric-box {
       background: rgba(6, 11, 17, 0.7);
       border: 1px solid var(--pcb-border);
       border-radius: 10px;
-      padding: 6px 14px;
+      padding: 5px 12px;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      min-width: 110px;
+      min-width: 98px;
     }
 
     .metric-label {
       font-size: 10px;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
       color: var(--text-secondary);
-      text-transform: uppercase;
     }
 
     .metric-value {
       font-family: var(--font-mono);
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
@@ -165,19 +191,52 @@
       text-shadow: 0 0 12px var(--signal-cyan-glow);
     }
 
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--pcb-border);
+      background: rgba(17, 34, 51, 0.8);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .sync-badge:hover {
+      border-color: var(--signal-cyan);
+      color: var(--text-primary);
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--trace-copper);
+    }
+
+    .sync-badge.online .sync-dot {
+      background: var(--signal-cyan);
+      box-shadow: 0 0 8px var(--signal-cyan);
+    }
+
     .icon-btn {
       background: rgba(17, 34, 51, 0.8);
       border: 1px solid var(--pcb-border);
       color: var(--text-secondary);
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       transition: border-color 0.15s, color 0.15s, background 0.15s;
-      font-size: 18px;
+      font-size: 17px;
     }
 
     .icon-btn:hover {
@@ -188,12 +247,13 @@
 
     .icon-btn:focus-visible,
     .action-btn:focus-visible,
-    .bit-switch:focus-visible {
+    .bit-switch:focus-visible,
+    .sync-badge:focus-visible {
       outline: 2px solid var(--signal-cyan);
       outline-offset: 2px;
     }
 
-    /* 10 顆微型 LED 進度列 */
+    /* 10 顆進度 LED */
     .progress-strip {
       display: grid;
       grid-template-columns: repeat(10, 1fr);
@@ -234,12 +294,12 @@
       background: radial-gradient(circle at 50% 45%, #0f2133 0%, #071019 100%);
       border: 1.5px solid var(--pcb-border);
       border-radius: 16px;
-      padding: 20px 24px 18px;
+      padding: 18px 24px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 176px;
+      min-height: 166px;
       box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.65);
       transition: border-color 0.12s, box-shadow 0.12s;
       overflow: hidden;
@@ -263,7 +323,7 @@
 
     .target-number {
       font-family: var(--font-display);
-      font-size: clamp(76px, 16vw, 118px);
+      font-size: clamp(72px, 15vw, 114px);
       font-weight: 900;
       line-height: 1;
       color: var(--text-primary);
@@ -302,10 +362,10 @@
       transform: translateY(0);
     }
 
-    /* PCB 動態銅箔匯流排 SVG */
+    /* PCB 動態銅箔匯流排 */
     .bus-traces {
       width: 100%;
-      height: 44px;
+      height: 40px;
       display: block;
       overflow: visible;
     }
@@ -348,7 +408,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
 
     .bit-weight-header {
@@ -371,12 +431,11 @@
       color: var(--text-muted);
     }
 
-    /* 實體帶燈機械開關 */
     .bit-switch {
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1.02;
-      max-height: 152px;
+      max-height: 148px;
       border-radius: 16px;
       border: 2px solid #223b54;
       background: linear-gradient(180deg, #162a3e 0%, #0d1b2a 100%);
@@ -391,7 +450,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 7px;
       transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease, background 0.1s ease;
     }
 
@@ -413,7 +472,6 @@
       cursor: not-allowed;
     }
 
-    /* 頂部 LED 指示燈條 */
     .switch-led {
       width: 38%;
       height: 5px;
@@ -425,7 +483,7 @@
 
     .switch-state-val {
       font-family: var(--font-display);
-      font-size: clamp(38px, 8vw, 54px);
+      font-size: clamp(36px, 8vw, 52px);
       font-weight: 900;
       line-height: 1;
       color: #4b6884;
@@ -440,7 +498,6 @@
       transition: color 0.1s;
     }
 
-    /* 亮燈狀態 (1) */
     .bit-switch[aria-pressed="true"] {
       border-color: var(--signal-cyan);
       background: linear-gradient(180deg, #123c42 0%, #0b262d 100%);
@@ -477,12 +534,12 @@
       user-select: none;
     }
 
-    /* 底部輔助提示與控制列 */
+    /* 底部控制列 */
     .control-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       padding-top: 12px;
       border-top: 1px solid rgba(30, 55, 79, 0.8);
       flex-wrap: wrap;
@@ -491,11 +548,10 @@
     .assist-group {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
-    /* Toggle 開關 */
     .toggle-label {
       display: inline-flex;
       align-items: center;
@@ -545,24 +601,18 @@
       background: var(--signal-cyan);
     }
 
-    .toggle-input:focus-visible + .toggle-track {
-      outline: 2px solid var(--signal-cyan);
-      outline-offset: 2px;
-    }
-
     .assist-readout {
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 12px;
       color: var(--signal-cyan);
       background: var(--signal-cyan-soft);
       border: 1px solid rgba(46, 230, 197, 0.3);
       padding: 4px 10px;
       border-radius: 8px;
-      transition: opacity 0.15s;
     }
 
     .assist-readout.hidden-mode {
-      opacity: 0.45;
+      opacity: 0.5;
       color: var(--text-muted);
       background: rgba(17, 34, 51, 0.4);
       border-color: rgba(30, 55, 79, 0.6);
@@ -622,17 +672,33 @@
       border-color: var(--trace-copper);
     }
 
-    /* 覆蓋層：開始畫面 / 結算與排行榜 */
+    /* 學校徽章配色 */
+    .school-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .school-tag[data-school="萬芳高中"] { color: var(--school-wf); background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.35); }
+    .school-tag[data-school="竹崎高中"] { color: var(--school-zq); background: rgba(74, 222, 128, 0.14); border-color: rgba(74, 222, 128, 0.35); }
+    .school-tag[data-school="竹北實中"] { color: var(--school-zb); background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.35); }
+    .school-tag[data-school="三民高中"] { color: var(--school-sm); background: rgba(244, 114, 182, 0.14); border-color: rgba(244, 114, 182, 0.35); }
+
+    /* 覆蓋層彈窗 */
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(6, 11, 17, 0.92);
+      background: rgba(6, 11, 17, 0.94);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
       z-index: 20;
       opacity: 1;
       transition: opacity 0.2s ease;
@@ -645,16 +711,16 @@
 
     .modal-card {
       width: 100%;
-      max-width: 520px;
+      max-width: 600px;
       background: linear-gradient(180deg, #0f1e2e 0%, #09131e 100%);
       border: 1px solid var(--pcb-border);
       border-radius: 16px;
-      padding: 24px;
+      padding: 20px 22px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      max-height: 92%;
+      gap: 14px;
+      max-height: 94%;
       overflow-y: auto;
     }
 
@@ -662,86 +728,129 @@
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
 
     .modal-eyebrow {
       font-family: var(--font-mono);
       font-size: 11px;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.15em;
       color: var(--trace-copper);
       text-transform: uppercase;
       font-weight: 700;
     }
 
     .modal-title {
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 900;
       color: var(--text-primary);
     }
 
     .modal-desc {
-      font-size: 13px;
-      line-height: 1.6;
+      font-size: 12.5px;
+      line-height: 1.55;
       color: var(--text-secondary);
     }
 
-    .rule-chips {
+    /* 選手資料設定區 */
+    .profile-box {
+      background: rgba(6, 11, 17, 0.7);
+      border: 1px solid var(--pcb-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .school-selector {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
     }
 
-    .rule-chip {
-      background: rgba(6, 11, 17, 0.65);
-      border: 1px solid rgba(30, 55, 79, 0.85);
-      border-radius: 10px;
-      padding: 10px 8px;
-      text-align: center;
-    }
-
-    .rule-chip strong {
-      display: block;
-      font-family: var(--font-mono);
-      font-size: 14px;
-      color: var(--signal-cyan);
-      margin-bottom: 2px;
-    }
-
-    .rule-chip span {
-      font-size: 11px;
+    .school-option {
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: 1.5px solid var(--pcb-border);
+      background: #0c1724;
       color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .school-option:hover {
+      border-color: #3a6084;
+      color: var(--text-primary);
+    }
+
+    .school-option.selected {
+      background: rgba(46, 230, 197, 0.15);
+      border-color: var(--signal-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(46, 230, 197, 0.2);
+    }
+
+    .text-input {
+      width: 100%;
+      background: #060b11;
+      border: 1px solid var(--pcb-border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--signal-cyan);
+    }
+
+    .form-error {
+      font-size: 12px;
+      color: var(--danger);
+      min-height: 16px;
     }
 
     /* 結算數據卡 */
     .result-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
     }
 
     .result-stat {
       background: rgba(6, 11, 17, 0.75);
       border: 1px solid var(--pcb-border);
       border-radius: 12px;
-      padding: 12px;
+      padding: 10px 8px;
       text-align: center;
     }
 
     .result-stat.highlight {
-      border-color: rgba(46, 230, 197, 0.5);
+      border-color: rgba(46, 230, 197, 0.55);
       background: rgba(46, 230, 197, 0.08);
     }
 
     .result-stat-label {
       font-size: 11px;
       color: var(--text-secondary);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
     .result-stat-val {
       font-family: var(--font-display);
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 800;
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
@@ -752,73 +861,131 @@
       text-shadow: 0 0 12px var(--signal-cyan-glow);
     }
 
-    /* 暱稱登錄表單 */
-    .record-form {
-      display: flex;
-      gap: 8px;
-      background: rgba(46, 230, 197, 0.07);
-      border: 1px solid rgba(46, 230, 197, 0.35);
+    /* 個人歷次紀錄與最高分標示 */
+    .personal-summary {
+      background: rgba(217, 155, 67, 0.08);
+      border: 1px solid rgba(217, 155, 67, 0.38);
       border-radius: 12px;
-      padding: 10px;
-    }
-
-    .record-input {
-      flex: 1;
-      min-width: 0;
-      background: #060b11;
-      border: 1px solid var(--pcb-border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      font-size: 14px;
-      outline: none;
-    }
-
-    .record-input:focus {
-      border-color: var(--signal-cyan);
-    }
-
-    .record-notice {
-      font-size: 12px;
-      color: var(--text-secondary);
-      text-align: center;
-    }
-
-    /* 排行榜清單 */
-    .leaderboard-box {
-      background: rgba(6, 11, 17, 0.65);
-      border: 1px solid var(--pcb-border);
-      border-radius: 12px;
-      padding: 12px 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .leaderboard-head {
+    .personal-best-line {
+      font-size: 13px;
+      color: var(--text-primary);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .personal-best-line strong {
+      color: #ffd166;
+    }
+
+    .history-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .history-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(6, 11, 17, 0.75);
+      border: 1px solid var(--pcb-border);
+      color: var(--text-secondary);
+    }
+
+    .history-chip.is-best {
+      border-color: #ffd166;
+      color: #ffd166;
+      background: rgba(255, 209, 102, 0.14);
+      font-weight: 700;
+    }
+
+    .upload-status {
+      font-size: 12px;
+      text-align: center;
+      color: var(--signal-cyan);
+    }
+
+    .upload-status.error {
+      color: var(--danger);
+    }
+
+    /* 排行榜 Tabs 與篩選 */
+    .leaderboard-box {
+      background: rgba(6, 11, 17, 0.68);
+      border: 1px solid var(--pcb-border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lb-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lb-tabs {
+      display: inline-flex;
+      background: #0a1420;
+      border: 1px solid var(--pcb-border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .lb-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 700;
-      color: var(--trace-copper);
-      letter-spacing: 0.08em;
-    }
-
-    .clear-btn {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 6px;
       cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 4px;
     }
 
-    .clear-btn:hover {
-      color: var(--danger);
-      background: rgba(255, 107, 107, 0.1);
+    .lb-tab.active {
+      background: rgba(46, 230, 197, 0.18);
+      color: var(--signal-cyan);
+    }
+
+    .school-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .filter-pill {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--pcb-border);
+      background: #0c1724;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      border-color: var(--signal-cyan);
+      color: var(--signal-cyan);
+      background: rgba(46, 230, 197, 0.14);
     }
 
     .leaderboard-list {
@@ -826,20 +993,23 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 2px;
     }
 
     .leaderboard-row {
       display: grid;
-      grid-template-columns: 30px 1fr auto auto;
+      grid-template-columns: 32px auto 1fr auto;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 7px 10px;
       border-radius: 8px;
       background: rgba(17, 34, 51, 0.55);
-      font-size: 13px;
+      font-size: 12.5px;
     }
 
-    .leaderboard-row.is-new {
+    .leaderboard-row.is-me {
       background: rgba(46, 230, 197, 0.14);
       border: 1px solid rgba(46, 230, 197, 0.45);
     }
@@ -851,10 +1021,16 @@
       color: var(--text-secondary);
       text-align: center;
     }
-
     .leaderboard-row:nth-child(1) .lb-rank { color: #ffd166; }
     .leaderboard-row:nth-child(2) .lb-rank { color: #d8e2ec; }
     .leaderboard-row:nth-child(3) .lb-rank { color: #e09f67; }
+
+    .lb-name-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
 
     .lb-name {
       font-weight: 700;
@@ -864,25 +1040,89 @@
       white-space: nowrap;
     }
 
-    .lb-time {
-      font-family: var(--font-mono);
-      font-weight: 800;
-      color: var(--signal-cyan);
-      font-variant-numeric: tabular-nums;
+    .lb-attempt-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
     }
 
-    .lb-avg {
+    .lb-score-col {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .lb-score {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--signal-cyan);
+    }
+
+    .lb-time {
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
+    }
+
+    /* 四校戰況卡片列 */
+    .school-rank-row {
+      display: grid;
+      grid-template-columns: 32px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: rgba(17, 34, 51, 0.55);
+      border: 1px solid rgba(30, 55, 79, 0.65);
+    }
+
+    .school-rank-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .school-rank-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .school-rank-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
     }
 
     .leaderboard-empty {
       text-align: center;
       font-size: 12px;
       color: var(--text-muted);
-      padding: 14px 0;
+      padding: 16px 0;
+    }
+
+    /* GAS 設定區 */
+    .gas-panel {
+      background: rgba(6, 11, 17, 0.78);
+      border: 1px solid var(--pcb-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gas-hint {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .gas-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .modal-actions {
@@ -893,90 +1133,26 @@
     }
 
     .modal-actions .action-btn {
-      padding: 11px 22px;
+      padding: 10px 20px;
       font-size: 14px;
     }
 
-    /* 響應式微調 */
     @media (max-width: 600px) {
-      body {
-        padding: 8px;
-        align-items: stretch;
-      }
-
-      .console-chassis {
-        padding: 16px 14px 16px;
-        gap: 12px;
-        border-radius: 16px;
-        justify-content: space-between;
-      }
-
-      .hud-header {
-        padding-bottom: 10px;
-      }
-
-      .exhibit-title {
-        font-size: 14px;
-      }
-
-      .hud-metrics {
-        width: 100%;
-        justify-content: space-between;
-        gap: 8px;
-      }
-
-      .metric-box {
-        flex: 1;
-        min-width: 0;
-        padding: 5px 10px;
-      }
-
-      .metric-value {
-        font-size: 19px;
-      }
-
-      .target-screen {
-        min-height: 142px;
-        padding: 14px;
-      }
-
-      .bus-traces {
-        height: 30px;
-      }
-
-      .switches-grid {
-        gap: 8px;
-      }
-
-      .bit-switch {
-        border-radius: 12px;
-        gap: 5px;
-      }
-
-      .key-cap {
-        display: none;
-      }
-
-      .rule-chips {
-        grid-template-columns: 1fr;
-      }
-
-      .control-footer {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .assist-group,
-      .footer-actions {
-        justify-content: space-between;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.01ms !important;
-        animation-duration: 0.01ms !important;
-      }
+      body { padding: 8px; align-items: stretch; }
+      .console-chassis { padding: 14px 12px; gap: 10px; border-radius: 16px; }
+      .exhibit-title { font-size: 14px; }
+      .hud-metrics { width: 100%; justify-content: space-between; gap: 6px; }
+      .metric-box { flex: 1; min-width: 0; padding: 4px 8px; }
+      .metric-value { font-size: 18px; }
+      .target-screen { min-height: 136px; padding: 12px; }
+      .bus-traces { height: 28px; }
+      .switches-grid { gap: 8px; }
+      .bit-switch { border-radius: 12px; gap: 4px; }
+      .key-cap { display: none; }
+      .school-selector { grid-template-columns: repeat(2, 1fr); }
+      .result-grid { grid-template-columns: 1fr; }
+      .control-footer { flex-direction: column; align-items: stretch; }
+      .assist-group, .footer-actions { justify-content: space-between; }
     }
   </style>
 </head>
@@ -990,7 +1166,13 @@
     <!-- 頂部 HUD -->
     <header class="hud-header">
       <div class="exhibit-brand">
-        <span class="exhibit-tag">NMNS · WORLD OF SEMICONDUCTORS</span>
+        <div class="exhibit-tag-row">
+          <span class="exhibit-tag">NMNS · SEMICONDUCTOR 4-SCHOOL CUP</span>
+          <button type="button" class="player-pill" id="playerPillBtn" title="點擊切換學校或姓名">
+            <span class="school-tag" id="hudSchoolTag" data-school="萬芳高中">萬芳高中</span>
+            <span id="hudPlayerName">尚未設定選手</span>
+          </button>
+        </div>
         <h1 class="exhibit-title">4-Bit 二進位計算速度挑戰</h1>
       </div>
 
@@ -1003,6 +1185,10 @@
           <span class="metric-label">碼錶計時</span>
           <span class="metric-value" id="timerDisplay">0.00s</span>
         </div>
+        <button type="button" class="sync-badge" id="gasSettingBtn" title="設定 Google Apps Script 即時排名連線">
+          <span class="sync-dot"></span>
+          <span id="syncLabel">本機模式</span>
+        </button>
         <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="切換音效" title="切換音效">
           🔊
         </button>
@@ -1020,30 +1206,24 @@
         <div class="target-number" id="targetNumber">--</div>
       </div>
 
-      <!-- 動態 PCB 銅箔走線（對應 4 個位元） -->
-      <svg class="bus-traces" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true">
-        <!-- Bit 8 -->
-        <path class="bus-path" id="trace-0" d="M 50 44 L 50 24 L 164 24 L 164 0" />
-        <circle class="bus-via" id="via-0" cx="50" cy="24" r="3.5" />
-        <!-- Bit 4 -->
-        <path class="bus-path" id="trace-1" d="M 150 44 L 150 16 L 188 16 L 188 0" />
-        <circle class="bus-via" id="via-1" cx="150" cy="16" r="3.5" />
-        <!-- Bit 2 -->
-        <path class="bus-path" id="trace-2" d="M 250 44 L 250 16 L 212 16 L 212 0" />
-        <circle class="bus-via" id="via-2" cx="250" cy="16" r="3.5" />
-        <!-- Bit 1 -->
-        <path class="bus-path" id="trace-3" d="M 350 44 L 350 24 L 236 24 L 236 0" />
-        <circle class="bus-via" id="via-3" cx="350" cy="24" r="3.5" />
+      <svg class="bus-traces" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+        <path class="bus-path" id="trace-0" d="M 50 40 L 50 22 L 164 22 L 164 0" />
+        <circle class="bus-via" id="via-0" cx="50" cy="22" r="3.5" />
+        <path class="bus-path" id="trace-1" d="M 150 40 L 150 14 L 188 14 L 188 0" />
+        <circle class="bus-via" id="via-1" cx="150" cy="14" r="3.5" />
+        <path class="bus-path" id="trace-2" d="M 250 40 L 250 14 L 212 14 L 212 0" />
+        <circle class="bus-via" id="via-2" cx="250" cy="14" r="3.5" />
+        <path class="bus-path" id="trace-3" d="M 350 40 L 350 22 L 236 22 L 236 0" />
+        <circle class="bus-via" id="via-3" cx="350" cy="22" r="3.5" />
       </svg>
 
-      <!-- 4 個實體帶燈開關 -->
       <div class="switches-grid" role="group" aria-label="4位元二進位開關">
         <div class="bit-column">
           <div class="bit-weight-header">
             <span class="weight-num">8</span>
             <span class="weight-pow">2³</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="0" data-weight="8" aria-pressed="false" aria-label="位元 8，目前 0，快捷鍵 Q" disabled>
+          <button type="button" class="bit-switch" data-bit="0" data-weight="8" aria-pressed="false" disabled>
             <span class="switch-led"></span>
             <span class="switch-state-val">0</span>
             <span class="switch-status-text">OFF</span>
@@ -1056,7 +1236,7 @@
             <span class="weight-num">4</span>
             <span class="weight-pow">2²</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="1" data-weight="4" aria-pressed="false" aria-label="位元 4，目前 0，快捷鍵 W" disabled>
+          <button type="button" class="bit-switch" data-bit="1" data-weight="4" aria-pressed="false" disabled>
             <span class="switch-led"></span>
             <span class="switch-state-val">0</span>
             <span class="switch-status-text">OFF</span>
@@ -1069,7 +1249,7 @@
             <span class="weight-num">2</span>
             <span class="weight-pow">2¹</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="2" data-weight="2" aria-pressed="false" aria-label="位元 2，目前 0，快捷鍵 E" disabled>
+          <button type="button" class="bit-switch" data-bit="2" data-weight="2" aria-pressed="false" disabled>
             <span class="switch-led"></span>
             <span class="switch-state-val">0</span>
             <span class="switch-status-text">OFF</span>
@@ -1082,7 +1262,7 @@
             <span class="weight-num">1</span>
             <span class="weight-pow">2⁰</span>
           </div>
-          <button type="button" class="bit-switch" data-bit="3" data-weight="1" aria-pressed="false" aria-label="位元 1，目前 0，快捷鍵 R" disabled>
+          <button type="button" class="bit-switch" data-bit="3" data-weight="1" aria-pressed="false" disabled>
             <span class="switch-led"></span>
             <span class="switch-state-val">0</span>
             <span class="switch-status-text">OFF</span>
@@ -1104,41 +1284,45 @@
       </div>
 
       <div class="footer-actions">
-        <button type="button" class="action-btn gold" id="openLeaderboardBtn">🏆 排行榜</button>
+        <button type="button" class="action-btn gold" id="openLeaderboardBtn">🏆 即時排名</button>
         <button type="button" class="action-btn" id="restartMidBtn">↺ 重新挑戰</button>
       </div>
     </footer>
 
-    <!-- 開始 / 結算 / 排行榜覆蓋層 -->
+    <!-- 開始 / 結算 / 排行榜 / GAS設定 覆蓋層 -->
     <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-eyebrow" id="modalEyebrow">SEMICONDUCTOR EXHIBIT CHALLENGE</span>
-          <h2 class="modal-title" id="modalTitle">4-Bit 十進位轉二進位速度賽</h2>
+          <span class="modal-eyebrow" id="modalEyebrow">FOUR-SCHOOL BINARY SPEED CUP</span>
+          <h2 class="modal-title" id="modalTitle">4-Bit 二進位計算速度挑戰</h2>
           <p class="modal-desc" id="modalDesc">
-            切換下方 8、4、2、1 四顆位元開關，使加總等於畫面的十進位目標值。無須按確認鍵，答對瞬間立即自動跳下一題！
+            選擇學校並輸入姓名，完成 10 題即自動計分並同步至四校即時排行榜（計分公式：15000 ÷ (15 + 秒數)）。
           </p>
         </div>
 
-        <!-- 開始模式規則卡 -->
-        <div class="rule-chips" id="startRuleChips">
-          <div class="rule-chip">
-            <strong>10 題連發</strong>
-            <span>1–15 連續不重複</span>
-          </div>
-          <div class="rule-chip">
-            <strong>即時判定</strong>
-            <span>相符即秒跳下題</span>
-          </div>
-          <div class="rule-chip">
-            <strong>Q W E R</strong>
-            <span>支援鍵盤極限手速</span>
-          </div>
+        <!-- 選手學校與姓名設定（開始畫面用） -->
+        <div class="profile-box" id="profileBox">
+          <span class="field-label">1. 選擇所屬學校</span>
+          <div class="school-selector" id="schoolSelector"></div>
+          <span class="field-label">2. 輸入姓名或暱稱（同一位將自動累計第幾次挑戰與最高得分）</span>
+          <input
+            type="text"
+            class="text-input"
+            id="playerNameInput"
+            maxlength="20"
+            placeholder="例如：208 王小明"
+            autocomplete="off"
+          />
+          <div class="form-error" id="profileError"></div>
         </div>
 
         <!-- 結算成績卡 -->
         <div class="result-grid" id="resultGrid" style="display: none;">
           <div class="result-stat highlight">
+            <div class="result-stat-label" id="resScoreLabel">本次得分</div>
+            <div class="result-stat-val" id="resScoreVal">0 分</div>
+          </div>
+          <div class="result-stat">
             <div class="result-stat-label">總花費時間</div>
             <div class="result-stat-val" id="resTotalTime">0.00s</div>
           </div>
@@ -1148,26 +1332,46 @@
           </div>
         </div>
 
-        <!-- 登錄排行榜表單 -->
-        <form class="record-form" id="recordForm" style="display: none;">
+        <!-- 同一位玩家的最高分與歷次紀錄 -->
+        <div class="personal-summary" id="personalSummary" style="display: none;">
+          <div class="personal-best-line" id="personalBestLine"></div>
+          <div class="history-chips" id="historyChips"></div>
+        </div>
+
+        <div class="upload-status" id="uploadStatus" style="display: none;"></div>
+
+        <!-- GAS 連線設定面板 -->
+        <div class="gas-panel" id="gasPanel" style="display: none;">
+          <span class="field-label">Google Apps Script Web App 部署網址（以 /exec 結尾）</span>
           <input
-            type="text"
-            class="record-input"
-            id="nicknameInput"
-            maxlength="16"
-            placeholder="恭喜進入 Top 5！輸入暱稱登錄榜單..."
+            type="url"
+            class="text-input"
+            id="gasUrlInput"
+            placeholder="https://script.google.com/macros/s/.../exec"
             autocomplete="off"
           />
-          <button type="submit" class="action-btn primary">寫入榜單</button>
-        </form>
-        <p class="record-notice" id="recordNotice" style="display: none;"></p>
-
-        <!-- 本地端 Top 5 排行榜 -->
-        <div class="leaderboard-box">
-          <div class="leaderboard-head">
-            <span>⚡ 計算速度排行榜（TOP 5）</span>
-            <button type="button" class="clear-btn" id="clearBoardBtn">清除紀錄</button>
+          <p class="gas-hint">
+            將 <code>apps/binary-speed-challenge-gas.gs</code> 貼進 Google 試算表的 Apps Script、執行 <code>setupSheets</code> 並部署為「所有人可存取」的網頁應用程式後，把網址貼在此處即可啟用四校即時雲端排名。留空則使用本機儲存模式。
+          </p>
+          <div class="gas-actions">
+            <button type="button" class="action-btn primary" id="saveGasBtn">儲存並測試連線</button>
+            <button type="button" class="action-btn gold" id="copyShareLinkBtn">📋 複製四校連線網址</button>
+            <button type="button" class="action-btn" id="clearGasBtn">切換回本機模式</button>
           </div>
+          <div class="upload-status" id="gasTestStatus" style="text-align: left;"></div>
+        </div>
+
+        <!-- 即時排行榜區 -->
+        <div class="leaderboard-box" id="leaderboardBox">
+          <div class="lb-toolbar">
+            <div class="lb-tabs" role="tablist">
+              <button type="button" class="lb-tab active" data-tab="players">🏆 個人即時排行</button>
+              <button type="button" class="lb-tab" data-tab="schools">🏫 四校即時戰況</button>
+            </div>
+            <button type="button" class="action-btn" id="refreshBoardBtn" style="padding: 4px 10px; font-size: 12px;">↻ 更新</button>
+          </div>
+
+          <div class="school-filters" id="schoolFilters"></div>
           <ol class="leaderboard-list" id="leaderboardList"></ol>
         </div>
 
@@ -1183,21 +1387,27 @@
     (() => {
       'use strict';
 
-      // ===== 遊戲常數與設定 =====
+      // ===== 預設 GAS 部署網址（部署後可直接填在這裡，四校打開即自動連線） =====
+      const DEFAULT_GAS_URL = '';
+
+      // ===== 遊戲與四校常數 =====
+      const SCHOOLS = ['萬芳高中', '竹崎高中', '竹北實中', '三民高中'];
       const TOTAL_QUESTIONS = 10;
       const WEIGHTS = [8, 4, 2, 1];
-      const KEY_TO_BIT = {
-        KeyQ: 0,
-        KeyW: 1,
-        KeyE: 2,
-        KeyR: 3
-      };
-      const STORAGE_KEY = 'nmns_4bit_binary_leaderboard_v1';
-      const MAX_LEADERBOARD = 5;
+      const KEY_TO_BIT = { KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 };
+
+      const PROFILE_KEY = 'nmns_4bit_profile_v2';
+      const LOCAL_ATTEMPTS_KEY = 'nmns_4bit_local_attempts_v2';
+      const GAS_URL_KEY = 'nmns_4bit_gas_url_v2';
 
       // ===== DOM 參照 =====
+      const hudSchoolTagEl = document.getElementById('hudSchoolTag');
+      const hudPlayerNameEl = document.getElementById('hudPlayerName');
+      const playerPillBtn = document.getElementById('playerPillBtn');
       const questionCounterEl = document.getElementById('questionCounter');
       const timerDisplayEl = document.getElementById('timerDisplay');
+      const gasSettingBtn = document.getElementById('gasSettingBtn');
+      const syncLabelEl = document.getElementById('syncLabel');
       const soundToggleBtn = document.getElementById('soundToggleBtn');
       const progressStripEl = document.getElementById('progressStrip');
       const targetScreenEl = document.getElementById('targetScreen');
@@ -1215,22 +1425,43 @@
       const modalEyebrowEl = document.getElementById('modalEyebrow');
       const modalTitleEl = document.getElementById('modalTitle');
       const modalDescEl = document.getElementById('modalDesc');
-      const startRuleChipsEl = document.getElementById('startRuleChips');
+
+      const profileBoxEl = document.getElementById('profileBox');
+      const schoolSelectorEl = document.getElementById('schoolSelector');
+      const playerNameInputEl = document.getElementById('playerNameInput');
+      const profileErrorEl = document.getElementById('profileError');
+
       const resultGridEl = document.getElementById('resultGrid');
+      const resScoreLabelEl = document.getElementById('resScoreLabel');
+      const resScoreValEl = document.getElementById('resScoreVal');
       const resTotalTimeEl = document.getElementById('resTotalTime');
       const resAvgTimeEl = document.getElementById('resAvgTime');
-      const recordFormEl = document.getElementById('recordForm');
-      const nicknameInputEl = document.getElementById('nicknameInput');
-      const recordNoticeEl = document.getElementById('recordNotice');
+      const personalSummaryEl = document.getElementById('personalSummary');
+      const personalBestLineEl = document.getElementById('personalBestLine');
+      const historyChipsEl = document.getElementById('historyChips');
+      const uploadStatusEl = document.getElementById('uploadStatus');
+
+      const gasPanelEl = document.getElementById('gasPanel');
+      const gasUrlInputEl = document.getElementById('gasUrlInput');
+      const saveGasBtn = document.getElementById('saveGasBtn');
+      const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
+      const clearGasBtn = document.getElementById('clearGasBtn');
+      const gasTestStatusEl = document.getElementById('gasTestStatus');
+
+      const leaderboardBoxEl = document.getElementById('leaderboardBox');
+      const lbTabButtons = Array.from(document.querySelectorAll('.lb-tab'));
+      const schoolFiltersEl = document.getElementById('schoolFilters');
       const leaderboardListEl = document.getElementById('leaderboardList');
-      const clearBoardBtn = document.getElementById('clearBoardBtn');
+      const refreshBoardBtn = document.getElementById('refreshBoardBtn');
+
       const primaryModalBtn = document.getElementById('primaryModalBtn');
       const closeModalBtn = document.getElementById('closeModalBtn');
 
       // ===== 遊戲狀態 =====
       const state = {
         phase: 'idle', // 'idle' | 'playing' | 'finished'
-        questionIndex: 0, // 0..9
+        modalMode: 'start', // 'start' | 'result' | 'leaderboard' | 'gas'
+        questionIndex: 0,
         targetValue: 0,
         lastTargetValue: 0,
         bits: [0, 0, 0, 0],
@@ -1238,18 +1469,26 @@
         elapsedMs: 0,
         rafId: null,
         flashTimerId: null,
+        pollTimerId: null,
         soundEnabled: true,
         assistEnabled: false,
-        pendingScoreMs: null,
-        highlightedRecordId: null
+        school: SCHOOLS[0],
+        playerName: '',
+        gasUrl: '',
+        activeTab: 'players', // 'players' | 'schools'
+        schoolFilter: 'ALL',
+        boardData: {
+          leaderboard: [],
+          schoolStats: [],
+          me: null,
+          totalPlayers: 0,
+          totalAttempts: 0
+        }
       };
 
-      // ===== Web Audio API 合成音效引擎 =====
+      // ===== Web Audio API 音效引擎 =====
       class SoundEngine {
-        constructor() {
-          this.ctx = null;
-        }
-
+        constructor() { this.ctx = null; }
         ensureContext() {
           if (!state.soundEnabled) return null;
           if (!this.ctx) {
@@ -1257,80 +1496,58 @@
             if (!AudioCtx) return null;
             this.ctx = new AudioCtx();
           }
-          if (this.ctx.state === 'suspended') {
-            this.ctx.resume().catch(() => {});
-          }
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
           return this.ctx;
         }
-
-        // 開關切換音效：1 為清脆高音，0 為微動回彈低音
         playToggle(isOn) {
           const ctx = this.ensureContext();
           if (!ctx) return;
-
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-
           osc.type = isOn ? 'triangle' : 'sine';
           osc.frequency.setValueAtTime(isOn ? 620 : 340, now);
           osc.frequency.exponentialRampToValueAtTime(isOn ? 920 : 210, now + 0.045);
-
           gain.gain.setValueAtTime(0.001, now);
           gain.gain.linearRampToValueAtTime(0.14, now + 0.005);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now);
           osc.stop(now + 0.06);
         }
-
-        // 單題答對清脆雙音
         playMatch() {
           const ctx = this.ensureContext();
           if (!ctx) return;
-
           const now = ctx.currentTime;
-          const notes = [880, 1318.51]; // A5 -> E6
-          notes.forEach((freq, idx) => {
+          [880, 1318.51].forEach((freq, idx) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             const t = now + idx * 0.045;
-
             osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, t);
-
             gain.gain.setValueAtTime(0.001, t);
             gain.gain.linearRampToValueAtTime(0.16, t + 0.008);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(t);
             osc.stop(t + 0.15);
           });
         }
-
-        // 全部 10 題通關和弦
         playFinish() {
           const ctx = this.ensureContext();
           if (!ctx) return;
-
           const now = ctx.currentTime;
-          const chord = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
-          chord.forEach((freq, idx) => {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             const t = now + idx * 0.07;
-
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(freq, t);
-
             gain.gain.setValueAtTime(0.001, t);
             gain.gain.linearRampToValueAtTime(0.16, t + 0.012);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(t);
@@ -1338,88 +1555,26 @@
           });
         }
       }
-
       const sound = new SoundEngine();
 
-      // ===== 排行榜 localStorage 管理 =====
-      function loadLeaderboard() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return [];
-          const parsed = JSON.parse(raw);
-          if (!Array.isArray(parsed)) return [];
-          return parsed
-            .filter(item => item && typeof item.timeMs === 'number' && typeof item.name === 'string')
-            .sort((a, b) => a.timeMs - b.timeMs)
-            .slice(0, MAX_LEADERBOARD);
-        } catch {
-          return [];
-        }
+      // ===== 共用計算與工具 =====
+      function computeScore(timeMs) {
+        const sec = Math.max(0.5, Number(timeMs) / 1000);
+        return Math.max(100, Math.round(15000 / (15 + sec)));
       }
 
-      function saveLeaderboard(entries) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_LEADERBOARD)));
-        } catch {
-          // 忽略無痕模式或配額限制錯誤
-        }
-      }
-
-      function qualifiesForLeaderboard(timeMs) {
-        const board = loadLeaderboard();
-        if (board.length < MAX_LEADERBOARD) return true;
-        return timeMs < board[board.length - 1].timeMs;
-      }
-
-      function renderLeaderboard() {
-        const board = loadLeaderboard();
-        leaderboardListEl.innerHTML = '';
-
-        if (board.length === 0) {
-          const empty = document.createElement('li');
-          empty.className = 'leaderboard-empty';
-          empty.textContent = '尚無挑戰紀錄，快來寫下第一筆最速傳說！';
-          leaderboardListEl.appendChild(empty);
-          return;
-        }
-
-        board.forEach((entry, idx) => {
-          const li = document.createElement('li');
-          li.className = 'leaderboard-row';
-          if (state.highlightedRecordId && entry.id === state.highlightedRecordId) {
-            li.classList.add('is-new');
-          }
-
-          const rank = document.createElement('span');
-          rank.className = 'lb-rank';
-          rank.textContent = `#${idx + 1}`;
-
-          const name = document.createElement('span');
-          name.className = 'lb-name';
-          name.textContent = entry.name;
-
-          const time = document.createElement('span');
-          time.className = 'lb-time';
-          time.textContent = formatSec(entry.timeMs);
-
-          const avg = document.createElement('span');
-          avg.className = 'lb-avg';
-          avg.textContent = `(${formatSec(entry.timeMs / TOTAL_QUESTIONS)}/題)`;
-
-          li.append(rank, name, time, avg);
-          leaderboardListEl.appendChild(li);
-        });
-      }
-
-      // ===== 工具函式 =====
       function formatSec(ms) {
         return `${(ms / 1000).toFixed(2)}s`;
+      }
+
+      function makePlayerKey(school, name) {
+        return `${school}::${String(name || '').trim().toLowerCase()}`;
       }
 
       function pickNextTarget(previous) {
         let next = previous;
         while (next === previous) {
-          next = Math.floor(Math.random() * 15) + 1; // 1..15
+          next = Math.floor(Math.random() * 15) + 1;
         }
         return next;
       }
@@ -1432,7 +1587,385 @@
         return sum;
       }
 
-      // ===== 畫面渲染 =====
+      // ===== 選手與 GAS 設定儲存 =====
+      function loadProfile() {
+        try {
+          const raw = localStorage.getItem(PROFILE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (SCHOOLS.includes(p.school)) state.school = p.school;
+            if (typeof p.playerName === 'string') state.playerName = p.playerName.trim();
+          }
+        } catch {}
+      }
+
+      function saveProfile() {
+        try {
+          localStorage.setItem(PROFILE_KEY, JSON.stringify({
+            school: state.school,
+            playerName: state.playerName
+          }));
+        } catch {}
+        updateHudProfile();
+      }
+
+      function loadGasUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const urlFromQuery = (params.get('gas') || '').trim();
+        if (urlFromQuery && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(urlFromQuery)) {
+          state.gasUrl = urlFromQuery;
+          try { localStorage.setItem(GAS_URL_KEY, urlFromQuery); } catch {}
+        } else {
+          try {
+            const saved = (localStorage.getItem(GAS_URL_KEY) || '').trim();
+            state.gasUrl = saved || DEFAULT_GAS_URL;
+          } catch {
+            state.gasUrl = DEFAULT_GAS_URL;
+          }
+        }
+        updateSyncBadge();
+      }
+
+      function updateSyncBadge() {
+        const isOnline = Boolean(state.gasUrl);
+        gasSettingBtn.classList.toggle('online', isOnline);
+        syncLabelEl.textContent = isOnline ? '雲端同步' : '本機模式';
+      }
+
+      function updateHudProfile() {
+        hudSchoolTagEl.textContent = state.school;
+        hudSchoolTagEl.setAttribute('data-school', state.school);
+        hudPlayerNameEl.textContent = state.playerName || '點擊設定姓名';
+      }
+
+      // ===== 本機降級資料彙整（與 GAS 結構一致） =====
+      function loadLocalAttempts() {
+        try {
+          const raw = localStorage.getItem(LOCAL_ATTEMPTS_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveLocalAttempts(list) {
+        try {
+          localStorage.setItem(LOCAL_ATTEMPTS_KEY, JSON.stringify(list));
+        } catch {}
+      }
+
+      function aggregateLocalAttempts(attempts, school, playerName) {
+        const playerMap = {};
+        attempts.forEach((a) => {
+          const key = makePlayerKey(a.school, a.playerName);
+          if (!playerMap[key]) {
+            playerMap[key] = {
+              key,
+              school: a.school,
+              playerName: a.playerName,
+              bestScore: -1,
+              bestTimeMs: Infinity,
+              bestAvgMs: Infinity,
+              bestAttemptNo: 1,
+              totalAttempts: 0,
+              history: []
+            };
+          }
+          const p = playerMap[key];
+          p.totalAttempts += 1;
+          p.history.push({
+            attemptNo: a.attemptNo,
+            score: a.score,
+            timeMs: a.timeMs,
+            assistUsed: a.assistUsed,
+            timestamp: a.timestamp
+          });
+          if (a.score > p.bestScore || (a.score === p.bestScore && a.timeMs < p.bestTimeMs)) {
+            p.bestScore = a.score;
+            p.bestTimeMs = a.timeMs;
+            p.bestAvgMs = a.avgMs;
+            p.bestAttemptNo = a.attemptNo;
+          }
+        });
+
+        const players = Object.values(playerMap);
+        players.sort((a, b) => {
+          if (b.bestScore !== a.bestScore) return b.bestScore - a.bestScore;
+          if (a.bestTimeMs !== b.bestTimeMs) return a.bestTimeMs - b.bestTimeMs;
+          return a.bestAttemptNo - b.bestAttemptNo;
+        });
+        players.forEach((p, idx) => { p.rank = idx + 1; });
+
+        const schoolMap = {};
+        SCHOOLS.forEach((s) => {
+          schoolMap[s] = {
+            school: s,
+            playerCount: 0,
+            totalAttempts: 0,
+            sumBestScore: 0,
+            avgBestScore: 0,
+            topScore: 0,
+            topPlayer: '',
+            topAttemptNo: 0
+          };
+        });
+
+        players.forEach((p) => {
+          const st = schoolMap[p.school];
+          if (!st) return;
+          st.playerCount += 1;
+          st.totalAttempts += p.totalAttempts;
+          st.sumBestScore += p.bestScore;
+          if (p.bestScore > st.topScore) {
+            st.topScore = p.bestScore;
+            st.topPlayer = p.playerName;
+            st.topAttemptNo = p.bestAttemptNo;
+          }
+        });
+
+        const schoolStats = SCHOOLS.map((s) => {
+          const st = schoolMap[s];
+          st.avgBestScore = st.playerCount > 0 ? Math.round(st.sumBestScore / st.playerCount) : 0;
+          return st;
+        });
+        schoolStats.sort((a, b) => {
+          if (b.avgBestScore !== a.avgBestScore) return b.avgBestScore - a.avgBestScore;
+          if (b.topScore !== a.topScore) return b.topScore - a.topScore;
+          return b.playerCount - a.playerCount;
+        });
+        schoolStats.forEach((st, idx) => { st.rank = idx + 1; });
+
+        const meKey = school && playerName ? makePlayerKey(school, playerName) : '';
+        const me = meKey ? (playerMap[meKey] || null) : null;
+
+        return {
+          ok: true,
+          totalPlayers: players.length,
+          totalAttempts: attempts.length,
+          schoolStats,
+          leaderboard: players,
+          me
+        };
+      }
+
+      // ===== 雲端 GAS / 本機 API 封裝 =====
+      async function fetchRankings() {
+        if (!state.gasUrl) {
+          const localData = aggregateLocalAttempts(loadLocalAttempts(), state.school, state.playerName);
+          state.boardData = localData;
+          renderLeaderboard();
+          return localData;
+        }
+
+        const params = new URLSearchParams();
+        if (state.school) params.set('school', state.school);
+        if (state.playerName) params.set('name', state.playerName);
+        const url = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}${params.toString()}`;
+
+        const res = await fetch(url, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '讀取排行榜失敗');
+        state.boardData = data;
+        renderLeaderboard();
+        return data;
+      }
+
+      async function submitAttempt(timeMs) {
+        const avgMs = Math.round(timeMs / TOTAL_QUESTIONS);
+        const score = computeScore(timeMs);
+
+        if (!state.gasUrl) {
+          const attempts = loadLocalAttempts();
+          const key = makePlayerKey(state.school, state.playerName);
+          const count = attempts.filter((a) => makePlayerKey(a.school, a.playerName) === key).length;
+          const attemptNo = count + 1;
+          const entry = {
+            attemptId: `local-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            school: state.school,
+            playerName: state.playerName,
+            attemptNo,
+            score,
+            timeMs: Math.round(timeMs),
+            avgMs,
+            assistUsed: state.assistEnabled
+          };
+          attempts.push(entry);
+          saveLocalAttempts(attempts);
+          const summary = aggregateLocalAttempts(attempts, state.school, state.playerName);
+          state.boardData = summary;
+          return {
+            ok: true,
+            attempt: { ...entry, isNewBest: summary.me ? summary.me.bestAttemptNo === attemptNo : true },
+            ...summary
+          };
+        }
+
+        const res = await fetch(state.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            school: state.school,
+            playerName: state.playerName,
+            timeMs: Math.round(timeMs),
+            avgMs,
+            assistUsed: state.assistEnabled
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '上傳成績失敗');
+        state.boardData = data;
+        return data;
+      }
+
+      // ===== 排行榜與個人紀錄渲染 =====
+      function renderSchoolSelectors() {
+        schoolSelectorEl.innerHTML = '';
+        SCHOOLS.forEach((s) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `school-option${state.school === s ? ' selected' : ''}`;
+          btn.textContent = s;
+          btn.addEventListener('click', () => {
+            state.school = s;
+            renderSchoolSelectors();
+            saveProfile();
+          });
+          schoolSelectorEl.appendChild(btn);
+        });
+      }
+
+      function renderSchoolFilters() {
+        schoolFiltersEl.innerHTML = '';
+        if (state.activeTab !== 'players') {
+          schoolFiltersEl.style.display = 'none';
+          return;
+        }
+        schoolFiltersEl.style.display = 'flex';
+        const options = ['ALL', ...SCHOOLS];
+        options.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `filter-pill${state.schoolFilter === opt ? ' active' : ''}`;
+          btn.textContent = opt === 'ALL' ? '全部四校' : opt;
+          btn.addEventListener('click', () => {
+            state.schoolFilter = opt;
+            renderSchoolFilters();
+            renderLeaderboard();
+          });
+          schoolFiltersEl.appendChild(btn);
+        });
+      }
+
+      function renderPersonalSummary(me, latestAttempt) {
+        if (!me) {
+          personalSummaryEl.style.display = 'none';
+          return;
+        }
+        personalSummaryEl.style.display = 'flex';
+        const isNewBest = latestAttempt && latestAttempt.isNewBest;
+        personalBestLineEl.innerHTML = `
+          <span>
+            <span class="school-tag" data-school="${me.school}">${me.school}</span>
+            <strong>${escapeHtml(me.playerName)}</strong>
+            ・第 <strong>${me.totalAttempts}</strong> 次挑戰${isNewBest ? ' 🔥 刷新個人最高！' : ''}
+          </span>
+          <span>
+            最高得分 <strong>${me.bestScore} 分</strong>（第 <strong>${me.bestAttemptNo}</strong> 次締造）
+          </span>
+        `;
+
+        historyChipsEl.innerHTML = '';
+        const history = Array.isArray(me.history) ? me.history : [];
+        // 顯示最近 8 次，確保最高分那次一定清楚標註
+        const recent = history.slice(-8);
+        recent.forEach((item) => {
+          const chip = document.createElement('span');
+          const isBest = item.attemptNo === me.bestAttemptNo;
+          chip.className = `history-chip${isBest ? ' is-best' : ''}`;
+          chip.textContent = `第${item.attemptNo}次: ${item.score}分${isBest ? ' ★最高' : ''}`;
+          historyChipsEl.appendChild(chip);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderLeaderboard() {
+        renderSchoolFilters();
+        leaderboardListEl.innerHTML = '';
+
+        if (state.activeTab === 'schools') {
+          const stats = state.boardData.schoolStats || [];
+          if (stats.length === 0) {
+            leaderboardListEl.innerHTML = '<li class="leaderboard-empty">尚無四校統計紀錄，快開始第一場挑戰！</li>';
+            return;
+          }
+          stats.forEach((st, idx) => {
+            const li = document.createElement('li');
+            li.className = 'school-rank-row';
+            const topInfo = st.topPlayer
+              ? `王牌：${escapeHtml(st.topPlayer)} ${st.topScore}分（第${st.topAttemptNo}次）`
+              : '尚無挑戰者';
+            li.innerHTML = `
+              <span class="lb-rank">#${idx + 1}</span>
+              <div class="school-rank-info">
+                <div class="school-rank-top">
+                  <span class="school-tag" data-school="${st.school}">${st.school}</span>
+                  <span class="school-rank-sub">${st.playerCount} 人參賽 · 共 ${st.totalAttempts} 次挑戰</span>
+                </div>
+                <div class="school-rank-sub">${topInfo}</div>
+              </div>
+              <div class="lb-score-col">
+                <span class="lb-score">${st.avgBestScore} 分</span>
+                <span class="lb-time">校平均最高</span>
+              </div>
+            `;
+            leaderboardListEl.appendChild(li);
+          });
+          return;
+        }
+
+        const allPlayers = state.boardData.leaderboard || [];
+        const filtered = state.schoolFilter === 'ALL'
+          ? allPlayers
+          : allPlayers.filter((p) => p.school === state.schoolFilter);
+
+        if (filtered.length === 0) {
+          leaderboardListEl.innerHTML = '<li class="leaderboard-empty">目前此分類尚無挑戰紀錄，快來搶下第一名！</li>';
+          return;
+        }
+
+        const meKey = makePlayerKey(state.school, state.playerName);
+        filtered.slice(0, 30).forEach((p, idx) => {
+          const li = document.createElement('li');
+          const isMe = state.playerName && makePlayerKey(p.school, p.playerName) === meKey;
+          li.className = `leaderboard-row${isMe ? ' is-me' : ''}`;
+          li.innerHTML = `
+            <span class="lb-rank">#${idx + 1}</span>
+            <span class="school-tag" data-school="${p.school}">${p.school}</span>
+            <div class="lb-name-col">
+              <span class="lb-name">${escapeHtml(p.playerName)}</span>
+              <span class="lb-attempt-meta">第 ${p.bestAttemptNo} 次最高得分（共 ${p.totalAttempts} 次）</span>
+            </div>
+            <div class="lb-score-col">
+              <span class="lb-score">${p.bestScore} 分</span>
+              <span class="lb-time">${formatSec(p.bestTimeMs)}</span>
+            </div>
+          `;
+          leaderboardListEl.appendChild(li);
+        });
+      }
+
+      // ===== 遊戲畫面渲染 =====
       function initProgressLeds() {
         progressStripEl.innerHTML = '';
         for (let i = 0; i < TOTAL_QUESTIONS; i++) {
@@ -1452,14 +1985,12 @@
             leds[i].classList.add('current');
           }
         }
-
         if (state.phase === 'idle') {
           questionCounterEl.textContent = `00 / ${TOTAL_QUESTIONS}`;
         } else if (state.phase === 'finished') {
           questionCounterEl.textContent = `${TOTAL_QUESTIONS} / ${TOTAL_QUESTIONS}`;
         } else {
-          const num = String(state.questionIndex + 1).padStart(2, '0');
-          questionCounterEl.textContent = `${num} / ${TOTAL_QUESTIONS}`;
+          questionCounterEl.textContent = `${String(state.questionIndex + 1).padStart(2, '0')} / ${TOTAL_QUESTIONS}`;
         }
       }
 
@@ -1470,10 +2001,8 @@
           const isOn = state.bits[i] === 1;
           btn.disabled = !isPlaying;
           btn.setAttribute('aria-pressed', String(isOn));
-          btn.setAttribute('aria-label', `位元 ${WEIGHTS[i]}，目前 ${isOn ? 1 : 0}`);
           btn.querySelector('.switch-state-val').textContent = isOn ? '1' : '0';
           btn.querySelector('.switch-status-text').textContent = isOn ? 'ON' : 'OFF';
-
           tracePaths[i].classList.toggle('active', isOn);
           traceVias[i].classList.toggle('active', isOn);
         }
@@ -1487,14 +2016,12 @@
           return;
         }
         assistReadoutEl.classList.remove('hidden-mode');
-        const sum = computeCurrentSum();
-        const binStr = state.bits.join('');
-        assistReadoutEl.textContent = `目前二進位 ${binStr} = ${sum}`;
+        assistReadoutEl.textContent = `目前二進位 ${state.bits.join('')} = ${computeCurrentSum()}`;
       }
 
       function triggerMatchFlash() {
         targetScreenEl.classList.remove('match-flash');
-        void targetScreenEl.offsetWidth; // 強制 reflow 讓連點也能重新觸發閃光
+        void targetScreenEl.offsetWidth;
         targetScreenEl.classList.add('match-flash');
         clearTimeout(state.flashTimerId);
         state.flashTimerId = setTimeout(() => {
@@ -1502,7 +2029,7 @@
         }, 180);
       }
 
-      // ===== 計時器迴圈 =====
+      // ===== 計時器與輪詢 =====
       function tickTimer() {
         if (state.phase !== 'playing') return;
         state.elapsedMs = performance.now() - state.startTime;
@@ -1518,6 +2045,23 @@
         timerDisplayEl.classList.remove('timer-active');
       }
 
+      function startPollingIfNeeded() {
+        stopPolling();
+        if (!state.gasUrl) return;
+        state.pollTimerId = setInterval(() => {
+          if (!overlayEl.classList.contains('hidden') && state.modalMode !== 'gas') {
+            fetchRankings().catch(() => {});
+          }
+        }, 15000);
+      }
+
+      function stopPolling() {
+        if (state.pollTimerId) {
+          clearInterval(state.pollTimerId);
+          state.pollTimerId = null;
+        }
+      }
+
       // ===== 核心遊戲流程 =====
       function resetBits() {
         state.bits[0] = 0;
@@ -1526,9 +2070,29 @@
         state.bits[3] = 0;
       }
 
+      function ensurePlayerProfile() {
+        const name = playerNameInputEl.value.trim();
+        if (!name) {
+          profileErrorEl.textContent = '請先輸入你的姓名或暱稱才能開始挑戰！';
+          playerNameInputEl.focus();
+          return false;
+        }
+        profileErrorEl.textContent = '';
+        state.playerName = name;
+        saveProfile();
+        return true;
+      }
+
       function startGame() {
+        if (state.modalMode === 'start' && !ensurePlayerProfile()) return;
+        if (!state.playerName) {
+          showStartModal();
+          return;
+        }
+
         sound.ensureContext();
         stopTimer();
+        stopPolling();
 
         state.phase = 'playing';
         state.questionIndex = 0;
@@ -1536,8 +2100,6 @@
         state.targetValue = pickNextTarget(0);
         state.lastTargetValue = state.targetValue;
         state.elapsedMs = 0;
-        state.pendingScoreMs = null;
-        state.highlightedRecordId = null;
         resetBits();
 
         targetNumberEl.textContent = String(state.targetValue);
@@ -1554,12 +2116,8 @@
 
       function toggleBit(bitIndex) {
         if (state.phase !== 'playing') return;
-
         state.bits[bitIndex] = state.bits[bitIndex] ? 0 : 1;
-        const currentSum = computeCurrentSum();
-
-        // 即時自動判定
-        if (currentSum === state.targetValue) {
+        if (computeCurrentSum() === state.targetValue) {
           handleQuestionMatched();
         } else {
           sound.playToggle(state.bits[bitIndex] === 1);
@@ -1569,30 +2127,25 @@
 
       function handleQuestionMatched() {
         triggerMatchFlash();
-
         if (state.questionIndex + 1 >= TOTAL_QUESTIONS) {
           finishGame();
           return;
         }
-
-        // 立刻跳下一題並歸零按鈕（不阻塞極限手速輸入）
         sound.playMatch();
         state.questionIndex += 1;
         state.targetValue = pickNextTarget(state.lastTargetValue);
         state.lastTargetValue = state.targetValue;
         resetBits();
-
         targetNumberEl.textContent = String(state.targetValue);
         updateProgressUI();
         updateSwitchesUI();
       }
 
-      function finishGame() {
+      async function finishGame() {
         const endTime = performance.now();
         state.elapsedMs = endTime - state.startTime;
         state.phase = 'finished';
         stopTimer();
-
         resetBits();
         timerDisplayEl.textContent = formatSec(state.elapsedMs);
         updateProgressUI();
@@ -1602,73 +2155,128 @@
         showResultModal(state.elapsedMs);
       }
 
-      // ===== 覆蓋層視窗模式 =====
+      // ===== 覆蓋層模式切換 =====
       function showStartModal() {
-        modalEyebrowEl.textContent = 'SEMICONDUCTOR EXHIBIT CHALLENGE';
-        modalTitleEl.textContent = '4-Bit 十進位轉二進位速度賽';
-        modalDescEl.textContent = '切換下方 8、4、2、1 四顆位元開關，使加總等於畫面的十進位目標值。無須按確認鍵，答對瞬間立即自動跳下一題！';
-        startRuleChipsEl.style.display = 'grid';
+        state.modalMode = 'start';
+        modalEyebrowEl.textContent = 'FOUR-SCHOOL BINARY SPEED CUP';
+        modalTitleEl.textContent = '4-Bit 二進位計算速度挑戰';
+        modalDescEl.textContent = '選擇學校並輸入姓名，完成 10 題即自動計分並即時更新四校排名（萬芳高中／竹崎高中／竹北實中／三民高中）。';
+
+        profileBoxEl.style.display = 'flex';
         resultGridEl.style.display = 'none';
-        recordFormEl.style.display = 'none';
-        recordNoticeEl.style.display = 'none';
+        personalSummaryEl.style.display = 'none';
+        uploadStatusEl.style.display = 'none';
+        gasPanelEl.style.display = 'none';
+        leaderboardBoxEl.style.display = 'flex';
+
+        playerNameInputEl.value = state.playerName;
+        profileErrorEl.textContent = '';
+        renderSchoolSelectors();
+
+        primaryModalBtn.style.display = 'inline-flex';
         primaryModalBtn.textContent = '開始挑戰（Space）';
         closeModalBtn.style.display = 'none';
 
-        renderLeaderboard();
         overlayEl.classList.remove('hidden');
+        fetchRankings().catch(() => {});
+        startPollingIfNeeded();
       }
 
-      function showLeaderboardModal() {
-        modalEyebrowEl.textContent = 'LOCAL HALL OF FAME';
-        modalTitleEl.textContent = '計算速度排行榜';
-        modalDescEl.textContent = '挑戰完成 10 題總耗時最短的前 5 名玩家紀錄（儲存在本機瀏覽器）。';
-        startRuleChipsEl.style.display = 'none';
-        resultGridEl.style.display = 'none';
-        recordFormEl.style.display = 'none';
-        recordNoticeEl.style.display = 'none';
-        primaryModalBtn.textContent = state.phase === 'playing' ? '重新開始挑戰' : '開始挑戰（Space）';
-        closeModalBtn.style.display = state.phase === 'playing' ? 'inline-flex' : 'none';
-
-        renderLeaderboard();
-        overlayEl.classList.remove('hidden');
-      }
-
-      function showResultModal(totalMs) {
+      async function showResultModal(totalMs) {
+        state.modalMode = 'result';
+        const score = computeScore(totalMs);
         const avgMs = totalMs / TOTAL_QUESTIONS;
-        state.pendingScoreMs = totalMs;
 
         modalEyebrowEl.textContent = 'CHALLENGE COMPLETE';
         modalTitleEl.textContent = '10 題計算完成！';
-        modalDescEl.textContent = '已記錄本次反應速度，看看你是否成功刷新展區榜單！';
-        startRuleChipsEl.style.display = 'none';
+        modalDescEl.textContent = '成績會自動記錄本次為第幾次挑戰、獲得分數，並標示你在第幾次締造最高得分。';
+
+        profileBoxEl.style.display = 'none';
         resultGridEl.style.display = 'grid';
+        gasPanelEl.style.display = 'none';
+        leaderboardBoxEl.style.display = 'flex';
+
+        resScoreLabelEl.textContent = '本次得分';
+        resScoreValEl.textContent = `${score} 分`;
         resTotalTimeEl.textContent = formatSec(totalMs);
         resAvgTimeEl.textContent = formatSec(avgMs);
 
-        const canSubmit = qualifiesForLeaderboard(totalMs);
-        if (canSubmit) {
-          recordFormEl.style.display = 'flex';
-          recordNoticeEl.style.display = 'none';
-          nicknameInputEl.value = '';
-          setTimeout(() => nicknameInputEl.focus(), 60);
-        } else {
-          recordFormEl.style.display = 'none';
-          const board = loadLeaderboard();
-          const fifthMs = board[board.length - 1].timeMs;
-          const diff = (totalMs - fifthMs) / 1000;
-          recordNoticeEl.textContent = `距離 Top 5 門檻只差 ${diff.toFixed(2)} 秒，再衝一次！`;
-          recordNoticeEl.style.display = 'block';
-        }
+        uploadStatusEl.style.display = 'block';
+        uploadStatusEl.className = 'upload-status';
+        uploadStatusEl.textContent = state.gasUrl ? '⏳ 正在同步成績至 Google 試算表即時排名...' : '💾 已儲存至本機（尚未設定 GAS 雲端連線）';
+        personalSummaryEl.style.display = 'none';
 
+        primaryModalBtn.style.display = 'inline-flex';
         primaryModalBtn.textContent = '再挑戰一次（Space）';
         closeModalBtn.style.display = 'none';
 
-        renderLeaderboard();
+        overlayEl.classList.remove('hidden');
+
+        try {
+          const data = await submitAttempt(totalMs);
+          if (data.attempt) {
+            resScoreLabelEl.textContent = `第 ${data.attempt.attemptNo} 次得分`;
+            resScoreValEl.textContent = `${data.attempt.score} 分`;
+          }
+          renderPersonalSummary(data.me, data.attempt);
+          renderLeaderboard();
+          uploadStatusEl.textContent = state.gasUrl
+            ? `✅ 已同步雲端！目前四校共 ${data.totalPlayers} 位選手、累計 ${data.totalAttempts} 次挑戰`
+            : '💾 本機紀錄已更新（點右上角「本機模式」可串接 GAS 雲端即時排名）';
+        } catch (err) {
+          uploadStatusEl.className = 'upload-status error';
+          uploadStatusEl.textContent = `⚠️ 雲端上傳失敗：${err.message}（請檢查 GAS 部署權限是否為「所有人」）`;
+        }
+
+        startPollingIfNeeded();
+      }
+
+      function showLeaderboardModal() {
+        state.modalMode = 'leaderboard';
+        modalEyebrowEl.textContent = 'REAL-TIME LEADERBOARD';
+        modalTitleEl.textContent = '四校即時排行榜';
+        modalDescEl.textContent = '可切換檢視個人最高得分（含第幾次締造最高分）與四校平均最高分戰況。';
+
+        profileBoxEl.style.display = 'none';
+        resultGridEl.style.display = 'none';
+        uploadStatusEl.style.display = 'none';
+        gasPanelEl.style.display = 'none';
+        leaderboardBoxEl.style.display = 'flex';
+
+        primaryModalBtn.style.display = 'inline-flex';
+        primaryModalBtn.textContent = state.phase === 'playing' ? '重新開始挑戰' : '開始挑戰（Space）';
+        closeModalBtn.style.display = state.phase === 'playing' ? 'inline-flex' : 'none';
+
+        overlayEl.classList.remove('hidden');
+        fetchRankings().then((data) => {
+          renderPersonalSummary(data.me, null);
+        }).catch(() => {});
+        startPollingIfNeeded();
+      }
+
+      function showGasSettingModal() {
+        state.modalMode = 'gas';
+        modalEyebrowEl.textContent = 'GOOGLE APPS SCRIPT SYNC';
+        modalTitleEl.textContent = 'GAS 即時排名連線設定';
+        modalDescEl.textContent = '連接你部署的 Google Apps Script 網頁應用程式，即可即時彙整四校所有同學的挑戰次數與最高分。';
+
+        profileBoxEl.style.display = 'none';
+        resultGridEl.style.display = 'none';
+        personalSummaryEl.style.display = 'none';
+        uploadStatusEl.style.display = 'none';
+        leaderboardBoxEl.style.display = 'none';
+        gasPanelEl.style.display = 'flex';
+
+        gasUrlInputEl.value = state.gasUrl;
+        gasTestStatusEl.textContent = '';
+        gasTestStatusEl.className = 'upload-status';
+
+        primaryModalBtn.style.display = 'none';
+        closeModalBtn.style.display = 'inline-flex';
         overlayEl.classList.remove('hidden');
       }
 
       // ===== 事件綁定 =====
-      // 使用 pointerdown 達成零延遲點擊與觸控手感
       switchButtons.forEach((btn, idx) => {
         btn.addEventListener('pointerdown', (e) => {
           if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -1677,12 +2285,10 @@
         });
       });
 
-      // 鍵盤快捷鍵（以 e.code 判斷，不受中文輸入法影響）
       window.addEventListener('keydown', (e) => {
         if (e.repeat) return;
-
-        // 若正在輸入暱稱，不攔截鍵盤
-        if (document.activeElement === nicknameInputEl) return;
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
 
         if (state.phase === 'playing' && overlayEl.classList.contains('hidden')) {
           if (e.code in KEY_TO_BIT) {
@@ -1696,8 +2302,7 @@
           return;
         }
 
-        // 覆蓋層開啟時，按 Space 快速開始/重來
-        if (!overlayEl.classList.contains('hidden') && e.code === 'Space') {
+        if (!overlayEl.classList.contains('hidden') && state.modalMode !== 'gas' && e.code === 'Space') {
           e.preventDefault();
           startGame();
         }
@@ -1711,55 +2316,106 @@
       soundToggleBtn.addEventListener('click', () => {
         state.soundEnabled = !state.soundEnabled;
         soundToggleBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
-        soundToggleBtn.setAttribute('aria-label', state.soundEnabled ? '關閉音效' : '開啟音效');
         if (state.soundEnabled) sound.playToggle(true);
       });
 
+      playerPillBtn.addEventListener('click', () => {
+        if (state.phase === 'playing') stopTimer();
+        state.phase = 'idle';
+        updateSwitchesUI();
+        showStartModal();
+      });
+
+      gasSettingBtn.addEventListener('click', showGasSettingModal);
+      openLeaderboardBtn.addEventListener('click', showLeaderboardModal);
       primaryModalBtn.addEventListener('click', startGame);
       restartMidBtn.addEventListener('click', startGame);
-      openLeaderboardBtn.addEventListener('click', showLeaderboardModal);
+
       closeModalBtn.addEventListener('click', () => {
-        overlayEl.classList.add('hidden');
-      });
-
-      recordFormEl.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (state.pendingScoreMs === null) return;
-
-        const rawName = nicknameInputEl.value.trim();
-        const playerName = rawName || '匿名工程師';
-        const recordId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-        const board = loadLeaderboard();
-        board.push({
-          id: recordId,
-          name: playerName,
-          timeMs: state.pendingScoreMs,
-          createdAt: Date.now()
-        });
-        board.sort((a, b) => a.timeMs - b.timeMs);
-        saveLeaderboard(board.slice(0, MAX_LEADERBOARD));
-
-        state.pendingScoreMs = null;
-        state.highlightedRecordId = recordId;
-        recordFormEl.style.display = 'none';
-        recordNoticeEl.textContent = `已將「${playerName}」寫入 Top 5 榜單！`;
-        recordNoticeEl.style.display = 'block';
-        renderLeaderboard();
-      });
-
-      clearBoardBtn.addEventListener('click', () => {
-        const board = loadLeaderboard();
-        if (board.length === 0) return;
-        if (window.confirm('確定要清除所有本機排行榜紀錄嗎？')) {
-          saveLeaderboard([]);
-          state.highlightedRecordId = null;
-          renderLeaderboard();
+        if (state.modalMode === 'gas' && state.phase !== 'playing') {
+          showStartModal();
+        } else {
+          overlayEl.classList.add('hidden');
         }
+      });
+
+      lbTabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          lbTabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          renderLeaderboard();
+        });
+      });
+
+      refreshBoardBtn.addEventListener('click', async () => {
+        refreshBoardBtn.textContent = '更新中...';
+        try {
+          await fetchRankings();
+        } catch {}
+        refreshBoardBtn.textContent = '↻ 更新';
+      });
+
+      saveGasBtn.addEventListener('click', async () => {
+        const url = gasUrlInputEl.value.trim();
+        if (!url) {
+          state.gasUrl = '';
+          try { localStorage.removeItem(GAS_URL_KEY); } catch {}
+          updateSyncBadge();
+          gasTestStatusEl.className = 'upload-status';
+          gasTestStatusEl.textContent = '已切換為本機模式。';
+          return;
+        }
+        if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+          gasTestStatusEl.className = 'upload-status error';
+          gasTestStatusEl.textContent = '網址格式不符，請確認是以 https://script.google.com/macros/s/.../exec 結尾的網頁應用程式網址。';
+          return;
+        }
+        state.gasUrl = url;
+        try { localStorage.setItem(GAS_URL_KEY, url); } catch {}
+        updateSyncBadge();
+        gasTestStatusEl.className = 'upload-status';
+        gasTestStatusEl.textContent = '⏳ 正在測試 GAS 連線...';
+        try {
+          const data = await fetchRankings();
+          gasTestStatusEl.textContent = `✅ 連線成功！目前雲端已有 ${data.totalPlayers} 位選手、${data.totalAttempts} 筆挑戰紀錄。`;
+        } catch (err) {
+          gasTestStatusEl.className = 'upload-status error';
+          gasTestStatusEl.textContent = `⚠️ 連線失敗：${err.message}（請確認部署身分為「我」、存取權限為「所有人」）`;
+        }
+      });
+
+      copyShareLinkBtn.addEventListener('click', async () => {
+        const url = gasUrlInputEl.value.trim() || state.gasUrl;
+        if (!url) {
+          gasTestStatusEl.className = 'upload-status error';
+          gasTestStatusEl.textContent = '請先貼上並儲存 GAS 部署網址，才能產生四校分享連結。';
+          return;
+        }
+        const shareUrl = `${window.location.origin}${window.location.pathname}?gas=${encodeURIComponent(url)}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          gasTestStatusEl.className = 'upload-status';
+          gasTestStatusEl.textContent = '📋 已複製四校連線網址！學生點開即自動綁定此 GAS 試算表。';
+        } catch {
+          window.prompt('請複製以下四校連線網址：', shareUrl);
+        }
+      });
+
+      clearGasBtn.addEventListener('click', () => {
+        state.gasUrl = '';
+        gasUrlInputEl.value = '';
+        try { localStorage.removeItem(GAS_URL_KEY); } catch {}
+        updateSyncBadge();
+        fetchRankings().catch(() => {});
+        gasTestStatusEl.className = 'upload-status';
+        gasTestStatusEl.textContent = '已切換回本機模式。';
       });
 
       // ===== 初始化 =====
       initProgressLeds();
+      loadProfile();
+      loadGasUrl();
+      updateHudProfile();
       updateProgressUI();
       updateSwitchesUI();
       showStartModal();
