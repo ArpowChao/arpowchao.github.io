@@ -1,4 +1,6 @@
 changelog:
+  - date: "2026年12月12日"
+    entry: "新增「BASEBALL LAB 3D 棒球氣流 × 旋轉統一實驗室」：融合 3D 氣流風洞與 PitchLab 投球旋轉，內建由本機 RTX 5070 Ti 預先演算的 5 種球種真實 3D D3Q19 LBM-LES 流場快照（四縫線、PitchLab 伸卡、大曲球、滑球、光滑球，每顆 154 KB 秒開 60fps 旋轉），支援一鍵切換 3D 氣流風洞與 3D 球場進壘軌跡，並可在本機直接連線 RTX 5070 Ti 即時重算。"
   - date: "2026年12月10日"
     entry: "新增「4-Bit 十進位轉二進位計算速度挑戰」：模擬台中科博館「半導體的世界」展區互動機台，採 0 按 0、1 按 1 完整 4-bit 顯式輸入（支援手機觸控與鍵盤 QWER/ASDF 及 1/0 鍵），結合可愛矽晶小電精靈奔跑賽道、動態加速電音與粒子特效、Google Flow 冠軍專屬全螢幕影片，並串接 Google Apps Script 進行萬芳高中、竹崎高中、竹北實中、三民高中四校即時分數統計與排名，自動記錄同一位同學第幾次挑戰與第幾次締造最高得分。"
   - date: "2026年12月9日"
@@ -73,6 +75,12 @@ changelog:
     entry: "為首頁增加了淺色/深色模式切換功能。"
 
 projects:
+  - title: "BASEBALL LAB 3D 棒球氣流 × 旋轉統一實驗室"
+    image: "/assets/img/apps/baseball-cfd.svg"
+    description: "融合 3D 氣流風洞與 PitchLab 投球旋轉！內建由 RTX 5070 Ti 真實 3D LBM-LES 預先演算的 5 顆經典球種流線、3D 渦旋雲與速度切面（手機秒開 60fps 旋轉），並整合 40 呎基準位移散佈圖、PitchLab 影片實測對照與 3D 球場好球帶進壘軌跡，本機還可一鍵連線 5070 Ti 即時重算。"
+    url: "/apps/baseball-lab/index.html"
+    category: "力學"
+    tags: ["Baseball", "3D CFD", "LBM-LES", "PitchLab", "Magnus", "RTX 5070 Ti"]
   - title: "4-Bit 十進位轉二進位計算速度挑戰"
     image: "/assets/img/apps/binary-speed-challenge-banner.jpg"
     description: "模擬台中科博館「半導體的世界」展區互動挑戰！每一位元皆須明確按下 1 或 0（支援手機觸控與鍵盤 QWER/ASDF、1/0），搭配可愛矽晶小電精靈衝刺賽道、動態加速電音、粒子特效與 Google Flow 冠軍專屬影片，串接 GAS 進行萬芳高中、竹崎高中、竹北實中、三民高中四校即時排名，自動記錄同一位同學第幾次挑戰與最高分。"

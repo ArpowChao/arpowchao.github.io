@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BASEBALL LAB｜3D 氣流風洞 × PitchLab 投球旋轉統一實驗室</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="../pitch-spin/pitch.js"></script>
+  <style>
+    :root {
+      --bg: #060b12;
+      --panel: #0c1724;
+      --card: rgba(7, 14, 23, 0.78);
+      --border: #1e364f;
+      --cyan: #2ee6c5;
+      --gold: #ffd166;
+      --blue: #38bdf8;
+      --danger: #ff6b6b;
+      --text: #eef6fc;
+      --muted: #8ea9c4;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --font-sans: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      height: 100dvh;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+    }
+
+    aside {
+      background: linear-gradient(180deg, #0d1a28 0%, #09121d 100%);
+      border-right: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+    }
+
+    .brand-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .back-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: rgba(17, 34, 51, 0.7);
+    }
+    .back-link:hover { color: var(--cyan); border-color: var(--cyan); }
+
+    h1 {
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.08em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #122436;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.14s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn:hover { border-color: var(--cyan); background: #19324b; }
+    .btn.active {
+      border-color: var(--cyan);
+      background: rgba(46, 230, 197, 0.18);
+      color: #ffffff;
+    }
+    .btn.primary {
+      background: linear-gradient(180deg, #2ee6c5, #17b89c);
+      color: #031a16;
+      border-color: #77f8e1;
+      font-size: 13.5px;
+      padding: 9px 12px;
+    }
+    .btn.gold {
+      border-color: rgba(255, 209, 102, 0.55);
+      background: rgba(255, 209, 102, 0.12);
+      color: var(--gold);
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .slider-head b {
+      color: var(--cyan);
+      font-family: var(--font-mono);
+    }
+
+    input[type="range"], select {
+      width: 100%;
+      accent-color: var(--cyan);
+      background: #08121d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+    }
+
+    .inline-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* PitchLab 40 呎數據卡 */
+    .pl-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .pl-cell {
+      background: #071019;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 5px;
+      text-align: center;
+    }
+
+    .pl-cell span {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .pl-cell b {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--cyan);
+    }
+
+    .pl-cell.gold b { color: var(--gold); }
+
+    #moveCanvas {
+      width: 100%;
+      height: 175px;
+      border-radius: 9px;
+      background: #07101a;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .gpu-note {
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    /* 右側滿版 3D 互動區 */
+    main {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050a10;
+    }
+
+    #viewport {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    .hud-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(8, 17, 28, 0.88);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      border-radius: 11px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .mode-switch .btn { padding: 7px 13px; font-size: 13px; }
+    .chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      color: var(--text);
+      padding: 0 5px;
+      cursor: pointer;
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      background: rgba(8, 17, 28, 0.9);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text);
+      pointer-events: auto;
+      max-width: 720px;
+    }
+
+    .status-chip b { color: var(--cyan); }
+
+    @media (max-width: 900px) {
+      html, body { overflow: auto; }
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52vh auto;
+        height: auto;
+      }
+      main { order: -1; min-height: 52vh; }
+      aside { border-right: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside>
+      <div class="brand-bar">
+        <a href="../index.html" class="back-link">← Physics Lab</a>
+        <button type="button" class="btn" id="fsBtn" title="全螢幕">⛶ 全螢幕</button>
+      </div>
+
+      <div>
+        <h1>⚾ 3D 棒球氣流 × 旋轉統一實驗室</h1>
+        <p class="subtitle">融合 RTX 5070 Ti 真實 3D LBM-LES 氣流風洞 ＋ PitchLab 40 呎位移與 3D 進壘軌跡</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🔥 5070 Ti 預計算真實 3D CFD 球種</span>
+          <span id="cfdBadge" style="color: var(--cyan); font-family: var(--font-mono);">READY</span>
+        </div>
+        <div class="preset-grid">
+          <button type="button" class="btn active" data-cfd="four_seam">四縫線速球 150</button>
+          <button type="button" class="btn" data-cfd="sinker">PitchLab 伸卡 92.8</button>
+          <button type="button" class="btn" data-cfd="curveball">大曲球 128</button>
+          <button type="button" class="btn" data-cfd="slider">滑球 138</button>
+          <button type="button" class="btn" data-cfd="smooth" style="grid-column: span 2;">光滑球對照（無縫線 150 kph）</button>
+        </div>
+        <select id="pitchlabSelect">
+          <option value="">＋ 載入 PitchLab 影片實測球路（右投）…</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🎛️ 投球物理參數（即時更新 3D 軌跡）</span></div>
+        <div class="inline-2">
+          <select id="hand">
+            <option value="R">右投手 (RHP)</option>
+            <option value="L">左投手 (LHP)</option>
+          </select>
+          <select id="grip">
+            <option value="four">四縫線握法</option>
+            <option value="two">二縫線握法</option>
+            <option value="smooth">無縫線光滑球</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>球速 (km/h)</span><b id="vSpeed">150.0</b></div>
+          <input id="speed" type="range" min="65" max="170" step="0.5" value="150" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>總轉速 (rpm)</span><b id="vRpm">2300</b></div>
+          <input id="rpm" type="range" min="0" max="3200" step="10" value="2300" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>轉軸時鐘（12=後旋, 3=三壘側）</span><b id="vTilt">12:00</b></div>
+          <input id="tilt" type="range" min="0" max="12" step="0.25" value="12" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>陀螺角（效率 = cos 陀螺角）</span><b id="vGyro">0° (100%)</b></div>
+          <input id="gyro" type="range" min="0" max="90" step="0.5" value="0" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📊 PitchLab 40 呎基準位移</span>
+          <span id="flightBadge" style="color: var(--muted); font-family: var(--font-mono);">0.40s</span>
+        </div>
+        <div class="pl-grid">
+          <div class="pl-cell"><span>垂直位移 (40ft)</span><b id="outVB">+0.0 cm</b></div>
+          <div class="pl-cell"><span>水平位移 (40ft)</span><b id="outHB">0.0 cm</b></div>
+          <div class="pl-cell gold"><span>有效轉速</span><b id="outActive">2300</b></div>
+          <div class="pl-cell"><span>3D CFD 阻力 CD</span><b id="outCD">--</b></div>
+          <div class="pl-cell"><span>3D CFD 側力 CY</span><b id="outCY">--</b></div>
+          <div class="pl-cell"><span>3D CFD 升力 CZ</span><b id="outCZ">--</b></div>
+        </div>
+        <canvas id="moveCanvas" width="340" height="175"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚡ 本機 RTX 5070 Ti 即時連線（選用）</span></div>
+        <p class="gpu-note">
+          線上直接 60fps 觀看預計算 3D 流場；若本機已啟動 <code>web_ui.py</code>，點下方可直接送目前自訂參數給 5070 Ti 即時重算新 3D CFD！
+        </p>
+        <button type="button" class="btn gold" id="localGpuBtn">⚡ 送本機 RTX 5070 Ti 即時重算</button>
+      </div>
+    </aside>
+
+    <main>
+      <div id="viewport"></div>
+
+      <div class="hud-top">
+        <div class="hud-pill-group mode-switch">
+          <button type="button" class="btn active" data-viewmode="cfd">🌪️ 3D 氣流風洞（5070 Ti）</button>
+          <button type="button" class="btn" data-viewmode="field">⚾ 3D 球場進壘軌跡</button>
+        </div>
+
+        <div class="hud-pill-group" id="camButtons">
+          <button type="button" class="btn" data-cam="oblique">3D 斜視</button>
+          <button type="button" class="btn" data-cam="side">側面</button>
+          <button type="button" class="btn" data-cam="top">俯視</button>
+          <button type="button" class="btn" data-cam="catcher">捕手 / 尾流</button>
+        </div>
+
+        <div class="hud-pill-group" id="cfdLayerGroup">
+          <label class="chk"><input type="checkbox" id="chkStream" checked /> 3D 流線</label>
+          <label class="chk"><input type="checkbox" id="chkVortex" checked /> 3D 渦旋雲</label>
+          <label class="chk"><input type="checkbox" id="chkSlice" checked /> 速度切面</label>
+        </div>
+
+        <div class="hud-pill-group" id="fieldActionGroup" style="display: none;">
+          <button type="button" class="btn primary" id="replayPitchBtn" style="padding: 6px 14px; font-size: 13px;">▶ 重播投球</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="status-chip" id="statusChip">
+          正在載入 RTX 5070 Ti 預計算 3D 氣流快照…
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const P = window.PitchPhysics;
+      const DEG = Math.PI / 180;
+
+      // PitchLab 15 顆影片實測資料（與 apps/pitch-spin/pitchlab.js 同步）
+      const PITCHLAB_VIDEOS = [
+        ['伸卡球', 92.8, 1299, 0.75, 38.7, 29.7, 14.2, 'two', 'sinker'],
+        ['速球', 96.4, 1233, 0.5, 39.5, 27.1, 9.0, 'four', 'four_seam'],
+        ['曲球', 75.6, 1352, 10.5, 66.2, 17.5, -16.9, 'four', 'curveball'],
+        ['曲球', 80.0, 1364, 10.25, 73.7, 19.8, -22.8, 'four', 'curveball'],
+        ['滑球', 77.2, 1290, 9.5, 61.0, 8.9, -26.7, 'two', 'slider'],
+        ['滑球', 81.8, 1360, 9.75, 69.0, 13.0, -30.7, 'two', 'slider'],
+        ['變速球', 79.8, 911, 0.5, 30.8, 27.4, 7.7, 'two', 'sinker'],
+        ['卡特球', 91.9, 1345, 12.0, 26.5, 23.3, -0.7, 'four', 'four_seam']
+      ];
+
+      const plSel = $('pitchlabSelect');
+      PITCHLAB_VIDEOS.forEach((v, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = `PitchLab #${idx + 1}｜${v[0]} ${v[1]} kph · ${v[2]} rpm · 陀螺 ${v[4]}°`;
+        plSel.appendChild(opt);
+      });
+
+      const state = {
+        viewMode: 'cfd', // 'cfd' | 'field'
+        cfdPreset: 'four_seam',
+        hand: 'R',
+        grip: 'four',
+        speedKph: 150.0,
+        rpm: 2300,
+        tilt: 12.0,
+        gyro: 0.0,
+        measured: null,
+        snapshot: null,
+        pitchResult: null,
+        pitchAnimT: 0
+      };
+
+      const clockText = (t) => {
+        t = ((t % 12) + 12) % 12;
+        let h = Math.floor(t + 1e-9), m = Math.round((t - h) * 60);
+        if (m === 60) { h += 1; m = 0; }
+        return `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+      };
+
+      // ===== Three.js 統一 3D 舞台 =====
+      const host = $('viewport');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050b12);
+
+      const camera = new THREE.PerspectiveCamera(44, host.clientWidth / host.clientHeight, 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(host.clientWidth, host.clientHeight);
+      host.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(8, 14, 10);
+      scene.add(keyLight);
+      const cyanLight = new THREE.DirectionalLight(0x2ee6c5, 0.55);
+      cyanLight.position.set(-10, -4, -8);
+      scene.add(cyanLight);
+
+      // 兩大 3D 場景根群組（瞬切無重載）
+      const cfdRoot = new THREE.Group();
+      const fieldRoot = new THREE.Group();
+      fieldRoot.visible = false;
+      scene.add(cfdRoot, fieldRoot);
+
+      // ---- A. 3D 氣流風洞場景 ----
+      const toCfd = (x, y, z) => new THREE.Vector3(x, z, y);
+      const cfdGrid = new THREE.GridHelper(20, 20, 0x1e364f, 0x0e1d2e);
+      cfdGrid.position.set(3, -3.5, 0);
+      cfdRoot.add(cfdGrid);
+
+      const ballGroup = new THREE.Group();
+      ballGroup.add(new THREE.Mesh(
+        new THREE.SphereGeometry(1, 40, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.52 })
+      ));
+      function buildSeamLine(grip) {
+        const pts = [];
+        for (let i = 0; i <= 240; i++) {
+          const t = (2 * Math.PI * i) / 240;
+          const c = Math.cos(t), s = Math.sin(t);
+          const z2 = Math.max(0, 1 - Math.abs(c) ** 6 - Math.abs(s) ** 6);
+          let sx = Math.sign(c) * Math.abs(c) ** 3;
+          let sy = Math.sign(s) * Math.abs(s) ** 3;
+          let sz = Math.sign(Math.sin(2 * t)) * Math.sqrt(z2);
+          if (grip === 'two') [sx, sy, sz] = [sz, sx, sy];
+          pts.push(toCfd(sx * 1.015, sy * 1.015, sz * 1.015));
+        }
+        return new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: 0xe03b3e })
+        );
+      }
+      let seamMesh = buildSeamLine('four');
+      ballGroup.add(seamMesh);
+      cfdRoot.add(ballGroup);
+
+      const streamGroup = new THREE.Group();
+      const vortexGroup = new THREE.Group();
+      const sliceGroup = new THREE.Group();
+      const arrowGroup = new THREE.Group();
+      cfdRoot.add(streamGroup, vortexGroup, sliceGroup, arrowGroup);
+
+      // ---- B. 3D 球場進壘軌跡場景 ----
+      // pitch.js 座標：(x 捕手右方, y 往投手丘, z 朝上) -> Three.js: (x, z, -y)
+      const toField = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
+      const fieldFloor = new THREE.GridHelper(24, 24, 0x1d4034, 0x0c211b);
+      fieldFloor.position.set(0, 0, -9);
+      fieldRoot.add(fieldFloor);
+
+      // 本壘好球帶框（寬 43.2 cm，高 0.46 ~ 1.07 m，位於 y = 0.43 m）
+      const py = 0.4318;
+      const zonePts = [[-0.216, py, 0.46], [0.216, py, 0.46], [0.216, py, 1.07], [-0.216, py, 1.07], [-0.216, py, 0.46]].map(toField);
+      fieldRoot.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(zonePts),
+        new THREE.LineBasicMaterial({ color: 0xffd166 })
+      ));
+      // 投手板標記
+      const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.04, 0.15), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      rubber.position.set(0, 0.02, -18.44);
+      fieldRoot.add(rubber);
+
+      const trajGroup = new THREE.Group();
+      fieldRoot.add(trajGroup);
+      const flyingBall = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065, 20, 16),
+        new THREE.MeshStandardMaterial({ color: 0x2ee6c5, emissive: 0x10594d })
+      );
+      fieldRoot.add(flyingBall);
+
+      // ===== 攝影機軌道控制 =====
+      const target = new THREE.Vector3(2.2, 0, 0);
+      const sph = new THREE.Spherical(13.5, Math.PI * 0.42, 0.55);
+      function updateCam() {
+        camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(sph));
+        camera.lookAt(target);
+      }
+
+      function setCameraPreset(kind) {
+        if (state.viewMode === 'cfd') {
+          target.set(2.2, 0, 0);
+          if (kind === 'oblique') { sph.theta = 0.55; sph.phi = Math.PI * 0.42; sph.radius = 13.5; }
+          else if (kind === 'side') { sph.theta = 0; sph.phi = Math.PI * 0.5; sph.radius = 14; }
+          else if (kind === 'top') { sph.theta = 0; sph.phi = 0.09; sph.radius = 15; }
+          else { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 12; }
+        } else {
+          target.set(0, 1.0, -8.5);
+          if (kind === 'oblique') { sph.theta = 0.55; sph.phi = Math.PI * 0.42; sph.radius = 16; }
+          else if (kind === 'side') { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.49; sph.radius = 18; }
+          else if (kind === 'top') { sph.theta = 0; sph.phi = 0.08; sph.radius = 22; }
+          else { target.set(0, 0.85, -1.5); sph.theta = 0; sph.phi = Math.PI * 0.48; sph.radius = 4.6; }
+        }
+        updateCam();
+      }
+      setCameraPreset('oblique');
+
+      let drag = null;
+      renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
+      window.addEventListener('pointerup', () => { drag = null; });
+      window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        sph.theta -= (e.clientX - drag.x) * 0.007;
+        sph.phi = Math.max(0.06, Math.min(Math.PI - 0.06, sph.phi - (e.clientY - drag.y) * 0.007));
+        drag = { x: e.clientX, y: e.clientY };
+        updateCam();
+      });
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        sph.radius = Math.max(2.5, Math.min(42, sph.radius * (e.deltaY > 0 ? 1.08 : 0.92)));
+        updateCam();
+      }, { passive: false });
+
+      function speedColor(v) {
+        const t = Math.max(0, Math.min(1, v / 1.45));
+        return new THREE.Color().setHSL(0.62 - t * 0.62, 0.95, 0.54);
+      }
+
+      function clearGroup(g) {
+        while (g.children.length) {
+          const obj = g.children.pop();
+          obj.geometry?.dispose();
+          if (obj.material) { obj.material.map?.dispose(); obj.material.dispose(); }
+        }
+      }
+
+      let omegaVecThree = new THREE.Vector3(0, 0, 1);
+
+      function renderCfdSnapshot(snap) {
+        if (!snap) return;
+        state.snapshot = snap;
+        $('outCD').textContent = (snap.forces?.CD ?? 0).toFixed(3);
+        $('outCY').textContent = (snap.forces?.CY ?? 0).toFixed(3);
+        $('outCZ').textContent = (snap.forces?.CZ ?? 0).toFixed(3);
+        $('cfdBadge').textContent = `${snap.grid ? snap.grid.join('×') : '3D'} GPU`;
+
+        ballGroup.remove(seamMesh);
+        seamMesh.geometry.dispose();
+        seamMesh = buildSeamLine(snap.grip || state.grip);
+        seamMesh.visible = (snap.grip || state.grip) !== 'smooth';
+        ballGroup.add(seamMesh);
+
+        clearGroup(arrowGroup);
+        const wu = snap.omegaUnit || [0, 1, 0];
+        omegaVecThree = toCfd(wu[0], wu[1], wu[2]).normalize();
+        arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.2, 0xffd166, 0.35, 0.2));
+        const f = snap.forces || { CD: 0, CY: 0, CZ: 0 };
+        const liftVec = toCfd(0, f.CY, f.CZ);
+        if (liftVec.length() > 0.02) {
+          arrowGroup.add(new THREE.ArrowHelper(liftVec.clone().normalize(), new THREE.Vector3(0, 0, 0), 1.3 + Math.min(2.6, liftVec.length() * 3.2), 0x2ee6c5, 0.38, 0.22));
+        }
+
+        clearGroup(streamGroup);
+        for (const line of snap.streamlines || []) {
+          const pos = [], col = [];
+          for (let i = 0; i < line.pts.length; i++) {
+            const p = toCfd(line.pts[i][0], line.pts[i][1], line.pts[i][2]);
+            pos.push(p.x, p.y, p.z);
+            const c = speedColor(line.sp[i]);
+            col.push(c.r, c.g, c.b);
+          }
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          streamGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 })));
+        }
+
+        clearGroup(vortexGroup);
+        const vc = snap.vortexCloud || [];
+        if (vc.length) {
+          const pos = [], col = [];
+          for (const pt of vc) {
+            const p = toCfd(pt[0], pt[1], pt[2]);
+            pos.push(p.x, p.y, p.z);
+            const c = new THREE.Color().setHSL(0.08 - pt[3] * 0.08, 1.0, 0.54 + pt[3] * 0.18);
+            col.push(c.r, c.g, c.b);
+          }
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          vortexGroup.add(new THREE.Points(geom, new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.56 })));
+        }
+
+        clearGroup(sliceGroup);
+        if (snap.sliceXZ) {
+          const vals = snap.sliceXZ.values;
+          const w = vals.length, h = vals[0].length;
+          const cvs = document.createElement('canvas');
+          cvs.width = w; cvs.height = h;
+          const ctx = cvs.getContext('2d');
+          const img = ctx.createImageData(w, h);
+          for (let ix = 0; ix < w; ix++) {
+            for (let iz = 0; iz < h; iz++) {
+              const v = vals[ix][iz];
+              const idx = ((h - 1 - iz) * w + ix) * 4;
+              if (v < 0) img.data[idx + 3] = 0;
+              else {
+                const c = speedColor(v);
+                img.data[idx] = Math.round(c.r * 255);
+                img.data[idx + 1] = Math.round(c.g * 255);
+                img.data[idx + 2] = Math.round(c.b * 255);
+                img.data[idx + 3] = 95;
+              }
+            }
+          }
+          ctx.putImageData(img, 0, 0);
+          const xr = snap.sliceXZ.xRange, zr = snap.sliceXZ.zRange;
+          const plane = new THREE.Mesh(
+            new THREE.PlaneGeometry(xr[1] - xr[0], zr[1] - zr[0]),
+            new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cvs), transparent: true, side: THREE.DoubleSide, depthWrite: false })
+          );
+          plane.position.set((xr[0] + xr[1]) / 2, (zr[0] + zr[1]) / 2, 0);
+          sliceGroup.add(plane);
+        }
+
+        $('statusChip').innerHTML = `🌪️ <b>${snap.name || '3D GPU CFD'}</b>（${snap.gpu || 'RTX 5070 Ti'} 實算）｜黃箭頭＝旋轉軸，青箭頭＝馬格努斯力`;
+      }
+
+      // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
+      function updatePitchSimulation() {
+        const eff = Math.cos(state.gyro * DEG);
+        const r = P.simulate({
+          hand: state.hand,
+          speedKmh: state.speedKph,
+          rpm: state.rpm,
+          tilt: state.tilt,
+          efficiency: eff,
+          measureBasis: 'statcast40',
+          aimMode: 'target'
+        });
+        state.pitchResult = r;
+        state.pitchAnimT = 0;
+
+        const vb = r.breakCm.z;
+        const hb = -r.breakCm.x; // 投手視角：+ = 三壘側
+        $('outVB').textContent = `${vb >= 0 ? '+' : ''}${vb.toFixed(1)} cm`;
+        $('outHB').textContent = `${hb >= 0 ? '+' : ''}${hb.toFixed(1)} cm`;
+        $('outActive').textContent = `${Math.round(state.rpm * eff)}`;
+        $('flightBadge').textContent = `${r.flightTime.toFixed(3)}s · ${r.plateSpeedKmh.toFixed(0)} kph`;
+
+        // 更新 3D 球場軌跡（有旋轉 vs 無旋轉）
+        clearGroup(trajGroup);
+        const realPts = r.path.map((pt) => toField(pt.p));
+        const ghostPts = r.ghostPath.map((pt) => toField(pt.p));
+        trajGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(realPts),
+          new THREE.LineBasicMaterial({ color: 0x2ee6c5 })
+        ));
+        trajGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(ghostPts),
+          new THREE.LineBasicMaterial({ color: 0x6b8299, transparent: true, opacity: 0.65 })
+        ));
+        // 進壘點標記球
+        const hitMarker = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshBasicMaterial({ color: 0x2ee6c5 }));
+        hitMarker.position.copy(toField(r.plate));
+        trajGroup.add(hitMarker);
+        const ghostMarker = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), new THREE.MeshBasicMaterial({ color: 0x6b8299 }));
+        ghostMarker.position.copy(toField(r.ghostPlate));
+        trajGroup.add(ghostMarker);
+
+        // 繪製 2D PitchLab 40 呎位移圖
+        const cvs = $('moveCanvas');
+        const ctx = cvs.getContext('2d');
+        const w = cvs.width, h = cvs.height, cx = w / 2, cy = h / 2, R = 60;
+        const sx = (w * 0.43) / R, sy = (h * 0.42) / R;
+        ctx.fillStyle = '#07101a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#183047';
+        ctx.lineWidth = 1;
+        for (let v = -40; v <= 40; v += 20) {
+          ctx.beginPath(); ctx.moveTo(cx + v * sx, 8); ctx.lineTo(cx + v * sx, h - 8); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(8, cy - v * sy); ctx.lineTo(w - 8, cy - v * sy); ctx.stroke();
+        }
+        ctx.strokeStyle = '#335577';
+        ctx.beginPath(); ctx.moveTo(cx, 6); ctx.lineTo(cx, h - 6); ctx.moveTo(6, cy); ctx.lineTo(w - 6, cy); ctx.stroke();
+
+        ctx.fillStyle = '#7b97b3';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('← 一壘側', 8, h - 6);
+        ctx.fillText('三壘側 →', w - 56, h - 6);
+        ctx.fillText('↑ 掉得少', cx + 4, 14);
+
+        // 若有 PitchLab 實測點，畫出空心金圈對照
+        if (state.measured) {
+          const mx = cx + state.measured.h * sx, my = cy - state.measured.v * sy;
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(mx, my, 6.5, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        // 模型預測點
+        const px = cx + Math.max(-R, Math.min(R, hb)) * sx;
+        const py2 = cy - Math.max(-R, Math.min(R, vb)) * sy;
+        ctx.strokeStyle = 'rgba(46, 230, 197, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py2); ctx.stroke();
+        ctx.fillStyle = '#2ee6c5';
+        ctx.beginPath(); ctx.arc(px, py2, 6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      async function loadCfdPreset(id, syncControls = true) {
+        state.cfdPreset = id;
+        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
+        $('cfdBadge').textContent = 'LOADING...';
+        try {
+          const res = await fetch(`cfd-presets/${id}.json`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const snap = await res.json();
+          if (syncControls && snap.params) {
+            state.speedKph = snap.params.speedKph;
+            state.rpm = snap.params.rpm;
+            state.tilt = snap.params.tilt;
+            state.gyro = snap.params.gyro;
+            state.grip = snap.params.grip;
+            state.measured = null;
+            syncInputsFromState();
+            updatePitchSimulation();
+          }
+          renderCfdSnapshot(snap);
+        } catch (err) {
+          $('cfdBadge').textContent = 'ERR';
+          $('statusChip').textContent = `⚠️ 讀取預計算流場失敗：${err.message}`;
+        }
+      }
+
+      function syncInputsFromState() {
+        $('hand').value = state.hand;
+        $('grip').value = state.grip;
+        $('speed').value = state.speedKph;
+        $('rpm').value = state.rpm;
+        $('tilt').value = state.tilt;
+        $('gyro').value = state.gyro;
+        $('vSpeed').textContent = state.speedKph.toFixed(1);
+        $('vRpm').textContent = Math.round(state.rpm);
+        $('vTilt').textContent = clockText(state.tilt);
+        const eff = Math.round(Math.cos(state.gyro * DEG) * 100);
+        $('vGyro').textContent = `${state.gyro.toFixed(1)}° (${eff}%)`;
+      }
+
+      // ===== 事件綁定 =====
+      document.querySelectorAll('[data-cfd]').forEach((b) => {
+        b.addEventListener('click', () => {
+          plSel.value = '';
+          loadCfdPreset(b.dataset.cfd, true);
+        });
+      });
+
+      plSel.addEventListener('change', () => {
+        if (plSel.value === '') return;
+        const v = PITCHLAB_VIDEOS[Number(plSel.value)];
+        state.speedKph = v[1];
+        state.rpm = v[2];
+        state.tilt = state.hand === 'R' ? v[3] : (12 - v[3]) % 12;
+        state.gyro = v[4];
+        state.measured = { v: v[5], h: state.hand === 'R' ? v[6] : -v[6] };
+        state.grip = v[7];
+        syncInputsFromState();
+        updatePitchSimulation();
+        loadCfdPreset(v[8], false);
+      });
+
+      ['hand', 'grip'].forEach((id) => $(id).addEventListener('change', () => {
+        state.hand = $('hand').value;
+        state.grip = $('grip').value;
+        updatePitchSimulation();
+      }));
+
+      ['speed', 'rpm', 'tilt', 'gyro'].forEach((id) => $(id).addEventListener('input', () => {
+        state.speedKph = Number($('speed').value);
+        state.rpm = Number($('rpm').value);
+        state.tilt = Number($('tilt').value);
+        state.gyro = Number($('gyro').value);
+        state.measured = null;
+        syncInputsFromState();
+        updatePitchSimulation();
+      }));
+
+      document.querySelectorAll('[data-viewmode]').forEach((b) => b.addEventListener('click', () => {
+        state.viewMode = b.dataset.viewmode;
+        document.querySelectorAll('[data-viewmode]').forEach((x) => x.classList.toggle('active', x === b));
+        cfdRoot.visible = state.viewMode === 'cfd';
+        fieldRoot.visible = state.viewMode === 'field';
+        $('cfdLayerGroup').style.display = state.viewMode === 'cfd' ? 'flex' : 'none';
+        $('fieldActionGroup').style.display = state.viewMode === 'field' ? 'flex' : 'none';
+        setCameraPreset(state.viewMode === 'cfd' ? 'oblique' : 'catcher');
+        if (state.viewMode === 'field') {
+          $('statusChip').innerHTML = '⚾ <b>3D 球場進壘軌跡</b>：青線＝有旋轉真實球路，灰線＝無旋轉對照，金框＝本壘好球帶';
+        } else if (state.snapshot) {
+          $('statusChip').innerHTML = `🌪️ <b>${state.snapshot.name || '3D GPU CFD'}</b>｜黃箭頭＝旋轉軸，青箭頭＝馬格努斯力`;
+        }
+      }));
+
+      document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
+      $('chkStream').addEventListener('change', (e) => { streamGroup.visible = e.target.checked; });
+      $('chkVortex').addEventListener('change', (e) => { vortexGroup.visible = e.target.checked; });
+      $('chkSlice').addEventListener('change', (e) => { sliceGroup.visible = e.target.checked; });
+      $('replayPitchBtn').addEventListener('click', () => { state.pitchAnimT = 0; });
+      $('fsBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      // 本機 RTX 5070 Ti 即時重算連線
+      $('localGpuBtn').addEventListener('click', async () => {
+        const btn = $('localGpuBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ 連線本機 5070 Ti 演算中…';
+        try {
+          const res = await fetch('http://127.0.0.1:8765/api/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              speedKph: state.speedKph,
+              rpm: state.rpm,
+              tilt: state.tilt,
+              gyro: state.gyro,
+              grip: state.grip,
+              nx: 160, ny: 80, nz: 80, steps: 1600
+            })
+          });
+          if (!res.ok) throw new Error('無法連線本機伺服器');
+          const pollLocal = setInterval(async () => {
+            try {
+              const st = await (await fetch('http://127.0.0.1:8765/api/status')).json();
+              $('cfdBadge').textContent = `${st.step}/${st.totalSteps} (${st.mlups} MLUPS)`;
+              if (st.hasSnapshot) {
+                const sn = await (await fetch('http://127.0.0.1:8765/api/snapshot')).json();
+                if (sn.ok && sn.snapshot) {
+                  sn.snapshot.name = `本機 5070 Ti 即時演算 (${state.speedKph} kph)`;
+                  sn.snapshot.gpu = st.gpu;
+                  renderCfdSnapshot(sn.snapshot);
+                }
+              }
+              if (st.status === 'done' || st.status === 'error' || st.status === 'stopped') {
+                clearInterval(pollLocal);
+                btn.disabled = false;
+                btn.textContent = '⚡ 送本機 RTX 5070 Ti 即時重算';
+              }
+            } catch {
+              clearInterval(pollLocal);
+              btn.disabled = false;
+              btn.textContent = '⚡ 送本機 RTX 5070 Ti 即時重算';
+            }
+          }, 1200);
+        } catch {
+          btn.disabled = false;
+          btn.textContent = '⚡ 送本機 RTX 5070 Ti 即時重算';
+          $('statusChip').innerHTML = '⚠️ 偵測不到本機 5070 Ti 伺服器（請在本機執行 <code>uv run python web_ui.py</code>，或直接觀看預計算 3D 球種）。';
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = host.clientWidth / host.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(host.clientWidth, host.clientHeight);
+      });
+
+      let lastTs = performance.now();
+      function animate(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        ballGroup.rotateOnWorldAxis(omegaVecThree, dt * 2.2);
+
+        if (state.viewMode === 'field' && state.pitchResult) {
+          const r = state.pitchResult;
+          state.pitchAnimT = (state.pitchAnimT + dt * 0.45) % (r.flightTime + 0.35);
+          const tCur = Math.min(r.flightTime, state.pitchAnimT);
+          const pts = r.path;
+          let pCur = pts[pts.length - 1].p;
+          for (let i = 1; i < pts.length; i++) {
+            if (pts[i].t >= tCur) {
+              const f = (tCur - pts[i - 1].t) / Math.max(1e-6, pts[i].t - pts[i - 1].t);
+              pCur = [0, 1, 2].map((k) => pts[i - 1].p[k] + (pts[i].p[k] - pts[i - 1].p[k]) * f);
+              break;
+            }
+          }
+          flyingBall.position.copy(toField(pCur));
+        }
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      // 初始化
+      syncInputsFromState();
+      updatePitchSimulation();
+      loadCfdPreset('four_seam', true);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
