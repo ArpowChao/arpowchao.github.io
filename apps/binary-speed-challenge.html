@@ -238,6 +238,36 @@
       text-shadow: 0 0 14px var(--signal-cyan-glow);
     }
 
+    .metric-value.timer-penalty {
+      color: var(--danger) !important;
+      text-shadow: 0 0 16px rgba(255, 107, 107, 0.85) !important;
+    }
+
+    .penalty-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      color: var(--danger);
+      background: rgba(255, 107, 107, 0.14);
+      border: 1px solid rgba(255, 107, 107, 0.45);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .penalty-pill.visible {
+      opacity: 1;
+    }
+
+    .switches-grid.is-locked {
+      opacity: 0.55;
+      pointer-events: none;
+      filter: grayscale(0.35);
+    }
+
     .sync-badge {
       display: inline-flex;
       align-items: center;
@@ -1758,7 +1788,10 @@
     <div class="sprint-track-wrap">
       <div class="sprint-meta-row">
         <span class="phase-pill" id="phasePill">⚡ READY · 待機充能</span>
-        <span class="combo-badge" id="comboBadge">🔥 0 STREAK</span>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="penalty-pill" id="penaltyPill">⚠️ 失誤 0 次 (+0s)</span>
+          <span class="combo-badge" id="comboBadge">🔥 0 STREAK</span>
+        </div>
       </div>
 
       <div class="mascot-stage" id="mascotStage">
@@ -2064,6 +2097,9 @@
       // ===== 遊戲與四校常數 =====
       const SCHOOLS = ['萬芳高中', '竹崎高中', '竹北實中', '三民高中'];
       const TOTAL_QUESTIONS = 10;
+      const WRONG_PENALTY_MS = 3000; // 答錯一次罰 +3.00 秒，杜絕亂按窮舉
+      const WRONG_LOCK_MS = 650;     // 答錯短暫冷凍 0.65 秒並清空 4 位元
+      const NEW_Q_GUARD_MS = 150;    // 新題目出現後 150ms 防亂搓殘留誤觸
       const WEIGHTS = [8, 4, 2, 1];
       const KEY_TO_ACTION = {
         KeyQ: { bit: 0, val: 1 },
@@ -2095,7 +2131,9 @@
       const fullscreenBtn = document.getElementById('fullscreenBtn');
 
       const phasePillEl = document.getElementById('phasePill');
+      const penaltyPillEl = document.getElementById('penaltyPill');
       const comboBadgeEl = document.getElementById('comboBadge');
+      const switchesGridEl = document.querySelector('.switches-grid');
       const progressTrackEl = document.getElementById('progressTrack');
       const progressBarFillEl = document.getElementById('progressBarFill');
       const mascotLaneFillEl = document.getElementById('mascotLaneFill');
@@ -2183,6 +2221,10 @@
         startTime: 0,
         questionStartTime: 0,
         elapsedMs: 0,
+        penaltyMs: 0,
+        wrongCount: 0,
+        inputLockedUntil: 0,
+        lockTimerId: null,
         streak: 0,
         rafId: null,
         flashTimerId: null,
@@ -3120,6 +3162,13 @@
         } else {
           comboBadgeEl.classList.remove('visible');
         }
+
+        if (state.wrongCount > 0 && state.phase !== 'idle') {
+          penaltyPillEl.textContent = `⚠️ 失誤 ${state.wrongCount} 次 (+${(state.penaltyMs / 1000).toFixed(0)}s)`;
+          penaltyPillEl.classList.add('visible');
+        } else {
+          penaltyPillEl.classList.remove('visible');
+        }
       }
 
       function updateSwitchesUI() {
@@ -3244,7 +3293,7 @@
       // ===== 計時器與輪詢 =====
       function tickTimer() {
         if (state.phase !== 'playing') return;
-        state.elapsedMs = performance.now() - state.startTime;
+        state.elapsedMs = (performance.now() - state.startTime) + state.penaltyMs;
         timerDisplayEl.textContent = formatSec(state.elapsedMs);
         state.rafId = requestAnimationFrame(tickTimer);
       }
@@ -3309,6 +3358,11 @@
         state.phase = 'playing';
         state.questionIndex = 0;
         state.streak = 0;
+        state.penaltyMs = 0;
+        state.wrongCount = 0;
+        clearTimeout(state.lockTimerId);
+        switchesGridEl.classList.remove('is-locked');
+        timerDisplayEl.classList.remove('timer-penalty');
         state.lastTargetValue = 0;
         state.targetValue = pickNextTarget(0);
         state.lastTargetValue = state.targetValue;
@@ -3327,12 +3381,14 @@
         const now = performance.now();
         state.startTime = now;
         state.questionStartTime = now;
+        state.inputLockedUntil = now + NEW_Q_GUARD_MS;
         state.rafId = requestAnimationFrame(tickTimer);
         audio.startBgm();
       }
 
       function setBit(bitIndex, val, sourceEl = null) {
         if (state.phase !== 'playing') return;
+        if (performance.now() < state.inputLockedUntil) return;
         state.bits[bitIndex] = val;
 
         const btnEl = sourceEl || choiceButtons.find((b) => Number(b.dataset.bit) === bitIndex && Number(b.dataset.val) === val);
@@ -3345,14 +3401,29 @@
           if (computeCurrentSum() === state.targetValue) {
             handleQuestionMatched();
           } else {
+            // 防亂按懲罰：罰 +3.00s、強制清空 4 位元、鎖定輸入 0.65s
             state.streak = 0;
+            state.wrongCount += 1;
+            state.penaltyMs += WRONG_PENALTY_MS;
+            state.inputLockedUntil = performance.now() + WRONG_LOCK_MS;
+
             audio.playWrong();
             triggerWrongFlash();
             triggerChassisShake();
-            showCallout('CHECK BITS!', 'err');
-            reactMascot('dizzy', '哎呀！有位元錯了！😵');
+            showCallout(`❌ 答錯！+${(WRONG_PENALTY_MS / 1000).toFixed(0)}s 罰時重填`, 'err');
+            reactMascot('dizzy', '亂按罰 3 秒！重填！😵');
+
+            timerDisplayEl.classList.add('timer-penalty');
+            switchesGridEl.classList.add('is-locked');
+            resetBits();
             updateProgressUI();
             updateSwitchesUI();
+
+            clearTimeout(state.lockTimerId);
+            state.lockTimerId = setTimeout(() => {
+              switchesGridEl.classList.remove('is-locked');
+              timerDisplayEl.classList.remove('timer-penalty');
+            }, WRONG_LOCK_MS);
           }
           return;
         }
@@ -3364,16 +3435,15 @@
 
       function inputSequentialBit(val) {
         if (state.phase !== 'playing') return;
-        let nextIdx = state.bits.indexOf(null);
-        if (nextIdx === -1) {
-          resetBits();
-          nextIdx = 0;
-        }
+        if (performance.now() < state.inputLockedUntil) return;
+        const nextIdx = state.bits.indexOf(null);
+        if (nextIdx === -1) return;
         setBit(nextIdx, val);
       }
 
       function backspaceBit() {
         if (state.phase !== 'playing') return;
+        if (performance.now() < state.inputLockedUntil) return;
         for (let i = 3; i >= 0; i--) {
           if (state.bits[i] !== null) {
             state.bits[i] = null;
@@ -3415,6 +3485,7 @@
         state.questionIndex += 1;
         state.targetValue = pickNextTarget(state.lastTargetValue);
         state.lastTargetValue = state.targetValue;
+        state.inputLockedUntil = now + NEW_Q_GUARD_MS;
         resetBits();
 
         const dashMsg = state.questionIndex === 9
@@ -3431,10 +3502,13 @@
 
       async function finishGame() {
         const endTime = performance.now();
-        state.elapsedMs = endTime - state.startTime;
+        state.elapsedMs = (endTime - state.startTime) + state.penaltyMs;
         state.phase = 'finished';
         stopTimer();
         audio.stopBgm();
+        clearTimeout(state.lockTimerId);
+        switchesGridEl.classList.remove('is-locked');
+        timerDisplayEl.classList.remove('timer-penalty');
         resetBits();
         timerDisplayEl.textContent = formatSec(state.elapsedMs);
         updateProgressUI();
@@ -3452,7 +3526,7 @@
         audio.stopBgm();
         modalEyebrowEl.textContent = 'FOUR-SCHOOL BINARY SPEED CUP';
         modalTitleEl.textContent = '4-Bit 二進位計算速度挑戰';
-        modalDescEl.textContent = '每一位元都要明確按下 1 或 0！連闖 10 關加速衝刺，完成即自動同步四校即時排行榜（萬芳高中／竹崎高中／竹北實中／三民高中）。';
+        modalDescEl.textContent = '每一位元都要明確按下 1 或 0！答錯將罰時 +3 秒並清空重填（杜絕亂按），零失誤連闖 10 關奪下四校即時冠軍！';
 
         profileBoxEl.style.display = 'flex';
         resultGridEl.style.display = 'none';
@@ -3480,8 +3554,10 @@
         const avgMs = totalMs / TOTAL_QUESTIONS;
 
         modalEyebrowEl.textContent = 'ALL 10 STAGES CLEARED!';
-        modalTitleEl.textContent = '10 關極速衝線完成！';
-        modalDescEl.textContent = '成績已自動記錄本次為第幾次挑戰、獲得分數，並標示你在第幾次締造最高得分。';
+        modalTitleEl.textContent = state.wrongCount === 0 ? '✨ 零失誤！10 關極速衝線！' : '10 關衝線完成！';
+        modalDescEl.textContent = state.wrongCount === 0
+          ? '完美零失誤通關！成績已自動同步至四校即時排行榜。'
+          : `本局共失誤 ${state.wrongCount} 次，已累計罰時 +${(state.penaltyMs / 1000).toFixed(0)} 秒計入總時間（答錯一次罰 3 秒並清空重填）。`;
 
         profileBoxEl.style.display = 'none';
         resultGridEl.style.display = 'grid';
