@@ -417,11 +417,12 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>⚡ 本機 RTX 5070 Ti 即時連線（選用）</span></div>
+        <div class="card-title"><span>⚡ RTX 5070 Ti 排隊算力中心（選用）</span></div>
+        <input type="url" id="gpuServerUrl" placeholder="http://127.0.0.1:8765 或遠端 Tunnel 網址" style="width: 100%; background: #f7faff; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12px;" />
         <p class="gpu-note">
-          線上直接 60fps 觀看預計算 3D 流場；若本機已啟動 <code>web_ui.py</code>，點下方可直接送目前自訂參數給 5070 Ti 即時重算新 3D CFD！
+          支援 <b>多人排隊計算＋相同參數快取 0 秒秒回</b>。若搭配 <code>cloudflared tunnel</code>，別台電腦打開 <code>?gpu=你的網址</code> 也能排隊借用你的 5070 Ti！
         </p>
-        <button type="button" class="btn gold" id="localGpuBtn">⚡ 送本機 RTX 5070 Ti 即時重算</button>
+        <button type="button" class="btn gold" id="localGpuBtn">⚡ 送進 RTX 5070 Ti 排隊演算</button>
       </div>
     </aside>
 
@@ -1156,13 +1157,28 @@
         else document.exitFullscreen?.().catch(() => {});
       });
 
-      // 本機 RTX 5070 Ti 即時重算連線
+      // RTX 5070 Ti 排隊算力中心連線（支援本機 127.0.0.1 或 ?gpu= 遠端 Tunnel 網址）
+      const GPU_URL_KEY = 'baseball_lab_gpu_url_v1';
+      const urlParams = new URLSearchParams(window.location.search);
+      const qGpu = (urlParams.get('gpu') || '').trim().replace(/\/+$/, '');
+      const savedGpu = (() => { try { return (localStorage.getItem(GPU_URL_KEY) || '').trim(); } catch { return ''; } })();
+      $('gpuServerUrl').value = qGpu || savedGpu || 'http://127.0.0.1:8765';
+      if (qGpu) { try { localStorage.setItem(GPU_URL_KEY, qGpu); } catch {} }
+
+      $('gpuServerUrl').addEventListener('change', () => {
+        const v = $('gpuServerUrl').value.trim().replace(/\/+$/, '');
+        try { localStorage.setItem(GPU_URL_KEY, v); } catch {}
+      });
+
+      let activePollTimer = null;
       $('localGpuBtn').addEventListener('click', async () => {
+        const baseUrl = ($('gpuServerUrl').value.trim() || 'http://127.0.0.1:8765').replace(/\/+$/, '');
         const btn = $('localGpuBtn');
+        clearInterval(activePollTimer);
         btn.disabled = true;
-        btn.textContent = '⏳ 連線本機 5070 Ti 演算中…';
+        btn.textContent = '⏳ 排隊送出中…';
         try {
-          const res = await fetch('http://127.0.0.1:8765/api/start', {
+          const res = await fetch(`${baseUrl}/api/start`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1174,34 +1190,62 @@
               nx: 160, ny: 80, nz: 80, steps: 1600
             })
           });
-          if (!res.ok) throw new Error('無法連線本機伺服器');
-          const pollLocal = setInterval(async () => {
+          const startData = await res.json();
+          if (!res.ok || !startData.ok) throw new Error(startData.error || '無法加入排隊');
+
+          if (startData.cached && startData.snapshot) {
+            startData.snapshot.name = `5070 Ti 快取秒回 (${state.speedKph} kph)`;
+            renderCfdSnapshot(startData.snapshot);
+            $('cfdBadge').textContent = '⚡ 快取 0s';
+            btn.disabled = false;
+            btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+            return;
+          }
+
+          const jobId = startData.jobId;
+          let lastStep = -1;
+          activePollTimer = setInterval(async () => {
             try {
-              const st = await (await fetch('http://127.0.0.1:8765/api/status')).json();
-              $('cfdBadge').textContent = `${st.step}/${st.totalSteps} (${st.mlups} MLUPS)`;
-              if (st.hasSnapshot) {
-                const sn = await (await fetch('http://127.0.0.1:8765/api/snapshot')).json();
-                if (sn.ok && sn.snapshot) {
-                  sn.snapshot.name = `本機 5070 Ti 即時演算 (${state.speedKph} kph)`;
-                  sn.snapshot.gpu = st.gpu;
-                  renderCfdSnapshot(sn.snapshot);
+              const job = await (await fetch(`${baseUrl}/api/job/${encodeURIComponent(jobId)}`)).json();
+              if (!job.ok) throw new Error(job.error || '任務查詢失敗');
+              if (job.status === 'queued') {
+                const eta = job.queuePosition * 15;
+                btn.textContent = `⏳ 排隊第 ${job.queuePosition} 位（約 ${eta}s）`;
+                $('cfdBadge').textContent = `排隊 #${job.queuePosition}`;
+                $('statusChip').innerHTML = `⏳ 已加入 <b>${job.gpu || 'RTX 5070 Ti'}</b> 排隊佇列：前面還有 <b>${job.queuePosition}</b> 筆（預計約 ${eta} 秒）`;
+              } else if (job.status === 'running') {
+                btn.textContent = `🔥 5070 Ti 演算中 ${job.step}/${job.totalSteps}`;
+                $('cfdBadge').textContent = `${job.step}/${job.totalSteps} (${job.mlups} MLUPS)`;
+                if (job.snapshot && job.snapshot.step !== lastStep) {
+                  lastStep = job.snapshot.step;
+                  job.snapshot.name = `5070 Ti 即時演算 (${state.speedKph} kph)`;
+                  renderCfdSnapshot(job.snapshot);
                 }
-              }
-              if (st.status === 'done' || st.status === 'error' || st.status === 'stopped') {
-                clearInterval(pollLocal);
+              } else if (job.status === 'done') {
+                clearInterval(activePollTimer);
+                if (job.snapshot) {
+                  job.snapshot.name = `5070 Ti 實算完成 (${state.speedKph} kph)`;
+                  renderCfdSnapshot(job.snapshot);
+                }
+                $('cfdBadge').textContent = `✅ ${job.elapsedSec}s`;
                 btn.disabled = false;
-                btn.textContent = '⚡ 送本機 RTX 5070 Ti 即時重算';
+                btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+              } else {
+                clearInterval(activePollTimer);
+                btn.disabled = false;
+                btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+                $('statusChip').textContent = `⚠️ 演算中斷：${job.error || job.status}`;
               }
-            } catch {
-              clearInterval(pollLocal);
+            } catch (err) {
+              clearInterval(activePollTimer);
               btn.disabled = false;
-              btn.textContent = '⚡ 送本機 RTX 5070 Ti 即時重算';
+              btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
             }
-          }, 1200);
-        } catch {
+          }, 1000);
+        } catch (err) {
           btn.disabled = false;
-          btn.textContent = '⚡ 送本機 RTX 5070 Ti 即時重算';
-          $('statusChip').innerHTML = '⚠️ 偵測不到本機 5070 Ti 伺服器（請在本機執行 <code>uv run python web_ui.py</code>，或直接觀看預計算 3D 球種）。';
+          btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+          $('statusChip').innerHTML = `⚠️ 無法連線 GPU 伺服器（<code>${baseUrl}</code>）：${err.message}`;
         }
       });
 
