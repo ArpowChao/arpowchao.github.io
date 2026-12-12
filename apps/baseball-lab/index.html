@@ -680,11 +680,19 @@
 
       const trajGroup = new THREE.Group();
       fieldRoot.add(trajGroup);
-      const flyingBall = new THREE.Mesh(
-        new THREE.SphereGeometry(0.065, 20, 16),
-        new THREE.MeshStandardMaterial({ color: 0xd92632, roughness: 0.4 })
-      );
+
+      // 3D 球場中飛行的真實 108 雙針立體白棒球（會繞真實 3D 轉軸旋轉）
+      const flyingBall = new THREE.Group();
+      flyingBall.scale.setScalar(0.082);
+      flyingBall.add(new THREE.Mesh(
+        new THREE.SphereGeometry(1, 32, 24),
+        new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.48 })
+      ));
+      let fieldSeamMesh = buildSeamLine('four');
+      flyingBall.add(fieldSeamMesh);
       fieldRoot.add(flyingBall);
+      let fieldOmegaAxis = new THREE.Vector3(1, 0, 0);
+      let fieldSpinRadPerSec = 0;
 
       // ===== 攝影機軌道控制 =====
       const target = new THREE.Vector3(2.2, 0, 0);
@@ -952,11 +960,22 @@
           new THREE.BufferGeometry().setFromPoints(ghostPts),
           new THREE.LineBasicMaterial({ color: 0x6b8299, transparent: true, opacity: 0.65 })
         ));
-        // 進壘點標記球
-        const hitMarker = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshBasicMaterial({ color: 0x2ee6c5 }));
+        // 同步更新 3D 球場飛行棒球的縫線樣式與真實 3D 旋轉軸
+        clearGroup(fieldSeamMesh);
+        flyingBall.remove(fieldSeamMesh);
+        fieldSeamMesh = buildSeamLine(state.grip);
+        fieldSeamMesh.visible = state.grip !== 'smooth';
+        flyingBall.add(fieldSeamMesh);
+        if (r.omega) {
+          const omT = toField(r.omega);
+          fieldSpinRadPerSec = omT.length();
+          if (fieldSpinRadPerSec > 1e-4) fieldOmegaAxis.copy(omT).normalize();
+        }
+        // 進壘點標記球（青色小環＋灰色無旋轉對照點）
+        const hitMarker = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), new THREE.MeshBasicMaterial({ color: 0x0b8f7a }));
         hitMarker.position.copy(toField(r.plate));
         trajGroup.add(hitMarker);
-        const ghostMarker = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), new THREE.MeshBasicMaterial({ color: 0x6b8299 }));
+        const ghostMarker = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), new THREE.MeshBasicMaterial({ color: 0x6b8299 }));
         ghostMarker.position.copy(toField(r.ghostPlate));
         trajGroup.add(ghostMarker);
 
@@ -1218,6 +1237,10 @@
             }
           }
           flyingBall.position.copy(toField(pCur));
+          // 依慢動作時間比例（0.45x）繞真實 3D 角速度向量旋轉，肉眼清楚看見縫線轉動
+          if (fieldSpinRadPerSec > 1e-4) {
+            flyingBall.rotateOnWorldAxis(fieldOmegaAxis, fieldSpinRadPerSec * dt * 0.14);
+          }
         }
 
         renderer.render(scene, camera);
