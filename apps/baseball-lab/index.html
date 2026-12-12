@@ -344,6 +344,10 @@
           <button type="button" class="btn" data-cfd="slider">滑球 138</button>
           <button type="button" class="btn" data-cfd="smooth" style="grid-column: span 2;">光滑球對照（無縫線 150 kph）</button>
         </div>
+        <label class="chk" style="justify-content: space-between; width: 100%; padding: 4px 2px 0; font-size: 12px; color: var(--text);">
+          <span>🎯 啟用 PitchLab 實測模式（40 呎基準＋影片）</span>
+          <input type="checkbox" id="chkPitchLab" checked />
+        </label>
         <select id="pitchlabSelect">
           <option value="">＋ 載入 PitchLab 影片實測球路（右投）…</option>
         </select>
@@ -413,12 +417,12 @@
 
       <div class="card">
         <div class="card-title">
-          <span>📊 PitchLab 40 呎基準位移</span>
+          <span id="moveCardTitle">📊 PitchLab 40 呎基準位移</span>
           <span id="flightBadge" style="color: var(--muted); font-family: var(--font-mono);">0.40s</span>
         </div>
         <div class="pl-grid">
-          <div class="pl-cell"><span>垂直位移 (40ft)</span><b id="outVB">+0.0 cm</b></div>
-          <div class="pl-cell"><span>水平位移 (40ft)</span><b id="outHB">0.0 cm</b></div>
+          <div class="pl-cell"><span id="lblVB">垂直位移 (40ft)</span><b id="outVB">+0.0 cm</b></div>
+          <div class="pl-cell"><span id="lblHB">水平位移 (40ft)</span><b id="outHB">0.0 cm</b></div>
           <div class="pl-cell gold"><span>有效轉速</span><b id="outActive">2300</b></div>
           <div class="pl-cell"><span>3D CFD 阻力 CD</span><b id="outCD">--</b></div>
           <div class="pl-cell"><span>3D CFD 側力 CY</span><b id="outCY">--</b></div>
@@ -522,6 +526,7 @@
         cfdPreset: 'four_seam',
         hand: 'R',
         grip: 'four',
+        usePitchLab: true,
         armAngleDeg: 40,
         aimMode: 'real',
         elevDeg: -1.6,
@@ -1019,7 +1024,7 @@
           release: rel,
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
-          measureBasis: 'statcast40',
+          measureBasis: state.usePitchLab ? 'statcast40' : 'release',
           aimMode: state.aimMode
         });
         state.pitchResult = r;
@@ -1063,8 +1068,9 @@
           }
         }
 
-        const vb = r.breakCm.z;
-        const hb = -r.breakCm.x; // 投手視角：+ = 三壘側
+        const move = state.usePitchLab ? r.breakCm : r.releaseMovementCm;
+        const vb = move.z;
+        const hb = -move.x; // 投手視角：+ = 三壘側
         $('outVB').textContent = `${vb >= 0 ? '+' : ''}${vb.toFixed(1)} cm`;
         $('outHB').textContent = `${hb >= 0 ? '+' : ''}${hb.toFixed(1)} cm`;
         $('outActive').textContent = `${Math.round(state.rpm * eff)}`;
@@ -1167,9 +1173,10 @@
         const gyroNote = state.gyro >= 45
           ? `陀螺角達 <b>${state.gyro.toFixed(0)}°</b>，約 ${gyroPct}% 是不推球的子彈螺旋旋，僅 <b>${activeRpm} rpm</b>（${effPct}%）產生馬格努斯力。`
           : `有效轉速 <b>${activeRpm} rpm</b>（效率 ${effPct}%），大部分旋轉都轉成推球偏移的馬格努斯力。`;
-        $('spinDescBox').innerHTML = `💡 <b>${isR ? '右投' : '左投'} · 轉軸 ${clockText(state.tilt)}</b>：${gyroNote}<br>球路在最後 40 呎會${vDesc}，水平${hSide}。`;
+        const basisText = state.usePitchLab ? '最後 40 呎' : '出手到本壘全程';
+        $('spinDescBox').innerHTML = `💡 <b>${isR ? '右投' : '左投'} · 轉軸 ${clockText(state.tilt)}</b>：${gyroNote}<br>球路在${basisText}會${vDesc}，水平${hSide}。`;
 
-        if (state.measured) {
+        if (state.usePitchLab && state.measured) {
           const mx = cx + state.measured.h * sx, my = cy - state.measured.v * sy;
           ctx.strokeStyle = '#d97706';
           ctx.lineWidth = 2.2;
@@ -1230,6 +1237,19 @@
           plSel.value = '';
           loadCfdPreset(b.dataset.cfd, true);
         });
+      });
+
+      $('chkPitchLab').addEventListener('change', (e) => {
+        state.usePitchLab = e.target.checked;
+        plSel.style.display = state.usePitchLab ? '' : 'none';
+        if (!state.usePitchLab) {
+          plSel.value = '';
+          state.measured = null;
+        }
+        $('moveCardTitle').textContent = state.usePitchLab ? '📊 PitchLab 40 呎基準位移' : '📊 物理全程位移（出手 → 本壘）';
+        $('lblVB').textContent = state.usePitchLab ? '垂直位移 (40ft)' : '垂直位移 (全程)';
+        $('lblHB').textContent = state.usePitchLab ? '水平位移 (40ft)' : '水平位移 (全程)';
+        updatePitchSimulation();
       });
 
       plSel.addEventListener('change', () => {
