@@ -14,7 +14,7 @@
     const p = P.PRESETS[key];
     return hand === 'L' ? { ...p, tilt: (12 - p.tilt) % 12, observed: [-p.observed[0], p.observed[1]] } : p;
   };
-  const cfg = () => ({ ssw: state.sswOn && state.seams === 'two' ? { cm: state.sswCm, clock: state.hand === 'R' ? 4 : 8 } : undefined, measured: state.useMeasured && state.measured ? state.measured : undefined, pitchType: state.typeKey, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext), aimMode: state.aimMode, hand: state.hand, speedKmh: state.speedKmh, rpm: state.rpm, tilt: state.tilt, efficiency: PL.effFromGyro(state.gyro) });
+  const cfg = () => ({ measureBasis: 'statcast40', ssw: state.sswOn && state.seams === 'two' ? { cm: state.sswCm, clock: state.hand === 'R' ? 4 : 8 } : undefined, measured: state.useMeasured && state.measured ? state.measured : undefined, pitchType: state.typeKey, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext), aimMode: state.aimMode, hand: state.hand, speedKmh: state.speedKmh, rpm: state.rpm, tilt: state.tilt, efficiency: PL.effFromGyro(state.gyro) });
   // physics (x: catcher's right, y: toward mound, z: up) → three.js (X right, Y up, Z toward catcher)
   const toThree = (v) => new T.Vector3(v[0], v[2], -v[1]);
 
@@ -394,7 +394,7 @@
     ctx.textAlign = 'right'; ctx.fillText(`三壘側${R_hand ? '（手臂側）' : '（手套側）'} →`, w - 4, h - 6);
     ctx.textAlign = 'left'; ctx.fillText('↑ 掉得少', cx + 4, 12);
     for (const [k, res] of Object.entries(state.presetResults)) {
-      const m = res.releaseMovementCm, isSel = k === state.preset;
+      const m = res.breakCm, isSel = k === state.preset;
       ctx.fillStyle = isSel ? '#9aa9b1' : '#c3ced3';
       ctx.beginPath(); ctx.arc(X(hView(m.x)), Y(m.z), 4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#7d8d96'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
@@ -402,7 +402,7 @@
     }
     const obs = observed();
     if (obs) { ctx.strokeStyle = '#c4472f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(clamp(obs.h, -R, R)), Y(clamp(obs.v, -R, R)), 6, 0, Math.PI * 2); ctx.stroke(); }
-    const m = r.releaseMovementCm, hx = hView(m.x);
+    const m = r.breakCm, hx = hView(m.x);
     if (r.measured) { const pm = r.predictedMovementCm; ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ef7a2c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(X(clamp(hView(pm.x), -R, R)), Y(clamp(pm.z, -R, R)), 7, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.fillStyle = '#c4632c'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('轉速預測', X(clamp(hView(pm.x), -R, R)) + 9, Y(clamp(pm.z, -R, R)) + 3); }
     ctx.strokeStyle = '#ef7a2c88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(X(hx), Y(m.z)); ctx.stroke();
     ctx.fillStyle = '#ef7a2c'; ctx.beginPath(); ctx.arc(X(clamp(hx, -R, R)), Y(clamp(m.z, -R, R)), 7, 0, Math.PI * 2); ctx.fill();
@@ -495,8 +495,8 @@
     vsel.value = state.video == null ? '' : String(state.video);
     const name = state.preset ? P.PRESETS[state.preset].name : state.video != null ? PL.VIDEO[state.video].short : '自訂';
     $('custom-tag').textContent = name;
-    // PitchLab-style card
-    const m = r.releaseMovementCm, hb = hView(m.x);
+    // PitchLab-style card (aligned to 40 ft / 12.19 m Statcast & PitchLab standard break basis)
+    const m = r.breakCm, hb = hView(m.x);
     $('pl-type').textContent = name;
     const cell = (k, label, val, unit, kind) => `<div class="pl-cell ${kind}">${PL.term(k, label)}<b>${val}<small>${unit}</small></b></div>`;
     $('pl-grid').innerHTML =
@@ -504,9 +504,9 @@
       cell('rpm', '轉速', Math.round(state.rpm), 'rpm', 'in') + cell('active', '啟用中', Math.round(active), 'rpm', 'auto') + cell('eff', '效率', Math.round(eff * 100), '%', 'auto') + cell('gyro', '陀螺', (+state.gyro).toFixed(1), '°', 'in');
     const obs = observed(), act = $('pl-actual'), pm = r.predictedMovementCm;
     act.hidden = false;
-    if (r.measured) act.innerHTML = `球路照 <b>PitchLab 實測</b>畫：垂直 <b>${r.measured.v.toFixed(1)}</b>、水平 <b>${r.measured.h.toFixed(1)}</b> cm<br>只用轉速、轉軸、陀螺角預測：垂直 ${pm.z.toFixed(1)}、水平 ${hView(pm.x).toFixed(1)} cm（實測約為預測的 ${r.liftScale.toFixed(2)} 倍）`;
-    else if (obs) act.innerHTML = `模型預測：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm　·　${obs.src}：垂直 <b>${obs.v.toFixed(1)}</b>、水平 <b>${obs.h.toFixed(1)}</b> cm${state.video != null && state.hand === 'L' ? '（左投為鏡像推算）' : ''}`;
-    else act.innerHTML = `模型預測（由轉速、轉軸、陀螺角算出）：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm`;
+    if (r.measured) act.innerHTML = `球路照 <b>PitchLab 實測</b>畫：垂直 <b>${r.measured.v.toFixed(1)}</b>、水平 <b>${r.measured.h.toFixed(1)}</b> cm<br>40 呎純物理預測：垂直 ${pm.z.toFixed(1)}、水平 ${hView(pm.x).toFixed(1)} cm（實測約為預測的 ${r.liftScale.toFixed(2)} 倍）`;
+    else if (obs) act.innerHTML = `40 呎模型預測：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm　·　${obs.src}：垂直 <b>${obs.v.toFixed(1)}</b>、水平 <b>${obs.h.toFixed(1)}</b> cm${state.video != null && state.hand === 'L' ? '（左投為鏡像推算）' : ''}`;
+    else act.innerHTML = `40 呎模型預測（與 PitchLab / Statcast 同基準）：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm`;
     $('use-measured').checked = state.useMeasured;
     $('ssw-on').checked = state.sswOn; $('ssw').value = state.sswCm; setIf('ssw-num', state.sswCm);
     document.querySelector('.ssw-control').hidden = !state.sswOn;

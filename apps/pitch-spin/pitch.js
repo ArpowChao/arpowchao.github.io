@@ -201,11 +201,15 @@
       sswExtra = { x: withSsw.releaseMovementCm.x - base.releaseMovementCm.x, z: withSsw.releaseMovementCm.z - base.releaseMovementCm.z };
     }
     const pred = simulateOnce(raw, cfg0);
+    const use40 = raw.measureBasis === 'statcast40';
+    const pickBreak = (r) => (use40 ? r.breakCm : r.releaseMovementCm);
     pred.sswExtraCm = sswExtra;
-    pred.predictedMovementCm = pred.releaseMovementCm; pred.liftScale = 1; pred.measured = null;
+    pred.predictedMovementCm = pickBreak(pred);
+    pred.predictedBreakCm = pred.breakCm;
+    pred.liftScale = 1; pred.measured = null;
     const ms = raw.measured;
     if (!ms || !Number.isFinite(+ms.v) || !Number.isFinite(+ms.h)) return pred;
-    const want = Math.hypot(ms.v, ms.h), have0 = Math.hypot(pred.releaseMovementCm.x, pred.releaseMovementCm.z);
+    const want = Math.hypot(ms.v, ms.h), have0 = Math.hypot(pickBreak(pred).x, pickBreak(pred).z);
     if (want < 0.05 || have0 < 0.05) return pred;
     const cfg = normalize(raw);
     cfg.ssw = null; // a measured break already contains any seam effect
@@ -214,11 +218,13 @@
     let res = null;
     for (let i = 0; i < 4; i++) {
       res = simulateOnce(raw, cfg);
-      const have = Math.hypot(res.releaseMovementCm.x, res.releaseMovementCm.z);
+      const have = Math.hypot(pickBreak(res).x, pickBreak(res).z);
       if (have < 1e-6 || Math.abs(have - want) < 0.02) break;
       cfg.liftScale *= want / have;
     }
-    res.predictedMovementCm = pred.releaseMovementCm; res.liftScale = cfg.liftScale; res.measured = { v: +ms.v, h: +ms.h };
+    res.predictedMovementCm = pickBreak(pred);
+    res.predictedBreakCm = pred.breakCm;
+    res.liftScale = cfg.liftScale; res.measured = { v: +ms.v, h: +ms.h };
     return res;
   }
   function simulateOnce(raw, cfg) {

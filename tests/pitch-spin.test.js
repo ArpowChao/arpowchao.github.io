@@ -66,3 +66,12 @@ test('presets land near approximate MLB average movement', () => {
     assert.ok(err < 10, `${key}: model (${m.x.toFixed(0)}, ${m.z.toFixed(0)}) vs (${p.observed})`);
   }
 });
+
+test('statcast40 measureBasis aligns measured calibration to 40-ft breakCm', () => {
+  const r = P.simulate({
+    hand: 'R', speedKmh: 92.8, rpm: 1299, tilt: 0.75, efficiency: Math.cos(38.7 * Math.PI / 180),
+    measureBasis: 'statcast40', measured: { v: 29.7, h: 14.2 }
+  });
+  near(r.breakCm.z, 29.7, 0.2, '40-ft vertical break matches PitchLab measured v');
+  near(-r.breakCm.x, 14.2, 0.2, '40-ft horizontal break matches PitchLab measured h');
+});
