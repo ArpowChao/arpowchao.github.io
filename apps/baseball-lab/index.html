@@ -1176,19 +1176,20 @@
         fieldSeamMesh = buildSeamLine(state.grip, fieldOmegaAxis);
         fieldSeamMesh.visible = state.grip !== 'smooth';
         flyingBall.add(fieldSeamMesh);
-        // 進壘點／地面落點醒目標記（若提前落地，畫在地面真實落點 r.ground.p；否則畫在本壘進壘點 r.plate）
-        function addImpactMarker(posArr, isGround, colorHex) {
+        // 進壘點／地面落點精緻標記（縮小半透明，不遮擋捕手視角）
+        function addImpactMarker(posArr, isGround, colorHex, isGhost = false) {
           const pos = toField(posArr);
+          const op = isGhost ? 0.42 : 0.78;
           const dot = new THREE.Mesh(
-            new THREE.SphereGeometry(0.052, 16, 12),
-            new THREE.MeshBasicMaterial({ color: colorHex })
+            new THREE.SphereGeometry(isGhost ? 0.018 : 0.022, 14, 10),
+            new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: op })
           );
           dot.position.copy(pos);
           trajGroup.add(dot);
 
           const ring = new THREE.Mesh(
-            new THREE.RingGeometry(0.068, 0.095, 28),
-            new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide })
+            new THREE.RingGeometry(0.032, 0.043, 24),
+            new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: op * 0.8 })
           );
           ring.position.copy(pos);
           if (isGround) {
@@ -1200,8 +1201,8 @@
 
         const realEnd = r.ground ? r.ground.p : r.plate;
         const ghostEnd = r.ghostGround ? r.ghostGround.p : r.ghostPlate;
-        addImpactMarker(realEnd, Boolean(r.ground), r.ground ? 0xd9383a : 0x0b8f7a);
-        addImpactMarker(ghostEnd, Boolean(r.ghostGround), 0x64748b);
+        addImpactMarker(realEnd, Boolean(r.ground), r.ground ? 0xd9383a : 0x0b8f7a, false);
+        addImpactMarker(ghostEnd, Boolean(r.ghostGround), 0x64748b, true);
 
         if (state.viewMode === 'field') {
           const call = P.zoneCall(r);
