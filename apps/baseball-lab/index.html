@@ -521,22 +521,64 @@
         new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.52 })
       ));
       function buildSeamLine(grip) {
+        const group = new THREE.Group();
+        const N = 240;
         const pts = [];
-        for (let i = 0; i <= 200; i++) {
-          const t = (2 * Math.PI * i) / 200;
+        for (let i = 0; i <= N; i++) {
+          const t = (2 * Math.PI * i) / N;
           const c = Math.cos(t), s = Math.sin(t);
           const z2 = Math.max(0, 1 - Math.abs(c) ** 6 - Math.abs(s) ** 6);
           let sx = Math.sign(c) * Math.abs(c) ** 3;
           let sy = Math.sign(s) * Math.abs(s) ** 3;
           let sz = Math.sign(Math.sin(2 * t)) * Math.sqrt(z2);
           if (grip === 'two') [sx, sy, sz] = [sz, sx, sy];
-          pts.push(toCfd(sx * 1.012, sy * 1.012, sz * 1.012));
+          pts.push(toCfd(sx, sy, sz).normalize());
         }
-        const curve = new THREE.CatmullRomCurve3(pts, true);
-        return new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 220, 0.022, 8, true),
-          new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.4, emissive: 0x3a080c })
-        );
+
+        // 1. 皮革接縫底帶（寬約真實棒球接縫溝槽）
+        const ridgePts = pts.map((p) => p.clone().multiplyScalar(1.008));
+        const curve = new THREE.CatmullRomCurve3(ridgePts, true);
+        group.add(new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 240, 0.032, 8, true),
+          new THREE.MeshStandardMaterial({ color: 0xd8cfc2, roughness: 0.72 })
+        ));
+
+        // 2. 真實 108 雙針（左右各 108 根斜向 V 字立體紅線，總寬約 0.13 R）
+        const STITCHES = 108;
+        const stitchGeom = new THREE.CapsuleGeometry(0.014, 0.056, 4, 6);
+        const stitchMat = new THREE.MeshStandardMaterial({
+          color: 0xd92632,
+          roughness: 0.35,
+          emissive: 0x3b070a
+        });
+        const inst = new THREE.InstancedMesh(stitchGeom, stitchMat, STITCHES * 2);
+        const dummy = new THREE.Object3D();
+        const up = new THREE.Vector3(0, 1, 0);
+
+        for (let i = 0; i < STITCHES; i++) {
+          const u = i / STITCHES;
+          const p = curve.getPointAt(u).normalize();
+          const tan = curve.getTangentAt(u).normalize();
+          const binorm = new THREE.Vector3().crossVectors(p, tan).normalize();
+
+          // 左右兩排 V 字對稱針腳
+          for (const side of [-1, 1]) {
+            const pos = p.clone()
+              .multiplyScalar(1.018)
+              .addScaledVector(binorm, side * 0.038);
+            const dir = tan.clone()
+              .multiplyScalar(0.68)
+              .addScaledVector(binorm, side * 0.73)
+              .normalize();
+            dummy.position.copy(pos);
+            dummy.quaternion.setFromUnitVectors(up, dir);
+            dummy.updateMatrix();
+            inst.setMatrixAt(i * 2 + (side === 1 ? 1 : 0), dummy.matrix);
+          }
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        group.add(inst);
+        return group;
       }
       let seamMesh = buildSeamLine('four');
       ballGroup.add(seamMesh);
@@ -668,8 +710,8 @@
         $('outCZ').textContent = (snap.forces?.CZ ?? 0).toFixed(3);
         $('cfdBadge').textContent = `${snap.grid ? snap.grid.join('×') : '3D'} GPU`;
 
+        clearGroup(seamMesh);
         ballGroup.remove(seamMesh);
-        seamMesh.geometry.dispose();
         seamMesh = buildSeamLine(snap.grip || state.grip);
         seamMesh.visible = (snap.grip || state.grip) !== 'smooth';
         ballGroup.add(seamMesh);
