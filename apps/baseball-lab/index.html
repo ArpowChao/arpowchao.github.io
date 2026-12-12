@@ -442,9 +442,18 @@
         </div>
 
         <div class="hud-pill-group" id="cfdLayerGroup">
-          <label class="chk"><input type="checkbox" id="chkStream" checked /> 3D 流線</label>
-          <label class="chk"><input type="checkbox" id="chkVortex" /> 3D 渦旋雲</label>
+          <select id="sliceAngleMode" style="width: auto; padding: 4px 7px; font-size: 12px;" title="切面角度模式">
+            <option value="auto" selected>切面：自動跟隨視角</option>
+            <option value="0">鎖定 0°（垂直切面）</option>
+            <option value="30">鎖定 30°（斜切面）</option>
+            <option value="60">鎖定 60°（斜切面）</option>
+            <option value="90">鎖定 90°（水平俯視）</option>
+            <option value="120">鎖定 120°（斜切面）</option>
+            <option value="150">鎖定 150°（斜切面）</option>
+          </select>
+          <label class="chk"><input type="checkbox" id="chkStream" checked /> 切面流線</label>
           <label class="chk"><input type="checkbox" id="chkSlice" checked /> 速度切面</label>
+          <label class="chk"><input type="checkbox" id="chkVortex" /> 渦旋雲</label>
         </div>
 
         <div class="hud-pill-group" id="fieldActionGroup" style="display: none;">
@@ -628,17 +637,14 @@
       const glowTex = makeSoftGlowTexture();
 
       const streamGroup = new THREE.Group();
-      const streamVertGroup = new THREE.Group();
-      const streamHorizGroup = new THREE.Group();
-      const streamRingGroup = new THREE.Group();
-      streamGroup.add(streamVertGroup, streamHorizGroup, streamRingGroup);
       const flowDotGroup = new THREE.Group();
       const vortexGroup = new THREE.Group();
       vortexGroup.visible = false;
       const sliceGroup = new THREE.Group();
       const arrowGroup = new THREE.Group();
       cfdRoot.add(streamGroup, flowDotGroup, vortexGroup, sliceGroup, arrowGroup);
-      let flowTracks = [];
+      let planeRenderers = []; // 儲存 6 個軸向切面 { angleDeg, streamObj, sliceObj, tracks, dotMesh }
+      let activePlaneIdx = 0;
 
       // ---- B. 3D 球場進壘軌跡場景 ----
       const toField = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
@@ -697,14 +703,47 @@
       // ===== 攝影機軌道控制 =====
       const target = new THREE.Vector3(2.2, 0, 0);
       const sph = new THREE.Spherical(13.5, Math.PI * 0.42, 0.55);
+      function selectBestPlane() {
+        if (!planeRenderers.length) return;
+        const mode = $('sliceAngleMode').value;
+        let bestIdx = 0;
+        if (mode !== 'auto') {
+          const want = Number(mode);
+          bestIdx = planeRenderers.findIndex((p) => p.angleDeg === want);
+          if (bestIdx < 0) bestIdx = 0;
+        } else {
+          // 計算攝影機在 YZ 平面的方向，挑選法向量最正對鏡頭的切面
+          const cy = camera.position.y - target.y;
+          const cz = camera.position.z - target.z;
+          const len = Math.hypot(cy, cz) || 1;
+          const ny = cy / len, nz = cz / len;
+          let bestDot = -1;
+          planeRenderers.forEach((p, idx) => {
+            const th = p.angleDeg * DEG;
+            // 切面法向量在 Three.js 為 (0, -sin θ, cos θ)
+            const d = Math.abs(-Math.sin(th) * ny + Math.cos(th) * nz);
+            if (d > bestDot) { bestDot = d; bestIdx = idx; }
+          });
+        }
+        activePlaneIdx = bestIdx;
+        const showStream = $('chkStream').checked;
+        const showSlice = $('chkSlice').checked;
+        planeRenderers.forEach((p, idx) => {
+          const on = idx === bestIdx;
+          p.streamObj.visible = on && showStream;
+          p.dotMesh.visible = on && showStream;
+          p.sliceObj.visible = on && showSlice;
+        });
+        if (state.viewMode === 'cfd' && state.snapshot) {
+          const deg = planeRenderers[bestIdx].angleDeg;
+          $('statusChip').innerHTML = `🌪️ <b>${state.snapshot.name || '3D GPU CFD'}</b>｜目前顯示 <b>${deg}° 軸向切面</b>（旋轉視角會自動切換不同切面流線）`;
+        }
+      }
+
       function updateCam() {
         camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(sph));
         camera.lookAt(target);
-        // 視角自適應：俯視顯示水平面流線，側面／斜視顯示垂直面流線，3D 環狀流線恆常顯示
-        const isTopView = sph.phi < 0.62;
-        streamVertGroup.visible = !isTopView;
-        streamHorizGroup.visible = isTopView;
-        sliceGroup.visible = $('chkSlice').checked && !isTopView;
+        selectBestPlane();
       }
 
       function setCameraPreset(kind) {
@@ -791,57 +830,86 @@
           arrowGroup.add(new THREE.ArrowHelper(liftVec.clone().normalize(), new THREE.Vector3(0, 0, 0), 1.3 + Math.min(2.4, liftVec.length() * 3.0), 0x0b8f7a, 0.36, 0.22));
         }
 
-        // 1. 3D 視角自適應分層流線（垂直面 / 水平面 / 3D 環狀）＋ 動態流動粒子
-        clearGroup(streamVertGroup);
-        clearGroup(streamHorizGroup);
-        clearGroup(streamRingGroup);
+        // 1. 建立 6 個角度軸向切面（每個切面皆有獨立真實切面流線＋動態粒子＋速度切面）
+        clearGroup(streamGroup);
         clearGroup(flowDotGroup);
-        flowTracks = [];
-        for (const line of snap.streamlines || []) {
-          if (line.pts.length < 4) continue;
-          const startY = Math.abs(line.pts[0][1]);
-          const startZ = Math.abs(line.pts[0][2]);
-          let kind = 'ring';
-          if (startY < 0.05) kind = 'vert';
-          else if (startZ < 0.05) kind = 'horiz';
+        clearGroup(sliceGroup);
+        planeRenderers = [];
 
-          const vecs = line.pts.map((p) => toCfd(p[0], p[1], p[2]));
-          const pos = [], col = [];
-          for (let i = 0; i < vecs.length; i++) {
-            pos.push(vecs[i].x, vecs[i].y, vecs[i].z);
-            const c = speedColor(line.sp[i]);
-            col.push(c.r, c.g, c.b);
+        const planesData = Array.isArray(snap.planes) && snap.planes.length
+          ? snap.planes
+          : [{ angleDeg: 0, streamlines: snap.streamlines || [], slice: snap.sliceXZ ? { xRange: snap.sliceXZ.xRange, rRange: snap.sliceXZ.zRange, values: snap.sliceXZ.values } : null }];
+
+        for (const pl of planesData) {
+          const sGrp = new THREE.Group();
+          const tracks = [];
+          for (const line of pl.streamlines || []) {
+            if (line.pts.length < 4) continue;
+            const vecs = line.pts.map((p) => toCfd(p[0], p[1], p[2]));
+            const pos = [], col = [];
+            for (let i = 0; i < vecs.length; i++) {
+              pos.push(vecs[i].x, vecs[i].y, vecs[i].z);
+              const c = speedColor(line.sp[i]);
+              col.push(c.r, c.g, c.b);
+            }
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+            sGrp.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 })));
+            tracks.push({ vecs, sp: line.sp, offsets: [Math.random(), (Math.random() + 0.5) % 1] });
           }
-          const geom = new THREE.BufferGeometry();
-          geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          const lineObj = new THREE.Line(geom, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78 }));
+          streamGroup.add(sGrp);
 
-          if (kind === 'vert') streamVertGroup.add(lineObj);
-          else if (kind === 'horiz') streamHorizGroup.add(lineObj);
-          else streamRingGroup.add(lineObj);
-
-          flowTracks.push({ kind, vecs, sp: line.sp, offsets: [Math.random(), (Math.random() + 0.5) % 1] });
-        }
-
-        const totalDots = flowTracks.length * 2;
-        if (totalDots > 0) {
-          const dotPos = new Float32Array(totalDots * 3);
-          const dotCol = new Float32Array(totalDots * 3);
+          const totalDots = Math.max(1, tracks.length * 2);
           const dotGeom = new THREE.BufferGeometry();
-          dotGeom.setAttribute('position', new THREE.BufferAttribute(dotPos, 3));
-          dotGeom.setAttribute('color', new THREE.BufferAttribute(dotCol, 3));
+          dotGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(totalDots * 3), 3));
+          dotGeom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(totalDots * 3), 3));
           const dotMesh = new THREE.Points(dotGeom, new THREE.PointsMaterial({
-            size: 0.24,
-            map: glowTex,
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.9,
-            depthWrite: false
+            size: 0.24, map: glowTex, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false
           }));
           flowDotGroup.add(dotMesh);
+
+          const slGrp = new THREE.Group();
+          if (pl.slice && pl.slice.values) {
+            const vals = pl.slice.values;
+            const w = vals.length, h = vals[0].length;
+            const cvs = document.createElement('canvas');
+            cvs.width = w; cvs.height = h;
+            const ctx = cvs.getContext('2d');
+            const img = ctx.createImageData(w, h);
+            for (let ix = 0; ix < w; ix++) {
+              for (let ir = 0; ir < h; ir++) {
+                const v = vals[ix][ir];
+                const idx = ((h - 1 - ir) * w + ix) * 4;
+                if (v < 0) img.data[idx + 3] = 0;
+                else {
+                  const dev = Math.abs(v - 1.0);
+                  const alpha = dev < 0.08 ? 0 : Math.min(175, Math.round(((dev - 0.08) / 0.45) * 175));
+                  const c = speedColor(v);
+                  img.data[idx] = Math.round(c.r * 255);
+                  img.data[idx + 1] = Math.round(c.g * 255);
+                  img.data[idx + 2] = Math.round(c.b * 255);
+                  img.data[idx + 3] = alpha;
+                }
+              }
+            }
+            ctx.putImageData(img, 0, 0);
+            const tex = new THREE.CanvasTexture(cvs);
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            const xr = pl.slice.xRange, rr = pl.slice.rRange;
+            const planeMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(xr[1] - xr[0], rr[1] - rr[0]),
+              new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+            );
+            planeMesh.position.set((xr[0] + xr[1]) / 2, 0, 0);
+            planeMesh.rotation.x = pl.angleDeg * DEG;
+            slGrp.add(planeMesh);
+          }
+          sliceGroup.add(slGrp);
+
+          planeRenderers.push({ angleDeg: pl.angleDeg, streamObj: sGrp, sliceObj: slGrp, tracks, dotMesh });
         }
-        updateCam();
 
         // 2. 柔霧 3D 渦旋尾流雲（淺色背景使用 NormalBlending）
         clearGroup(vortexGroup);
@@ -858,56 +926,11 @@
           geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
           geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
           vortexGroup.add(new THREE.Points(geom, new THREE.PointsMaterial({
-            size: 0.42,
-            map: glowTex,
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.22,
-            depthWrite: false
+            size: 0.42, map: glowTex, vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false
           })));
         }
 
-        // 3. 中央 XZ 透明全息速度切面（自由流 |V|/V0 ≈ 1.0 完全透明，只浮現真實加速與尾流區！）
-        clearGroup(sliceGroup);
-        if (snap.sliceXZ) {
-          const vals = snap.sliceXZ.values;
-          const w = vals.length, h = vals[0].length;
-          const cvs = document.createElement('canvas');
-          cvs.width = w; cvs.height = h;
-          const ctx = cvs.getContext('2d');
-          const img = ctx.createImageData(w, h);
-          for (let ix = 0; ix < w; ix++) {
-            for (let iz = 0; iz < h; iz++) {
-              const v = vals[ix][iz];
-              const idx = ((h - 1 - iz) * w + ix) * 4;
-              if (v < 0) {
-                img.data[idx + 3] = 0;
-              } else {
-                const dev = Math.abs(v - 1.0);
-                // 自由流區 (dev < 0.08) 完全透明，擾動越強越清晰
-                const alpha = dev < 0.08 ? 0 : Math.min(185, Math.round(((dev - 0.08) / 0.45) * 185));
-                const c = speedColor(v);
-                img.data[idx] = Math.round(c.r * 255);
-                img.data[idx + 1] = Math.round(c.g * 255);
-                img.data[idx + 2] = Math.round(c.b * 255);
-                img.data[idx + 3] = alpha;
-              }
-            }
-          }
-          ctx.putImageData(img, 0, 0);
-          const tex = new THREE.CanvasTexture(cvs);
-          tex.minFilter = THREE.LinearFilter;
-          tex.magFilter = THREE.LinearFilter;
-          const xr = snap.sliceXZ.xRange, zr = snap.sliceXZ.zRange;
-          const plane = new THREE.Mesh(
-            new THREE.PlaneGeometry(xr[1] - xr[0], zr[1] - zr[0]),
-            new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })
-          );
-          plane.position.set((xr[0] + xr[1]) / 2, (zr[0] + zr[1]) / 2, 0);
-          sliceGroup.add(plane);
-        }
-
-        $('statusChip').innerHTML = `🌪️ <b>${snap.name || '3D GPU CFD'}</b>（${snap.gpu || 'RTX 5070 Ti'} 實算）｜黃箭頭＝旋轉軸，青箭頭＝馬格努斯力`;
+        selectBestPlane();
       }
 
       // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
@@ -1123,9 +1146,10 @@
       }));
 
       document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
-      $('chkStream').addEventListener('change', (e) => { streamGroup.visible = e.target.checked; flowDotGroup.visible = e.target.checked; });
+      $('sliceAngleMode').addEventListener('change', () => selectBestPlane());
+      $('chkStream').addEventListener('change', () => selectBestPlane());
       $('chkVortex').addEventListener('change', (e) => { vortexGroup.visible = e.target.checked; });
-      $('chkSlice').addEventListener('change', () => { updateCam(); });
+      $('chkSlice').addEventListener('change', () => selectBestPlane());
       $('replayPitchBtn').addEventListener('click', () => { state.pitchAnimT = 0; });
       $('fsBtn').addEventListener('click', () => {
         if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1193,34 +1217,29 @@
         lastTs = ts;
         ballGroup.rotateOnWorldAxis(omegaVecThree, dt * 2.2);
 
-        // 動態風洞煙線光點（僅顯示目前視角對應的可見流線平面）
-        if (state.viewMode === 'cfd' && flowDotGroup.children.length && flowTracks.length) {
-          const mesh = flowDotGroup.children[0];
-          const posAttr = mesh.geometry.getAttribute('position');
-          const colAttr = mesh.geometry.getAttribute('color');
-          const isTopView = sph.phi < 0.62;
-          let k = 0;
-          for (const tr of flowTracks) {
-            const visible = tr.kind === 'ring' || (isTopView ? tr.kind === 'horiz' : tr.kind === 'vert');
-            const n = tr.vecs.length - 1;
-            for (let j = 0; j < tr.offsets.length; j++) {
-              tr.offsets[j] = (tr.offsets[j] + dt * 0.42) % 1;
-              if (!visible) {
-                posAttr.setXYZ(k, 9999, 9999, 9999);
+        // 動態風洞煙線光點（僅驅動目前顯示中的軸向切面）
+        if (state.viewMode === 'cfd' && planeRenderers[activePlaneIdx]) {
+          const pl = planeRenderers[activePlaneIdx];
+          if (pl.dotMesh.visible && pl.tracks.length) {
+            const posAttr = pl.dotMesh.geometry.getAttribute('position');
+            const colAttr = pl.dotMesh.geometry.getAttribute('color');
+            let k = 0;
+            for (const tr of pl.tracks) {
+              const n = tr.vecs.length - 1;
+              for (let j = 0; j < tr.offsets.length; j++) {
+                tr.offsets[j] = (tr.offsets[j] + dt * 0.42) % 1;
+                const f = tr.offsets[j] * n;
+                const i0 = Math.floor(f), i1 = Math.min(n, i0 + 1), a = f - i0;
+                const p0 = tr.vecs[i0], p1 = tr.vecs[i1];
+                posAttr.setXYZ(k, p0.x + (p1.x - p0.x) * a, p0.y + (p1.y - p0.y) * a, p0.z + (p1.z - p0.z) * a);
+                const c = speedColor(tr.sp[i0] + (tr.sp[i1] - tr.sp[i0]) * a);
+                colAttr.setXYZ(k, c.r, c.g, c.b);
                 k++;
-                continue;
               }
-              const f = tr.offsets[j] * n;
-              const i0 = Math.floor(f), i1 = Math.min(n, i0 + 1), a = f - i0;
-              const p0 = tr.vecs[i0], p1 = tr.vecs[i1];
-              posAttr.setXYZ(k, p0.x + (p1.x - p0.x) * a, p0.y + (p1.y - p0.y) * a, p0.z + (p1.z - p0.z) * a);
-              const c = speedColor(tr.sp[i0] + (tr.sp[i1] - tr.sp[i0]) * a);
-              colAttr.setXYZ(k, c.r, c.g, c.b);
-              k++;
             }
+            posAttr.needsUpdate = true;
+            colAttr.needsUpdate = true;
           }
-          posAttr.needsUpdate = true;
-          colAttr.needsUpdate = true;
         }
 
         if (state.viewMode === 'field' && state.pitchResult) {
