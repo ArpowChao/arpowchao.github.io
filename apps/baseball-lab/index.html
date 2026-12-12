@@ -362,6 +362,11 @@
             <option value="smooth">無縫線光滑球</option>
           </select>
         </div>
+        <select id="aimMode" title="投球瞄準方式">
+          <option value="nospin" selected>🎯 固定瞄準紅心出手（看旋轉拉偏去哪）</option>
+          <option value="target">⚾ 職業控球（自動修角度讓球進紅心）</option>
+          <option value="real">🏟️ 真實球種出手仰角（MLB 典型角度）</option>
+        </select>
         <div class="slider-row">
           <div class="slider-head"><span>球速 (km/h)</span><b id="vSpeed">150.0</b></div>
           <input id="speed" type="range" min="65" max="170" step="0.5" value="150" />
@@ -472,6 +477,7 @@
         cfdPreset: 'four_seam',
         hand: 'R',
         grip: 'four',
+        aimMode: 'nospin',
         speedKph: 150.0,
         rpm: 2300,
         tilt: 12.0,
@@ -843,14 +849,16 @@
       // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
       function updatePitchSimulation() {
         const eff = Math.cos(state.gyro * DEG);
+        const pitchTypeMap = { four_seam: 'fourSeam', sinker: 'sinker', curveball: 'curveball', slider: 'slider', smooth: 'fourSeam' };
         const r = P.simulate({
           hand: state.hand,
           speedKmh: state.speedKph,
           rpm: state.rpm,
           tilt: state.tilt,
           efficiency: eff,
+          pitchType: pitchTypeMap[state.cfdPreset] || 'fourSeam',
           measureBasis: 'statcast40',
-          aimMode: 'target'
+          aimMode: state.aimMode
         });
         state.pitchResult = r;
         state.pitchAnimT = 0;
@@ -981,9 +989,10 @@
         loadCfdPreset(v[8], false);
       });
 
-      ['hand', 'grip'].forEach((id) => $(id).addEventListener('change', () => {
+      ['hand', 'grip', 'aimMode'].forEach((id) => $(id).addEventListener('change', () => {
         state.hand = $('hand').value;
         state.grip = $('grip').value;
+        state.aimMode = $('aimMode').value;
         updatePitchSimulation();
       }));
 
