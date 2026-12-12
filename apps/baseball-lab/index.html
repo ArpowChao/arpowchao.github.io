@@ -1004,13 +1004,42 @@
           fieldSpinRadPerSec = omT.length();
           if (fieldSpinRadPerSec > 1e-4) fieldOmegaAxis.copy(omT).normalize();
         }
-        // 進壘點標記球（青色小環＋灰色無旋轉對照點）
-        const hitMarker = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), new THREE.MeshBasicMaterial({ color: 0x0b8f7a }));
-        hitMarker.position.copy(toField(r.plate));
-        trajGroup.add(hitMarker);
-        const ghostMarker = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), new THREE.MeshBasicMaterial({ color: 0x6b8299 }));
-        ghostMarker.position.copy(toField(r.ghostPlate));
-        trajGroup.add(ghostMarker);
+        // 進壘點／地面落點醒目標記（若提前落地，畫在地面真實落點 r.ground.p；否則畫在本壘進壘點 r.plate）
+        function addImpactMarker(posArr, isGround, colorHex) {
+          const pos = toField(posArr);
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.052, 16, 12),
+            new THREE.MeshBasicMaterial({ color: colorHex })
+          );
+          dot.position.copy(pos);
+          trajGroup.add(dot);
+
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.068, 0.095, 28),
+            new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide })
+          );
+          ring.position.copy(pos);
+          if (isGround) {
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.02;
+          }
+          trajGroup.add(ring);
+        }
+
+        const realEnd = r.ground ? r.ground.p : r.plate;
+        const ghostEnd = r.ghostGround ? r.ghostGround.p : r.ghostPlate;
+        addImpactMarker(realEnd, Boolean(r.ground), r.ground ? 0xd9383a : 0x0b8f7a);
+        addImpactMarker(ghostEnd, Boolean(r.ghostGround), 0x64748b);
+
+        if (state.viewMode === 'field') {
+          const call = P.zoneCall(r);
+          const callBadge = call === 'strike'
+            ? '<b style="color:#0b8f7a">✅ 好球 (Strike)</b>'
+            : call === 'ground'
+              ? `<b style="color:#d9383a">💥 提前落地（本壘前 ${r.ground.toPlate.toFixed(2)} m，球速慢請提高仰角或切控球模式）</b>`
+              : '<b style="color:#c97a16">⚪ 壞球 (Ball)</b>';
+          $('statusChip').innerHTML = `⚾ <b>3D 球場進壘軌跡</b>｜判定：${callBadge}｜青線＝旋轉球，灰線＝無旋轉對照`;
+        }
 
         // 繪製 2D PitchLab 40 呎位移圖（淺色乾淨白底）
         const cvs = $('moveCanvas');
