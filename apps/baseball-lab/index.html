@@ -860,11 +860,14 @@
         const th = state.tilt * 30 * DEG;
         const eff = Math.cos(state.gyro * DEG);
         const gf = Math.sin(state.gyro * DEG);
-        omegaVecThree = toCfd(gf, Math.cos(th) * eff, -Math.sin(th) * eff).normalize();
+        const rawW = toCfd(gf, Math.cos(th) * eff, -Math.sin(th) * eff);
+        omegaVecThree = rawW.lengthSq() > 1e-6 ? rawW.normalize() : new THREE.Vector3(0, 0, -1);
         refreshWindTunnelSeam(state.grip);
 
         clearGroup(arrowGroup);
-        arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.1, 0xd97706, 0.34, 0.2));
+        if (state.rpm > 1) {
+          arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.1, 0xd97706, 0.34, 0.2));
+        }
         const mMag = eff * Math.min(1.5, state.rpm / 2200);
         if (mMag > 0.04) {
           const mDir = toCfd(0, Math.sin(th), Math.cos(th)).normalize();
@@ -885,9 +888,13 @@
 
         clearGroup(arrowGroup);
         const wu = snap.omegaUnit || [0, 1, 0];
-        omegaVecThree = toCfd(wu[0], wu[1], wu[2]).normalize();
+        const rawW = toCfd(wu[0], wu[1], wu[2]);
+        const hasSpin = rawW.lengthSq() > 1e-6 && (snap.params ? snap.params.rpm > 1 : state.rpm > 1);
+        omegaVecThree = rawW.lengthSq() > 1e-6 ? rawW.normalize() : new THREE.Vector3(0, 0, -1);
         refreshWindTunnelSeam(snap.grip || state.grip);
-        arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.1, 0xd97706, 0.34, 0.2));
+        if (hasSpin) {
+          arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.1, 0xd97706, 0.34, 0.2));
+        }
         const f = snap.forces || { CD: 0, CY: 0, CZ: 0 };
         const liftVec = toCfd(0, f.CY, f.CZ);
         if (liftVec.length() > 0.02) {
@@ -1081,6 +1088,7 @@
           fieldSpinRadPerSec = omT.length();
           if (fieldSpinRadPerSec > 1e-4) fieldOmegaAxis.copy(omT).normalize();
         }
+        flyingBall.quaternion.identity();
         clearGroup(fieldSeamMesh);
         flyingBall.remove(fieldSeamMesh);
         fieldSeamMesh = buildSeamLine(state.grip, fieldOmegaAxis);
@@ -1235,7 +1243,7 @@
         state.grip = v[7];
         syncInputsFromState();
         updatePitchSimulation();
-        loadCfdPreset(v[8], false);
+        loadCfdPreset(v[8], false).then(() => syncWindTunnelSpinVisual());
       });
 
       ['hand', 'grip', 'aimMode'].forEach((id) => $(id).addEventListener('change', () => {
@@ -1422,7 +1430,7 @@
 
         // 風洞模式：棒球依真實 rpm × 慢動作倍率旋轉
         const realOmegaRadPerSec = (state.rpm * 2 * Math.PI) / 60;
-        if (state.viewMode === 'cfd' && state.timeScale > 0) {
+        if (state.viewMode === 'cfd' && state.timeScale > 0 && realOmegaRadPerSec > 1e-4) {
           ballGroup.rotateOnWorldAxis(omegaVecThree, realOmegaRadPerSec * simDt);
         }
 
