@@ -320,6 +320,50 @@
       flex-wrap: wrap;
     }
 
+    .pitcher-pip {
+      position: absolute;
+      top: 62px;
+      right: 14px;
+      width: 174px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 6px 20px rgba(15, 35, 65, 0.14);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      z-index: 12;
+      pointer-events: none;
+    }
+    .pitcher-pip-head {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .pitcher-pip canvas {
+      width: 156px;
+      height: 156px;
+      border-radius: 9px;
+      background: radial-gradient(circle at 50% 45%, #f8fbff 0%, #e6eef8 100%);
+      border: 1px solid #d9e4f1;
+      display: block;
+    }
+    .pitcher-pip-foot {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
     .sync-pill {
       display: inline-flex;
       align-items: center;
@@ -544,6 +588,19 @@
             <option value="0">⏸ 暫停</option>
           </select>
           <button type="button" class="btn primary" id="replayPitchBtn" style="display: none; padding: 5px 10px; font-size: 12px;">▶ 重播</button>
+        </div>
+      </div>
+
+      <div class="pitcher-pip" id="pitcherSpinPip">
+        <div class="pitcher-pip-head">
+          <span>⚾ 投手視角旋轉</span>
+          <span id="pipClockTag" style="color: var(--blue); font-family: var(--font-mono);">12:00</span>
+        </div>
+        <canvas id="pipCanvas" width="156" height="156"></canvas>
+        <div class="pitcher-pip-foot">
+          <span>← 一壘</span>
+          <span id="pipRpmTag">2300 rpm</span>
+          <span>三壘 →</span>
         </div>
       </div>
 
@@ -804,6 +861,34 @@
       fieldRoot.add(flyingBall);
       let fieldOmegaAxis = new THREE.Vector3(1, 0, 0);
       let fieldSpinRadPerSec = 0;
+
+      // ---- C. 3D 球場右上角「投手視角球旋轉」獨立子母視窗 ----
+      const pipCanvas = $('pipCanvas');
+      const pipRenderer = new THREE.WebGLRenderer({ canvas: pipCanvas, antialias: true, alpha: true });
+      pipRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      pipRenderer.setSize(156, 156, false);
+      const pipScene = new THREE.Scene();
+      const pipCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
+      // 投手在 -Z 往本壘 +Z 看：上方 = +Y，右側 = -X（三壘側），左側 = +X（一壘側）
+      pipCamera.position.set(0, 0, -4.1);
+      pipCamera.lookAt(0, 0, 0);
+      pipScene.add(new THREE.AmbientLight(0xffffff, 1.05));
+      const pipKey = new THREE.DirectionalLight(0xffffff, 1.0);
+      pipKey.position.set(-2.5, 4, -4);
+      pipScene.add(pipKey);
+      const pipRim = new THREE.DirectionalLight(0x8bc6fc, 0.45);
+      pipRim.position.set(3, -2, 2);
+      pipScene.add(pipRim);
+
+      const pipBall = new THREE.Group();
+      pipBall.add(new THREE.Mesh(
+        new THREE.SphereGeometry(1, 36, 28),
+        new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.48 })
+      ));
+      let pipSeamMesh = buildSeamLine('four');
+      pipBall.add(pipSeamMesh);
+      const pipArrowGroup = new THREE.Group();
+      pipScene.add(pipBall, pipArrowGroup);
 
       // ===== 攝影機軌道控制 =====
       const target = new THREE.Vector3(2.2, 0, 0);
@@ -1176,6 +1261,26 @@
         fieldSeamMesh = buildSeamLine(state.grip, fieldOmegaAxis);
         fieldSeamMesh.visible = state.grip !== 'smooth';
         flyingBall.add(fieldSeamMesh);
+
+        // 同步更新右上角「投手視角旋轉」子母視窗（縫線、黃色轉軸、青色馬格努斯力方向）
+        pipBall.quaternion.identity();
+        clearGroup(pipSeamMesh);
+        pipBall.remove(pipSeamMesh);
+        pipSeamMesh = buildSeamLine(state.grip, fieldOmegaAxis);
+        pipSeamMesh.visible = state.grip !== 'smooth';
+        pipBall.add(pipSeamMesh);
+        clearGroup(pipArrowGroup);
+        if (fieldSpinRadPerSec > 1e-4) {
+          pipArrowGroup.add(new THREE.ArrowHelper(fieldOmegaAxis, new THREE.Vector3(0, 0, 0), 1.65, 0xd97706, 0.28, 0.16));
+        }
+        if (r.magnusDirection && state.rpm * eff > 50) {
+          const mThree = toField(r.magnusDirection);
+          if (mThree.lengthSq() > 1e-6) {
+            pipArrowGroup.add(new THREE.ArrowHelper(mThree.normalize(), new THREE.Vector3(0, 0, 0), 1.55, 0x0b8f7a, 0.26, 0.15));
+          }
+        }
+        $('pipClockTag').textContent = clockText(state.tilt);
+        $('pipRpmTag').textContent = `${Math.round(state.rpm)} rpm`;
         // 進壘點／地面落點精緻標記（縮小半透明，不遮擋捕手視角）
         function addImpactMarker(posArr, isGround, colorHex, isGhost = false) {
           const pos = toField(posArr);
@@ -1467,6 +1572,7 @@
         fieldRoot.visible = state.viewMode === 'field';
         $('cfdLayerGroup').style.display = state.viewMode === 'cfd' ? 'flex' : 'none';
         $('replayPitchBtn').style.display = state.viewMode === 'field' ? 'inline-flex' : 'none';
+        $('pitcherSpinPip').style.display = state.viewMode === 'field' ? 'flex' : 'none';
         // 切進風洞預設自動用 1/40× 方便看縫線轉動；切進球場預設用 1/5× 看弧線與轉動
         if (state.viewMode === 'cfd' && state.timeScale > 0.1) {
           state.timeScale = 0.025;
@@ -1654,7 +1760,11 @@
           flyingBall.position.copy(toField(pCur));
           if (state.timeScale > 0 && fieldSpinRadPerSec > 1e-4) {
             flyingBall.rotateOnWorldAxis(fieldOmegaAxis, fieldSpinRadPerSec * simDt);
+            // 子母視窗用視覺清晰慢速同步旋轉（避免 1× 時快到看不清縫線）
+            const pipDt = dt * Math.min(state.timeScale, 0.05);
+            pipBall.rotateOnWorldAxis(fieldOmegaAxis, fieldSpinRadPerSec * pipDt);
           }
+          pipRenderer.render(pipScene, pipCamera);
         }
 
         renderer.render(scene, camera);
