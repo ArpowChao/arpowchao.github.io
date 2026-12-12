@@ -362,6 +362,17 @@
             <option value="smooth">無縫線光滑球</option>
           </select>
         </div>
+        <select id="armSlotPreset" title="MLB Baseball Savant 出手臂角預設">
+          <option value="65">🦾 MLB 出手臂角：高壓上肩 (+65°)</option>
+          <option value="40" selected>🦾 MLB 出手臂角：聯盟平均 3/4 (+40°)</option>
+          <option value="12">🦾 MLB 出手臂角：低 3/4 (+12° · 如 Chris Sale)</option>
+          <option value="0">🦾 MLB 出手臂角：水平側投 (0° · Sidearm)</option>
+          <option value="-60">🦾 MLB 出手臂角：極端下勾 (-60° · 如 Tyler Rogers)</option>
+        </select>
+        <div class="ctrl-row">
+          <label><span>Statcast 出手臂角（0°側投）</span><span class="val" id="vArmAngle">+40° · 高 1.80m</span></label>
+          <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
+        </div>
         <select id="aimMode" title="投球瞄準方式">
           <option value="real" selected>🏟️ 真實球種出手仰角（MLB 典型角度）</option>
           <option value="manual">✋ 手動調整出手仰角／偏角</option>
@@ -511,6 +522,7 @@
         cfdPreset: 'four_seam',
         hand: 'R',
         grip: 'four',
+        armAngleDeg: 40,
         aimMode: 'real',
         elevDeg: -1.6,
         azimDeg: -1.9,
@@ -710,7 +722,8 @@
       fieldRoot.add(homePlate);
 
       const trajGroup = new THREE.Group();
-      fieldRoot.add(trajGroup);
+      const armRigGroup = new THREE.Group();
+      fieldRoot.add(trajGroup, armRigGroup);
 
       // 3D 球場中飛行的真實 108 雙針立體白棒球（會繞真實 3D 轉軸旋轉）
       const flyingBall = new THREE.Group();
@@ -988,6 +1001,7 @@
       function updatePitchSimulation() {
         const eff = Math.cos(state.gyro * DEG);
         const pitchTypeMap = { four_seam: 'fourSeam', sinker: 'sinker', curveball: 'curveball', slider: 'slider', smooth: 'fourSeam' };
+        const rel = P.armAngleToRelease(state.armAngleDeg, state.hand);
         const r = P.simulate({
           hand: state.hand,
           speedKmh: state.speedKph,
@@ -995,6 +1009,7 @@
           tilt: state.tilt,
           efficiency: eff,
           pitchType: pitchTypeMap[state.cfdPreset] || 'fourSeam',
+          release: rel,
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
           measureBasis: 'statcast40',
@@ -1002,6 +1017,32 @@
         });
         state.pitchResult = r;
         state.pitchAnimT = 0;
+
+        // 更新 Statcast 出手臂角顯示與 3D 投手丘手臂骨架（肩膀 → 出手點 + 0° 水平參考線）
+        $('vArmAngle').textContent = `${state.armAngleDeg >= 0 ? '+' : ''}${state.armAngleDeg}° · 高 ${rel.z.toFixed(2)}m`;
+        clearGroup(armRigGroup);
+        const sh = toField([rel.shoulder.x, rel.shoulder.y, rel.shoulder.z]);
+        const rp = toField([rel.x, rel.y, rel.z]);
+        const foot = toField([rel.shoulder.x, rel.shoulder.y, 0.25]);
+        const horizEnd = toField([rel.shoulder.x + (state.hand === 'R' ? -0.78 : 0.78), rel.shoulder.y, rel.shoulder.z]);
+        armRigGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([foot, sh]),
+          new THREE.LineBasicMaterial({ color: 0x64748b })
+        ));
+        armRigGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([sh, horizEnd]),
+          new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.7 })
+        ));
+        armRigGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([sh, rp]),
+          new THREE.LineBasicMaterial({ color: 0xd97706 })
+        ));
+        const shDot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), new THREE.MeshBasicMaterial({ color: 0x475569 }));
+        shDot.position.copy(sh);
+        armRigGroup.add(shDot);
+        const relDot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), new THREE.MeshBasicMaterial({ color: 0xd97706 }));
+        relDot.position.copy(rp);
+        armRigGroup.add(relDot);
 
         if (r.angles) {
           $('outReleaseAngle').textContent = `${r.angles.elevation >= 0 ? '+' : ''}${r.angles.elevation.toFixed(1)}° / ${r.angles.azimuth >= 0 ? '+' : ''}${r.angles.azimuth.toFixed(1)}°`;
@@ -1205,6 +1246,16 @@
         refreshWindTunnelSeam(state.grip);
         updatePitchSimulation();
       }));
+
+      $('armSlotPreset').addEventListener('change', () => {
+        state.armAngleDeg = Number($('armSlotPreset').value);
+        $('armAngle').value = state.armAngleDeg;
+        updatePitchSimulation();
+      });
+      $('armAngle').addEventListener('input', () => {
+        state.armAngleDeg = Number($('armAngle').value);
+        updatePitchSimulation();
+      });
 
       $('elev').addEventListener('input', () => {
         state.elevDeg = Number($('elev').value);

@@ -49,10 +49,34 @@
   // fastballs leave the hand slightly downward; curveballs usually leave it upward.
   const REAL_VRA = { fourSeam: -1.6, sinker: -2.0, cutter: -1.0, slider: -0.5, sweeper: -0.3, curveball: 1.6, changeup: -1.3, splitter: -1.4 };
 
+  // MLB Statcast (Baseball Savant) Arm Angle -> 3D release coordinates (catcher's view, metres).
+  // armAngleDeg: angle between horizontal ground plane and shoulder->ball vector
+  // (+90 = over-the-top, +40 = MLB avg 3/4, +12 = low 3/4 like Chris Sale, 0 = sidearm, -60 = submarine like Tyler Rogers).
+  function armAngleToRelease(armAngleDeg, hand) {
+    const a = Math.max(-70, Math.min(85, Number.isFinite(Number(armAngleDeg)) ? Number(armAngleDeg) : 40));
+    const rad = a * DEG;
+    const sign = hand === 'L' ? 1 : -1; // RHP arm side = 3B side (-x in catcher's view)
+    const shoulderX = sign * 0.16;
+    const shoulderZ = 1.34 - Math.max(0, -a / 60) * 0.35; // torso tilts lower in submarine delivery
+    const armLen = 0.72;
+    const rx = shoulderX + sign * armLen * Math.cos(rad);
+    const rz = Math.max(0.28, shoulderZ + armLen * Math.sin(rad));
+    return {
+      x: rx,
+      y: 16.7,
+      z: rz,
+      shoulder: { x: shoulderX, y: 16.7, z: shoulderZ },
+      armAngleDeg: a
+    };
+  }
+
   function normalize(raw) {
     raw = raw || {};
     const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
     const hand = raw.hand === 'L' ? 'L' : 'R';
+    const defaultRel = raw.armAngleDeg != null
+      ? armAngleToRelease(raw.armAngleDeg, hand)
+      : { x: (hand === 'R' ? -1 : 1) * 0.55, y: 16.7, z: 1.78 };
     return {
       hand,
       speedKmh: num(raw.speedKmh, 60, 170, 150),
@@ -63,7 +87,7 @@
       gyroSign: raw.gyroSign === -1 || raw.gyroSign === 1 ? raw.gyroSign : (hand === 'L' ? -1 : 1),
       rho: num(raw.rho, 0.9, 1.3, 1.2),
       cd: num(raw.cd, 0.2, 0.5, 0.33),
-      release: raw.release || { x: (hand === 'R' ? -1 : 1) * 0.55, y: 16.7, z: 1.78 },
+      release: raw.release || defaultRel,
       target: raw.target || { x: 0, z: 0.76 },
       // 'follow' (default): the spin-induced push keeps pointing at the clock direction as the path bends — the way
       // PitchLab/Statcast-style data are reported (垂直:水平 always matches 轉軸). 'fixed': the spin axis stays fixed in
@@ -232,8 +256,10 @@
     let v0;
     if (raw && raw.aimMode === 'manual') v0 = velocityFromAngles(cfg.speedKmh, Number(raw.elevationDeg) || 0, Number(raw.azimuthDeg) || 0);
     else if (raw && raw.aimMode === 'real') {
-      // real pitchers: the pitch type's usual vertical release angle; sideways, straight at the plate centre
-      const vra = REAL_VRA[raw.pitchType] != null ? REAL_VRA[raw.pitchType] : REAL_VRA.fourSeam;
+      // real pitchers: pitch type's usual vertical release angle adjusted for actual arm-angle release height
+      const baseVra = REAL_VRA[raw.pitchType] != null ? REAL_VRA[raw.pitchType] : REAL_VRA.fourSeam;
+      const heightComp = Math.atan2(1.78 - cfg.release.z, cfg.release.y - PLATE_Y) / DEG;
+      const vra = baseVra + heightComp;
       const azim = Math.atan2(-(cfg.target.x - cfg.release.x), cfg.release.y - PLATE_Y) / DEG;
       v0 = velocityFromAngles(cfg.speedKmh, vra, azim);
     }
@@ -272,7 +298,7 @@
 
   return {
     BALL, AREA, G, PLATE_Y, STATCAST_Y, PRESETS, REAL_VRA,
-    liftCoefficient, normalize, movementDirection, spinVector, accel, fly, aim, simulate, velocityFromAngles, releaseAngles, zoneCall,
+    armAngleToRelease, liftCoefficient, normalize, movementDirection, spinVector, accel, fly, aim, simulate, velocityFromAngles, releaseAngles, zoneCall,
     vec: { add, sub, mul, dot, cross, norm, unit }
   };
 });
