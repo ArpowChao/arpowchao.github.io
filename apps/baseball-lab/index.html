@@ -440,8 +440,8 @@
           <button type="button" class="btn" data-cam="oblique">3D 斜視</button>
           <button type="button" class="btn" data-cam="side">側面（三壘側看）</button>
           <button type="button" class="btn" data-cam="top">俯視</button>
-          <button type="button" class="btn" data-cam="pitcher">投手 / 迎風</button>
-          <button type="button" class="btn" data-cam="catcher">捕手 / 尾流</button>
+          <button type="button" class="btn" data-cam="pitcher">投手 / 尾流</button>
+          <button type="button" class="btn" data-cam="catcher">捕手 / 迎風</button>
         </div>
 
         <div class="hud-pill-group" id="cfdLayerGroup">
@@ -558,7 +558,8 @@
       scene.add(cfdRoot, fieldRoot);
 
       // ---- A. 3D 氣流風洞場景 ----
-      const toCfd = (x, y, z) => new THREE.Vector3(x, z, y);
+      // 正右手座標映射：CFD(+x=來流往投手, +y=三壘側, +z=朝上) -> Three.js(+x, +y=朝上, -z=三壘側)
+      const toCfd = (x, y, z) => new THREE.Vector3(x, z, -y);
       const cfdGrid = new THREE.GridHelper(20, 20, 0xc3d4e6, 0xdce7f2);
       cfdGrid.position.set(3, -3.5, 0);
       cfdRoot.add(cfdGrid);
@@ -744,8 +745,8 @@
           let bestDot = -1;
           planeRenderers.forEach((p, idx) => {
             const th = p.angleDeg * DEG;
-            // 切面法向量在 Three.js 為 (0, -sin θ, cos θ)
-            const d = Math.abs(-Math.sin(th) * ny + Math.cos(th) * nz);
+            // 切面法向量在 Three.js 為 (0, sin θ, cos θ)
+            const d = Math.abs(Math.sin(th) * ny + Math.cos(th) * nz);
             if (d > bestDot) { bestDot = d; bestIdx = idx; }
           });
         }
@@ -772,12 +773,12 @@
 
       function setCameraPreset(kind) {
         if (state.viewMode === 'cfd') {
-          target.set(2.2, 0, 0);
-          if (kind === 'oblique') { sph.theta = 0.55; sph.phi = Math.PI * 0.42; sph.radius = 13.5; }
-          else if (kind === 'side') { sph.theta = 0; sph.phi = Math.PI * 0.5; sph.radius = 14; }
-          else if (kind === 'top') { sph.theta = 0; sph.phi = 0.09; sph.radius = 15; }
-          else if (kind === 'pitcher') { target.set(0.4, 0, 0); sph.theta = -Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 9.5; }
-          else { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 12; }
+          target.set(1.8, 0, 0);
+          if (kind === 'oblique') { sph.theta = Math.PI - 0.55; sph.phi = Math.PI * 0.42; sph.radius = 13.5; }
+          else if (kind === 'side') { sph.theta = Math.PI; sph.phi = Math.PI * 0.5; sph.radius = 14; }
+          else if (kind === 'top') { sph.theta = Math.PI; sph.phi = 0.09; sph.radius = 15; }
+          else if (kind === 'pitcher') { target.set(1.0, 0, 0); sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 12; }
+          else { target.set(0.4, 0, 0); sph.theta = -Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 9.5; }
         } else {
           target.set(0, 1.0, -8.5);
           if (kind === 'oblique') { sph.theta = -0.55; sph.phi = Math.PI * 0.42; sph.radius = 16; }
