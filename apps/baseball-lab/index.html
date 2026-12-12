@@ -458,8 +458,15 @@
           <label class="chk"><input type="checkbox" id="chkVortex" /> 渦旋雲</label>
         </div>
 
-        <div class="hud-pill-group" id="fieldActionGroup" style="display: none;">
-          <button type="button" class="btn primary" id="replayPitchBtn" style="padding: 5px 11px; font-size: 12px;">▶ 重播</button>
+        <div class="hud-pill-group" id="speedControlGroup">
+          <select id="slowMoSelect" style="width: auto; padding: 4px 7px; font-size: 12px;" title="動畫播放倍率">
+            <option value="1">1× 真實速度</option>
+            <option value="0.2" selected>1/5× 慢動作</option>
+            <option value="0.05">1/20× 慢動作</option>
+            <option value="0.025">1/40× 超慢看縫線</option>
+            <option value="0">⏸ 暫停</option>
+          </select>
+          <button type="button" class="btn primary" id="replayPitchBtn" style="display: none; padding: 5px 10px; font-size: 12px;">▶ 重播</button>
         </div>
       </div>
 
@@ -513,7 +520,8 @@
         measured: null,
         snapshot: null,
         pitchResult: null,
-        pitchAnimT: 0
+        pitchAnimT: 0,
+        timeScale: 0.2
       };
 
       const clockText = (t) => {
@@ -1154,7 +1162,15 @@
         cfdRoot.visible = state.viewMode === 'cfd';
         fieldRoot.visible = state.viewMode === 'field';
         $('cfdLayerGroup').style.display = state.viewMode === 'cfd' ? 'flex' : 'none';
-        $('fieldActionGroup').style.display = state.viewMode === 'field' ? 'flex' : 'none';
+        $('replayPitchBtn').style.display = state.viewMode === 'field' ? 'inline-flex' : 'none';
+        // 切進風洞預設自動用 1/40× 方便看縫線轉動；切進球場預設用 1/5× 看弧線與轉動
+        if (state.viewMode === 'cfd' && state.timeScale > 0.1) {
+          state.timeScale = 0.025;
+          $('slowMoSelect').value = '0.025';
+        } else if (state.viewMode === 'field' && state.timeScale === 0.025) {
+          state.timeScale = 0.2;
+          $('slowMoSelect').value = '0.2';
+        }
         setCameraPreset('oblique');
         if (state.viewMode === 'field') {
           $('statusChip').innerHTML = '⚾ <b>3D 球場進壘軌跡</b>：青線＝有旋轉真實球路，灰線＝無旋轉對照，金框＝本壘好球帶';
@@ -1168,6 +1184,9 @@
       $('chkStream').addEventListener('change', () => selectBestPlane());
       $('chkVortex').addEventListener('change', (e) => { vortexGroup.visible = e.target.checked; });
       $('chkSlice').addEventListener('change', () => selectBestPlane());
+      $('slowMoSelect').addEventListener('change', () => {
+        state.timeScale = Number($('slowMoSelect').value);
+      });
       $('replayPitchBtn').addEventListener('click', () => { state.pitchAnimT = 0; });
       $('fsBtn').addEventListener('click', () => {
         if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1276,19 +1295,26 @@
       function animate(ts) {
         const dt = Math.min(0.05, (ts - lastTs) / 1000);
         lastTs = ts;
-        ballGroup.rotateOnWorldAxis(omegaVecThree, dt * 2.2);
+        const simDt = dt * state.timeScale;
 
-        // 動態風洞煙線光點（僅驅動目前顯示中的軸向切面）
-        if (state.viewMode === 'cfd' && planeRenderers[activePlaneIdx]) {
+        // 風洞模式：棒球依真實 rpm × 慢動作倍率旋轉
+        const realOmegaRadPerSec = (state.rpm * 2 * Math.PI) / 60;
+        if (state.viewMode === 'cfd' && state.timeScale > 0) {
+          ballGroup.rotateOnWorldAxis(omegaVecThree, realOmegaRadPerSec * simDt);
+        }
+
+        // 動態風洞煙線光點（隨倍率同步加速／減速／暫停）
+        if (state.viewMode === 'cfd' && state.timeScale > 0 && planeRenderers[activePlaneIdx]) {
           const pl = planeRenderers[activePlaneIdx];
           if (pl.dotMesh.visible && pl.tracks.length) {
             const posAttr = pl.dotMesh.geometry.getAttribute('position');
             const colAttr = pl.dotMesh.geometry.getAttribute('color');
+            const dotStep = dt * Math.max(0.15, Math.min(1.6, state.timeScale * 14));
             let k = 0;
             for (const tr of pl.tracks) {
               const n = tr.vecs.length - 1;
               for (let j = 0; j < tr.offsets.length; j++) {
-                tr.offsets[j] = (tr.offsets[j] + dt * 0.42) % 1;
+                tr.offsets[j] = (tr.offsets[j] + dotStep) % 1;
                 const f = tr.offsets[j] * n;
                 const i0 = Math.floor(f), i1 = Math.min(n, i0 + 1), a = f - i0;
                 const p0 = tr.vecs[i0], p1 = tr.vecs[i1];
@@ -1303,9 +1329,12 @@
           }
         }
 
+        // 3D 球場模式：飛行與自轉嚴格採用同一個物理慢動作倍率 simDt
         if (state.viewMode === 'field' && state.pitchResult) {
           const r = state.pitchResult;
-          state.pitchAnimT = (state.pitchAnimT + dt * 0.45) % (r.flightTime + 0.35);
+          if (state.timeScale > 0) {
+            state.pitchAnimT = (state.pitchAnimT + simDt) % (r.flightTime + 0.12);
+          }
           const tCur = Math.min(r.flightTime, state.pitchAnimT);
           const pts = r.path;
           let pCur = pts[pts.length - 1].p;
@@ -1317,9 +1346,8 @@
             }
           }
           flyingBall.position.copy(toField(pCur));
-          // 依慢動作時間比例（0.45x）繞真實 3D 角速度向量旋轉，肉眼清楚看見縫線轉動
-          if (fieldSpinRadPerSec > 1e-4) {
-            flyingBall.rotateOnWorldAxis(fieldOmegaAxis, fieldSpinRadPerSec * dt * 0.14);
+          if (state.timeScale > 0 && fieldSpinRadPerSec > 1e-4) {
+            flyingBall.rotateOnWorldAxis(fieldOmegaAxis, fieldSpinRadPerSec * simDt);
           }
         }
 
@@ -1327,7 +1355,9 @@
         requestAnimationFrame(animate);
       }
 
-      // 初始化
+      // 初始化（預設進入 3D 風洞，慢動作倍率設為 1/40× 方便看縫線旋轉）
+      state.timeScale = 0.025;
+      $('slowMoSelect').value = '0.025';
       syncInputsFromState();
       updatePitchSimulation();
       loadCfdPreset('four_seam', true);
