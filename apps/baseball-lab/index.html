@@ -870,7 +870,7 @@
       const pipScene = new THREE.Scene();
       const pipCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 20);
       // 投手在 -Z 往本壘 +Z 看：上方 = +Y，右側 = -X（三壘側），左側 = +X（一壘側）
-      pipCamera.position.set(0, 0, -4.1);
+      pipCamera.position.set(0, 0, -5.4);
       pipCamera.lookAt(0, 0, 0);
       pipScene.add(new THREE.AmbientLight(0xffffff, 1.05));
       const pipKey = new THREE.DirectionalLight(0xffffff, 1.0);
@@ -1171,7 +1171,9 @@
       // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
       function updatePitchSimulation() {
         const eff = Math.cos(state.gyro * DEG);
-        const pitchTypeMap = { four_seam: 'fourSeam', sinker: 'sinker', curveball: 'curveball', slider: 'slider', smooth: 'fourSeam' };
+        // 依目前實際轉軸方向（後旋／前旋／側旋）動態決定基準發射球種，避免切轉軸後還卡在舊球種仰角
+        const vSpinCos = Math.cos(state.tilt * 30 * DEG);
+        const autoPitchType = vSpinCos < -0.25 ? 'curveball' : (vSpinCos > 0.25 ? 'fourSeam' : 'slider');
         const rel = P.armAngleToRelease(state.armAngleDeg, state.hand);
         const r = P.simulate({
           hand: state.hand,
@@ -1179,7 +1181,7 @@
           rpm: state.rpm,
           tilt: state.tilt,
           efficiency: eff,
-          pitchType: pitchTypeMap[state.cfdPreset] || 'fourSeam',
+          pitchType: autoPitchType,
           release: rel,
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
