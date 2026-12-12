@@ -363,10 +363,25 @@
           </select>
         </div>
         <select id="aimMode" title="投球瞄準方式">
-          <option value="nospin" selected>🎯 固定瞄準紅心出手（看旋轉拉偏去哪）</option>
-          <option value="target">⚾ 職業控球（自動修角度讓球進紅心）</option>
-          <option value="real">🏟️ 真實球種出手仰角（MLB 典型角度）</option>
+          <option value="real" selected>🏟️ 真實球種出手仰角（MLB 典型角度）</option>
+          <option value="manual">✋ 手動調整出手仰角／偏角</option>
+          <option value="nospin">🎯 固定瞄準紅心出手（看旋轉拉偏）</option>
+          <option value="target">⚾ 職業控球（自動修角度進紅心）</option>
         </select>
+        <div class="inline-2" id="manualAngleRow" style="display: none;">
+          <div class="slider-row">
+            <div class="slider-head"><span>出手仰角</span><b id="vElev">-1.6°</b></div>
+            <input id="elev" type="range" min="-6" max="10" step="0.1" value="-1.6" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>出手偏角</span><b id="vAzim">-1.9°</b></div>
+            <input id="azim" type="range" min="-5" max="5" step="0.1" value="-1.9" />
+          </div>
+        </div>
+        <div class="slider-head" style="padding-top: 2px;">
+          <span>實際出手角度（仰角 / 偏角）</span>
+          <b id="outReleaseAngle">-1.6° / -1.9°</b>
+        </div>
         <div class="slider-row">
           <div class="slider-head"><span>球速 (km/h)</span><b id="vSpeed">150.0</b></div>
           <input id="speed" type="range" min="65" max="170" step="0.5" value="150" />
@@ -433,7 +448,7 @@
         </div>
 
         <div class="hud-pill-group" id="fieldActionGroup" style="display: none;">
-          <button type="button" class="btn primary" id="replayPitchBtn" style="padding: 6px 14px; font-size: 13px;">▶ 重播投球</button>
+          <button type="button" class="btn primary" id="replayPitchBtn" style="padding: 5px 11px; font-size: 12px;">▶ 重播</button>
         </div>
       </div>
 
@@ -477,7 +492,9 @@
         cfdPreset: 'four_seam',
         hand: 'R',
         grip: 'four',
-        aimMode: 'nospin',
+        aimMode: 'real',
+        elevDeg: -1.6,
+        azimDeg: -1.9,
         speedKph: 150.0,
         rpm: 2300,
         tilt: 12.0,
@@ -635,9 +652,31 @@
         new THREE.BufferGeometry().setFromPoints(zonePts),
         new THREE.LineBasicMaterial({ color: 0xd97706 })
       ));
-      const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.04, 0.15), new THREE.MeshBasicMaterial({ color: 0x334155 }));
-      rubber.position.set(0, 0.02, -18.44);
+      // 棕色投手丘圓台＋白色投手板＋五角形本壘板
+      const mound = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.8, 2.7, 0.25, 32),
+        new THREE.MeshStandardMaterial({ color: 0xc29b70, roughness: 0.9 })
+      );
+      mound.position.set(0, 0.125, -18.44);
+      fieldRoot.add(mound);
+      const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.04, 0.15), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      rubber.position.set(0, 0.26, -18.44);
       fieldRoot.add(rubber);
+
+      const plateShape = new THREE.Shape();
+      plateShape.moveTo(-0.216, 0.4318);
+      plateShape.lineTo(0.216, 0.4318);
+      plateShape.lineTo(0.216, 0.216);
+      plateShape.lineTo(0, 0);
+      plateShape.lineTo(-0.216, 0.216);
+      plateShape.closePath();
+      const homePlate = new THREE.Mesh(
+        new THREE.ShapeGeometry(plateShape),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      homePlate.rotation.x = -Math.PI / 2;
+      homePlate.position.set(0, 0.015, 0);
+      fieldRoot.add(homePlate);
 
       const trajGroup = new THREE.Group();
       fieldRoot.add(trajGroup);
@@ -874,11 +913,25 @@
           tilt: state.tilt,
           efficiency: eff,
           pitchType: pitchTypeMap[state.cfdPreset] || 'fourSeam',
+          elevationDeg: state.elevDeg,
+          azimuthDeg: state.azimDeg,
           measureBasis: 'statcast40',
           aimMode: state.aimMode
         });
         state.pitchResult = r;
         state.pitchAnimT = 0;
+
+        if (r.angles) {
+          $('outReleaseAngle').textContent = `${r.angles.elevation >= 0 ? '+' : ''}${r.angles.elevation.toFixed(1)}° / ${r.angles.azimuth >= 0 ? '+' : ''}${r.angles.azimuth.toFixed(1)}°`;
+          if (state.aimMode !== 'manual') {
+            state.elevDeg = +r.angles.elevation.toFixed(1);
+            state.azimDeg = +r.angles.azimuth.toFixed(1);
+            $('elev').value = state.elevDeg;
+            $('azim').value = state.azimDeg;
+            $('vElev').textContent = `${state.elevDeg >= 0 ? '+' : ''}${state.elevDeg.toFixed(1)}°`;
+            $('vAzim').textContent = `${state.azimDeg >= 0 ? '+' : ''}${state.azimDeg.toFixed(1)}°`;
+          }
+        }
 
         const vb = r.breakCm.z;
         const hb = -r.breakCm.x; // 投手視角：+ = 三壘側
@@ -1010,8 +1063,20 @@
         state.hand = $('hand').value;
         state.grip = $('grip').value;
         state.aimMode = $('aimMode').value;
+        $('manualAngleRow').style.display = state.aimMode === 'manual' ? 'grid' : 'none';
         updatePitchSimulation();
       }));
+
+      $('elev').addEventListener('input', () => {
+        state.elevDeg = Number($('elev').value);
+        $('vElev').textContent = `${state.elevDeg >= 0 ? '+' : ''}${state.elevDeg.toFixed(1)}°`;
+        updatePitchSimulation();
+      });
+      $('azim').addEventListener('input', () => {
+        state.azimDeg = Number($('azim').value);
+        $('vAzim').textContent = `${state.azimDeg >= 0 ? '+' : ''}${state.azimDeg.toFixed(1)}°`;
+        updatePitchSimulation();
+      });
 
       ['speed', 'rpm', 'tilt', 'gyro'].forEach((id) => $(id).addEventListener('input', () => {
         state.speedKph = Number($('speed').value);
@@ -1030,7 +1095,7 @@
         fieldRoot.visible = state.viewMode === 'field';
         $('cfdLayerGroup').style.display = state.viewMode === 'cfd' ? 'flex' : 'none';
         $('fieldActionGroup').style.display = state.viewMode === 'field' ? 'flex' : 'none';
-        setCameraPreset(state.viewMode === 'cfd' ? 'oblique' : 'catcher');
+        setCameraPreset('oblique');
         if (state.viewMode === 'field') {
           $('statusChip').innerHTML = '⚾ <b>3D 球場進壘軌跡</b>：青線＝有旋轉真實球路，灰線＝無旋轉對照，金框＝本壘好球帶';
         } else if (state.snapshot) {
