@@ -831,15 +831,35 @@
         }
       }
 
-      let omegaVecThree = new THREE.Vector3(0, 0, 1);
+      let omegaVecThree = new THREE.Vector3(0, 0, -1);
 
       function refreshWindTunnelSeam(gripVal) {
         const g = gripVal || state.grip;
+        ballGroup.quaternion.identity();
         clearGroup(seamMesh);
         ballGroup.remove(seamMesh);
         seamMesh = buildSeamLine(g, omegaVecThree);
         seamMesh.visible = g !== 'smooth';
         ballGroup.add(seamMesh);
+      }
+
+      function syncWindTunnelSpinVisual() {
+        const th = state.tilt * 30 * DEG;
+        const eff = Math.cos(state.gyro * DEG);
+        const gf = Math.sin(state.gyro * DEG);
+        omegaVecThree = toCfd(gf, Math.cos(th) * eff, -Math.sin(th) * eff).normalize();
+        refreshWindTunnelSeam(state.grip);
+
+        clearGroup(arrowGroup);
+        arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.1, 0xd97706, 0.34, 0.2));
+        const mMag = eff * Math.min(1.5, state.rpm / 2200);
+        if (mMag > 0.04) {
+          const mDir = toCfd(0, Math.sin(th), Math.cos(th)).normalize();
+          arrowGroup.add(new THREE.ArrowHelper(mDir, new THREE.Vector3(0, 0, 0), 1.3 + mMag * 1.4, 0x0b8f7a, 0.36, 0.22));
+        }
+        if (state.viewMode === 'cfd') {
+          $('statusChip').innerHTML = `🎛️ <b>轉軸 ${clockText(state.tilt)} / 陀螺角 ${state.gyro.toFixed(0)}°</b>：球體旋轉軸與箭頭已即時同步（點左下角 <b>⚡ 送進 RTX 5070 Ti</b> 可重算新 3D 氣流）`;
+        }
       }
 
       function renderCfdSnapshot(snap) {
@@ -1204,6 +1224,7 @@
         state.gyro = Number($('gyro').value);
         state.measured = null;
         syncInputsFromState();
+        syncWindTunnelSpinVisual();
         updatePitchSimulation();
       }));
 
