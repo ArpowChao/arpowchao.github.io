@@ -320,6 +320,24 @@
       flex-wrap: wrap;
     }
 
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(15, 35, 65, 0.08);
+      white-space: nowrap;
+    }
+    .sync-pill.preset { background: #eef5ff; border-color: #9ec0f2; color: #164e9e; }
+    .sync-pill.live { background: #e8fbf5; border-color: #6fd3b8; color: #076959; }
+    .sync-pill.stale { background: #fff7e6; border-color: #e9b963; color: #9a5b04; }
+
     .status-chip {
       background: rgba(255, 255, 255, 0.94);
       border: 1px solid var(--border);
@@ -462,6 +480,7 @@
           <span id="moveCardTitle">📊 PitchLab 40 呎基準位移</span>
           <span id="flightBadge" style="color: var(--muted); font-family: var(--font-mono);">0.40s</span>
         </div>
+        <div style="font-size: 11px; color: var(--muted); margin-top: -4px;">軌跡物理：Sawicki (2003) 高速風洞解析模型｜3D 氣流：RTX 5070 Ti LBM-LES</div>
         <div class="pl-grid">
           <div class="pl-cell"><span id="lblVB">垂直位移 (40ft)</span><b id="outVB">+0.0 cm</b></div>
           <div class="pl-cell"><span id="lblHB">水平位移 (40ft)</span><b id="outHB">0.0 cm</b></div>
@@ -528,7 +547,8 @@
         </div>
       </div>
 
-      <div class="hud-bottom">
+      <div class="hud-bottom" style="gap: 8px; flex-wrap: wrap;">
+        <div class="sync-pill preset" id="cfdSyncPill">🔵 3D 流場：5070 Ti 預計算球種</div>
         <div class="status-chip" id="statusChip">
           正在載入 RTX 5070 Ti 預計算 3D 氣流快照…
         </div>
@@ -893,6 +913,18 @@
 
       let omegaVecThree = new THREE.Vector3(0, 0, -1);
 
+      function setCfdSyncState(mode, extra) {
+        const el = $('cfdSyncPill');
+        el.className = `sync-pill ${mode}`;
+        if (mode === 'live') {
+          el.textContent = `🟢 3D 流場：5070 Ti 即時實算${extra ? '（' + extra + '）' : '（與參數同步）'}`;
+        } else if (mode === 'preset') {
+          el.textContent = `🔵 3D 流場：5070 Ti 預計算球種${extra ? '（' + extra + '）' : ''}`;
+        } else {
+          el.textContent = '🟡 參數已改：3D 氣流尚未重算（軌跡與轉軸已即時更新）';
+        }
+      }
+
       function refreshWindTunnelSeam(gripVal) {
         const g = gripVal || state.grip;
         ballGroup.quaternion.identity();
@@ -1255,6 +1287,7 @@
             updatePitchSimulation();
           }
           renderCfdSnapshot(snap);
+          setCfdSyncState(syncControls ? 'preset' : 'stale', syncControls ? (snap.params?.name || id) : '');
         } catch (err) {
           $('cfdBadge').textContent = 'ERR';
           $('statusChip').textContent = `⚠️ 讀取預計算流場失敗：${err.message}`;
@@ -1331,6 +1364,7 @@
         $('manualAngleRow').style.display = state.aimMode === 'manual' ? 'grid' : 'none';
         if (id === 'grip') {
           document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
+          setCfdSyncState('stale');
         }
         refreshWindTunnelSeam(state.grip);
         updatePitchSimulation();
@@ -1346,6 +1380,7 @@
           state.tilt = state.hand === 'R' ? rTilt : (12 - rTilt) % 12;
           syncInputsFromState();
           syncWindTunnelSpinVisual();
+          setCfdSyncState('stale');
         }
         updatePitchSimulation();
       });
@@ -1391,6 +1426,7 @@
           $('vGyro').textContent = `(${Math.round(Math.cos(state.gyro * DEG) * 100)}%)`;
         }
         syncWindTunnelSpinVisual();
+        setCfdSyncState('stale');
         updatePitchSimulation();
       }
       ['inSpeed', 'inRpm', 'inGyro'].forEach((id) => {
@@ -1419,6 +1455,7 @@
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         syncInputsFromState();
         syncWindTunnelSpinVisual();
+        setCfdSyncState('stale');
         updatePitchSimulation();
       }));
 
@@ -1498,6 +1535,7 @@
           if (startData.cached && startData.snapshot) {
             startData.snapshot.name = `5070 Ti 快取秒回 (${state.speedKph} kph)`;
             renderCfdSnapshot(startData.snapshot);
+            setCfdSyncState('live', '快取秒回 · 與參數同步');
             $('cfdBadge').textContent = '⚡ 快取 0s';
             btn.disabled = false;
             btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
@@ -1528,6 +1566,7 @@
                 if (job.snapshot) {
                   job.snapshot.name = `5070 Ti 實算完成 (${state.speedKph} kph)`;
                   renderCfdSnapshot(job.snapshot);
+                  setCfdSyncState('live', `${job.elapsedSec}s · 與參數同步`);
                 }
                 $('cfdBadge').textContent = `✅ ${job.elapsedSec}s`;
                 btn.disabled = false;
