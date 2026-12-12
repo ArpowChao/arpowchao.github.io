@@ -414,6 +414,7 @@
           <div class="pl-cell"><span>3D CFD 升力 CZ</span><b id="outCZ">--</b></div>
         </div>
         <canvas id="moveCanvas" width="340" height="175"></canvas>
+        <div id="spinDescBox" class="gpu-note" style="background: #f4f8fc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color: var(--text); font-size: 12px; line-height: 1.55;"></div>
       </div>
 
       <div class="card">
@@ -437,7 +438,7 @@
 
         <div class="hud-pill-group" id="camButtons">
           <button type="button" class="btn" data-cam="oblique">3D 斜視</button>
-          <button type="button" class="btn" data-cam="side">側面</button>
+          <button type="button" class="btn" data-cam="side">側面（三壘側看）</button>
           <button type="button" class="btn" data-cam="top">俯視</button>
           <button type="button" class="btn" data-cam="catcher">捕手 / 尾流</button>
         </div>
@@ -756,8 +757,8 @@
           else { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 12; }
         } else {
           target.set(0, 1.0, -8.5);
-          if (kind === 'oblique') { sph.theta = 0.55; sph.phi = Math.PI * 0.42; sph.radius = 16; }
-          else if (kind === 'side') { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.49; sph.radius = 18; }
+          if (kind === 'oblique') { sph.theta = -0.55; sph.phi = Math.PI * 0.42; sph.radius = 16; }
+          else if (kind === 'side') { sph.theta = -Math.PI * 0.5; sph.phi = Math.PI * 0.49; sph.radius = 18; }
           else if (kind === 'top') { sph.theta = 0; sph.phi = 0.08; sph.radius = 22; }
           else { target.set(0, 0.85, -1.5); sph.theta = 0; sph.phi = Math.PI * 0.48; sph.radius = 4.6; }
         }
@@ -1021,9 +1022,25 @@
 
         ctx.fillStyle = '#5b718a';
         ctx.font = '11px sans-serif';
-        ctx.fillText('← 一壘側', 8, h - 6);
-        ctx.fillText('三壘側 →', w - 56, h - 6);
+        const isR = state.hand === 'R';
+        ctx.fillText(`← 一壘側(${isR ? '手套' : '手臂'})`, 6, h - 6);
+        ctx.fillText(`三壘側(${isR ? '手臂' : '手套'}) →`, w - 92, h - 6);
         ctx.fillText('↑ 掉得少', cx + 4, 14);
+
+        // 即時白話旋轉物理描述
+        const activeRpm = Math.round(state.rpm * eff);
+        const effPct = Math.round(eff * 100);
+        const gyroPct = Math.round(Math.sin(state.gyro * DEG) * 100);
+        const vDesc = vb > 3 ? `向上托起、比不轉的球少掉 <b>${vb.toFixed(1)} cm</b>（後旋主導）`
+          : vb < -3 ? `加速往下墜、多掉 <b>${Math.abs(vb).toFixed(1)} cm</b>（前旋主導）`
+            : `上下位移很小（${vb >= 0 ? '+' : ''}${vb.toFixed(1)} cm）`;
+        const hSide = hb > 1.5 ? `往三壘側（${isR ? '手臂側' : '手套側'}）跑 <b>${hb.toFixed(1)} cm</b>`
+          : hb < -1.5 ? `往一壘側（${isR ? '手套側' : '手臂側'}）跑 <b>${Math.abs(hb).toFixed(1)} cm</b>`
+            : '左右幾乎無偏移';
+        const gyroNote = state.gyro >= 45
+          ? `陀螺角達 <b>${state.gyro.toFixed(0)}°</b>，約 ${gyroPct}% 是不推球的子彈螺旋旋，僅 <b>${activeRpm} rpm</b>（${effPct}%）產生馬格努斯力。`
+          : `有效轉速 <b>${activeRpm} rpm</b>（效率 ${effPct}%），大部分旋轉都轉成推球偏移的馬格努斯力。`;
+        $('spinDescBox').innerHTML = `💡 <b>${isR ? '右投' : '左投'} · 轉軸 ${clockText(state.tilt)}</b>：${gyroNote}<br>球路在最後 40 呎會${vDesc}，水平${hSide}。`;
 
         if (state.measured) {
           const mx = cx + state.measured.h * sx, my = cy - state.measured.v * sy;
