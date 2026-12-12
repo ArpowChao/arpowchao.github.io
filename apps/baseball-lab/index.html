@@ -611,9 +611,13 @@
       const glowTex = makeSoftGlowTexture();
 
       const streamGroup = new THREE.Group();
+      const streamVertGroup = new THREE.Group();
+      const streamHorizGroup = new THREE.Group();
+      const streamRingGroup = new THREE.Group();
+      streamGroup.add(streamVertGroup, streamHorizGroup, streamRingGroup);
       const flowDotGroup = new THREE.Group();
       const vortexGroup = new THREE.Group();
-      vortexGroup.visible = false; // 預設關閉渦旋雲保持畫面極度清爽，可於右上角勾選
+      vortexGroup.visible = false;
       const sliceGroup = new THREE.Group();
       const arrowGroup = new THREE.Group();
       cfdRoot.add(streamGroup, flowDotGroup, vortexGroup, sliceGroup, arrowGroup);
@@ -649,6 +653,11 @@
       function updateCam() {
         camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(sph));
         camera.lookAt(target);
+        // 視角自適應：俯視顯示水平面流線，側面／斜視顯示垂直面流線，3D 環狀流線恆常顯示
+        const isTopView = sph.phi < 0.62;
+        streamVertGroup.visible = !isTopView;
+        streamHorizGroup.visible = isTopView;
+        sliceGroup.visible = $('chkSlice').checked && !isTopView;
       }
 
       function setCameraPreset(kind) {
@@ -735,16 +744,19 @@
           arrowGroup.add(new THREE.ArrowHelper(liftVec.clone().normalize(), new THREE.Vector3(0, 0, 0), 1.3 + Math.min(2.4, liftVec.length() * 3.0), 0x0b8f7a, 0.36, 0.22));
         }
 
-        // 1. 3D 平滑煙線流線 + 動態流動煙霧光點（僅繪製乾淨的主流面流線，避免橫向重疊白帶）
-        clearGroup(streamGroup);
+        // 1. 3D 視角自適應分層流線（垂直面 / 水平面 / 3D 環狀）＋ 動態流動粒子
+        clearGroup(streamVertGroup);
+        clearGroup(streamHorizGroup);
+        clearGroup(streamRingGroup);
         clearGroup(flowDotGroup);
         flowTracks = [];
         for (const line of snap.streamlines || []) {
           if (line.pts.length < 4) continue;
-          // 過濾掉在側視會疊成一條硬白線的水平面重疊線，保留垂直主切面與 3D 環狀流線
           const startY = Math.abs(line.pts[0][1]);
           const startZ = Math.abs(line.pts[0][2]);
-          if (startZ < 0.05 && startY > 0.25) continue;
+          let kind = 'ring';
+          if (startY < 0.05) kind = 'vert';
+          else if (startZ < 0.05) kind = 'horiz';
 
           const vecs = line.pts.map((p) => toCfd(p[0], p[1], p[2]));
           const pos = [], col = [];
@@ -756,9 +768,13 @@
           const geom = new THREE.BufferGeometry();
           geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
           geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          streamGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72 })));
+          const lineObj = new THREE.Line(geom, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78 }));
 
-          flowTracks.push({ vecs, sp: line.sp, offsets: [Math.random(), (Math.random() + 0.5) % 1] });
+          if (kind === 'vert') streamVertGroup.add(lineObj);
+          else if (kind === 'horiz') streamHorizGroup.add(lineObj);
+          else streamRingGroup.add(lineObj);
+
+          flowTracks.push({ kind, vecs, sp: line.sp, offsets: [Math.random(), (Math.random() + 0.5) % 1] });
         }
 
         const totalDots = flowTracks.length * 2;
@@ -778,6 +794,7 @@
           }));
           flowDotGroup.add(dotMesh);
         }
+        updateCam();
 
         // 2. 柔霧 3D 渦旋尾流雲（淺色背景使用 NormalBlending）
         clearGroup(vortexGroup);
@@ -1024,7 +1041,7 @@
       document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
       $('chkStream').addEventListener('change', (e) => { streamGroup.visible = e.target.checked; flowDotGroup.visible = e.target.checked; });
       $('chkVortex').addEventListener('change', (e) => { vortexGroup.visible = e.target.checked; });
-      $('chkSlice').addEventListener('change', (e) => { sliceGroup.visible = e.target.checked; });
+      $('chkSlice').addEventListener('change', () => { updateCam(); });
       $('replayPitchBtn').addEventListener('click', () => { state.pitchAnimT = 0; });
       $('fsBtn').addEventListener('click', () => {
         if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1092,16 +1109,23 @@
         lastTs = ts;
         ballGroup.rotateOnWorldAxis(omegaVecThree, dt * 2.2);
 
-        // 動態風洞煙線光點沿著 5070 Ti 3D 流線高速吹過球體
+        // 動態風洞煙線光點（僅顯示目前視角對應的可見流線平面）
         if (state.viewMode === 'cfd' && flowDotGroup.children.length && flowTracks.length) {
           const mesh = flowDotGroup.children[0];
           const posAttr = mesh.geometry.getAttribute('position');
           const colAttr = mesh.geometry.getAttribute('color');
+          const isTopView = sph.phi < 0.62;
           let k = 0;
           for (const tr of flowTracks) {
+            const visible = tr.kind === 'ring' || (isTopView ? tr.kind === 'horiz' : tr.kind === 'vert');
             const n = tr.vecs.length - 1;
             for (let j = 0; j < tr.offsets.length; j++) {
               tr.offsets[j] = (tr.offsets[j] + dt * 0.42) % 1;
+              if (!visible) {
+                posAttr.setXYZ(k, 9999, 9999, 9999);
+                k++;
+                continue;
+              }
               const f = tr.offsets[j] * n;
               const i0 = Math.floor(f), i1 = Math.min(n, i0 + 1), a = f - i0;
               const p0 = tr.vecs[i0], p1 = tr.vecs[i1];
