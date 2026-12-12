@@ -155,6 +155,8 @@
     .slider-head {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 6px;
       font-size: 12.5px;
       color: var(--muted);
     }
@@ -162,6 +164,31 @@
     .slider-head b {
       color: var(--blue);
       font-family: var(--font-mono);
+    }
+
+    .num-in {
+      width: 68px;
+      padding: 2px 6px;
+      border: 1px solid #c5d6ea;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--blue);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: right;
+    }
+    .num-in:focus {
+      outline: 2px solid rgba(29, 111, 216, 0.25);
+      border-color: var(--blue);
+    }
+    .val-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
     }
 
     input[type="range"], select {
@@ -374,7 +401,10 @@
           <option value="-60">🦾 投手姿勢：極端下勾 (-60° · 如 Tyler Rogers)</option>
         </select>
         <div class="slider-row">
-          <div class="slider-head"><span>Statcast 手臂角度（決定出手高低）</span><b id="vArmAngle">+40° · 高 1.80m</b></div>
+          <div class="slider-head">
+            <span>Statcast 手臂角度</span>
+            <span class="val-inline"><input class="num-in" id="inArmAngle" type="number" min="-65" max="80" step="1" value="40" />° · <b id="vArmAngle">高 1.80m</b></span>
+          </div>
           <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
         </div>
         <select id="aimMode" title="發射瞄準方式">
@@ -398,19 +428,31 @@
           <b id="outReleaseAngle">-1.6° / -1.9°</b>
         </div>
         <div class="slider-row">
-          <div class="slider-head"><span>球速 (km/h)</span><b id="vSpeed">150.0</b></div>
+          <div class="slider-head">
+            <span>球速 (km/h)</span>
+            <span class="val-inline"><input class="num-in" id="inSpeed" type="number" min="60" max="175" step="0.1" value="150.0" /> kph</span>
+          </div>
           <input id="speed" type="range" min="65" max="170" step="0.5" value="150" />
         </div>
         <div class="slider-row">
-          <div class="slider-head"><span>總轉速 (rpm)</span><b id="vRpm">2300</b></div>
+          <div class="slider-head">
+            <span>總轉速 (rpm)</span>
+            <span class="val-inline"><input class="num-in" id="inRpm" type="number" min="0" max="3500" step="10" value="2300" /> rpm</span>
+          </div>
           <input id="rpm" type="range" min="0" max="3200" step="10" value="2300" />
         </div>
         <div class="slider-row">
-          <div class="slider-head"><span>轉軸時鐘（12=後旋, 3=三壘側）</span><b id="vTilt">12:00</b></div>
+          <div class="slider-head">
+            <span>轉軸時鐘（可打 12:30）</span>
+            <span class="val-inline"><input class="num-in" id="inTilt" type="text" value="12:00" title="可輸入時鐘格式如 12:30、6:15 或小數如 1.5" /></span>
+          </div>
           <input id="tilt" type="range" min="0" max="12" step="0.25" value="12" />
         </div>
         <div class="slider-row">
-          <div class="slider-head"><span>陀螺角（效率 = cos 陀螺角）</span><b id="vGyro">0° (100%)</b></div>
+          <div class="slider-head">
+            <span>陀螺角（效率）</span>
+            <span class="val-inline"><input class="num-in" id="inGyro" type="number" min="0" max="90" step="0.5" value="0.0" />° <b id="vGyro">(100%)</b></span>
+          </div>
           <input id="gyro" type="range" min="0" max="90" step="0.5" value="0" />
         </div>
       </div>
@@ -1031,7 +1073,9 @@
         state.pitchAnimT = 0;
 
         // 更新 Statcast 出手臂角顯示與 3D 投手丘手臂骨架（肩膀 → 出手點 + 0° 水平參考線）
-        $('vArmAngle').textContent = `${state.armAngleDeg >= 0 ? '+' : ''}${state.armAngleDeg}° · 高 ${rel.z.toFixed(2)}m`;
+        $('inArmAngle').value = state.armAngleDeg;
+        $('armAngle').value = state.armAngleDeg;
+        $('vArmAngle').textContent = `高 ${rel.z.toFixed(2)}m`;
         clearGroup(armRigGroup);
         const sh = toField([rel.shoulder.x, rel.shoulder.y, rel.shoulder.z]);
         const rp = toField([rel.x, rel.y, rel.z]);
@@ -1217,18 +1261,32 @@
         }
       }
 
+      function parseClockInput(raw) {
+        const s = String(raw || '').trim();
+        const m = s.match(/^(\d{1,2})\s*[:：]\s*(\d{1,2})$/);
+        if (m) {
+          const h = Number(m[1]) % 12;
+          const min = Math.max(0, Math.min(59, Number(m[2])));
+          return ((h + min / 60) % 12 + 12) % 12;
+        }
+        const n = Number(s);
+        if (Number.isFinite(n)) return ((n % 12) + 12) % 12;
+        return null;
+      }
+
       function syncInputsFromState() {
         $('hand').value = state.hand;
         $('grip').value = state.grip;
-        $('speed').value = state.speedKph;
-        $('rpm').value = state.rpm;
+        $('speed').value = Math.max(65, Math.min(170, state.speedKph));
+        $('rpm').value = Math.max(0, Math.min(3200, state.rpm));
         $('tilt').value = state.tilt;
         $('gyro').value = state.gyro;
-        $('vSpeed').textContent = state.speedKph.toFixed(1);
-        $('vRpm').textContent = Math.round(state.rpm);
-        $('vTilt').textContent = clockText(state.tilt);
+        $('inSpeed').value = state.speedKph.toFixed(1);
+        $('inRpm').value = Math.round(state.rpm);
+        $('inTilt').value = clockText(state.tilt);
+        $('inGyro').value = state.gyro.toFixed(1);
         const eff = Math.round(Math.cos(state.gyro * DEG) * 100);
-        $('vGyro').textContent = `${state.gyro.toFixed(1)}° (${eff}%)`;
+        $('vGyro').textContent = `(${eff}%)`;
       }
 
       // ===== 事件綁定 =====
@@ -1294,6 +1352,32 @@
       $('armAngle').addEventListener('input', () => {
         state.armAngleDeg = Number($('armAngle').value);
         updatePitchSimulation();
+      });
+      $('inArmAngle').addEventListener('change', () => {
+        const v = Number($('inArmAngle').value);
+        if (Number.isFinite(v)) {
+          state.armAngleDeg = Math.max(-65, Math.min(80, Math.round(v)));
+          updatePitchSimulation();
+        }
+      });
+
+      function applyTypedParams() {
+        const sp = Number($('inSpeed').value);
+        if (Number.isFinite(sp)) state.speedKph = Math.max(60, Math.min(175, sp));
+        const rp = Number($('inRpm').value);
+        if (Number.isFinite(rp)) state.rpm = Math.max(0, Math.min(3500, Math.round(rp)));
+        const tl = parseClockInput($('inTilt').value);
+        if (tl !== null) state.tilt = tl;
+        const gy = Number($('inGyro').value);
+        if (Number.isFinite(gy)) state.gyro = Math.max(0, Math.min(90, gy));
+        state.measured = null;
+        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
+        syncInputsFromState();
+        syncWindTunnelSpinVisual();
+        updatePitchSimulation();
+      }
+      ['inSpeed', 'inRpm', 'inTilt', 'inGyro'].forEach((id) => {
+        $(id).addEventListener('change', applyTypedParams);
       });
 
       $('elev').addEventListener('input', () => {
