@@ -362,35 +362,35 @@
             <option value="smooth">無縫線光滑球</option>
           </select>
         </div>
-        <select id="armSlotPreset" title="MLB Baseball Savant 出手臂角預設">
-          <option value="65">🦾 MLB 出手臂角：高壓上肩 (+65°)</option>
-          <option value="40" selected>🦾 MLB 出手臂角：聯盟平均 3/4 (+40°)</option>
-          <option value="12">🦾 MLB 出手臂角：低 3/4 (+12° · 如 Chris Sale)</option>
-          <option value="0">🦾 MLB 出手臂角：水平側投 (0° · Sidearm)</option>
-          <option value="-60">🦾 MLB 出手臂角：極端下勾 (-60° · 如 Tyler Rogers)</option>
+        <select id="armSlotPreset" title="MLB Baseball Savant 投手手臂姿勢預設（同時連動自然轉軸）">
+          <option value="65">🦾 投手姿勢：高壓上肩 (+65° · 自然轉軸 12:30)</option>
+          <option value="40" selected>🦾 投手姿勢：MLB 平均 3/4 (+40° · 1:15)</option>
+          <option value="12">🦾 投手姿勢：低 3/4 (+12° · 如 Chris Sale)</option>
+          <option value="0">🦾 投手姿勢：水平側投 (0° · Sidearm)</option>
+          <option value="-60">🦾 投手姿勢：極端下勾 (-60° · 如 Tyler Rogers)</option>
         </select>
-        <div class="ctrl-row">
-          <label><span>Statcast 出手臂角（0°側投）</span><span class="val" id="vArmAngle">+40° · 高 1.80m</span></label>
+        <div class="slider-row">
+          <div class="slider-head"><span>Statcast 手臂角度（決定出手高低）</span><b id="vArmAngle">+40° · 高 1.80m</b></div>
           <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
         </div>
-        <select id="aimMode" title="投球瞄準方式">
-          <option value="real" selected>🏟️ 真實球種出手仰角（MLB 典型角度）</option>
-          <option value="manual">✋ 手動調整出手仰角／偏角</option>
-          <option value="nospin">🎯 固定瞄準紅心出手（看旋轉拉偏）</option>
+        <select id="aimMode" title="發射瞄準方式">
+          <option value="real" selected>🏟️ 自然進壘仰角（依球速與出手高低修正）</option>
+          <option value="manual">✋ 手動調整發射仰角／偏角</option>
+          <option value="nospin">🎯 無旋轉直線瞄準紅心（看旋轉拉偏）</option>
           <option value="target">⚾ 職業控球（自動修角度進紅心）</option>
         </select>
         <div class="inline-2" id="manualAngleRow" style="display: none;">
           <div class="slider-row">
-            <div class="slider-head"><span>出手仰角</span><b id="vElev">-1.6°</b></div>
+            <div class="slider-head"><span>發射仰角</span><b id="vElev">-1.6°</b></div>
             <input id="elev" type="range" min="-6" max="10" step="0.1" value="-1.6" />
           </div>
           <div class="slider-row">
-            <div class="slider-head"><span>出手偏角</span><b id="vAzim">-1.9°</b></div>
+            <div class="slider-head"><span>發射偏角</span><b id="vAzim">-1.9°</b></div>
             <input id="azim" type="range" min="-5" max="5" step="0.1" value="-1.9" />
           </div>
         </div>
         <div class="slider-head" style="padding-top: 2px;">
-          <span>實際出手角度（仰角 / 偏角）</span>
+          <span>球體發射角度（仰角 / 偏角）</span>
           <b id="outReleaseAngle">-1.6° / -1.9°</b>
         </div>
         <div class="slider-row">
@@ -1251,13 +1251,24 @@
         state.grip = $('grip').value;
         state.aimMode = $('aimMode').value;
         $('manualAngleRow').style.display = state.aimMode === 'manual' ? 'grid' : 'none';
+        if (id === 'grip') {
+          document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
+        }
         refreshWindTunnelSeam(state.grip);
         updatePitchSimulation();
       }));
 
+      // MLB Baseball Savant 出手臂角對應速球自然轉軸（右投時鐘；左投自動鏡像）
+      const ARM_SLOT_TILT_RHP = { 65: 0.5, 40: 1.25, 12: 2.25, 0: 2.75, '-60': 5.0 };
       $('armSlotPreset').addEventListener('change', () => {
         state.armAngleDeg = Number($('armSlotPreset').value);
         $('armAngle').value = state.armAngleDeg;
+        const rTilt = ARM_SLOT_TILT_RHP[state.armAngleDeg];
+        if (rTilt != null) {
+          state.tilt = state.hand === 'R' ? rTilt : (12 - rTilt) % 12;
+          syncInputsFromState();
+          syncWindTunnelSpinVisual();
+        }
         updatePitchSimulation();
       });
       $('armAngle').addEventListener('input', () => {
@@ -1282,6 +1293,7 @@
         state.tilt = Number($('tilt').value);
         state.gyro = Number($('gyro').value);
         state.measured = null;
+        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         syncInputsFromState();
         syncWindTunnelSpinVisual();
         updatePitchSimulation();

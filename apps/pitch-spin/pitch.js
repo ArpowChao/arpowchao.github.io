@@ -256,11 +256,16 @@
     let v0;
     if (raw && raw.aimMode === 'manual') v0 = velocityFromAngles(cfg.speedKmh, Number(raw.elevationDeg) || 0, Number(raw.azimuthDeg) || 0);
     else if (raw && raw.aimMode === 'real') {
-      // real pitchers: pitch type's usual vertical release angle adjusted for actual arm-angle release height
+      // real pitchers: pitch type's usual vertical release angle adjusted for actual arm-angle height and pitch speed gravity drop
       const baseVra = REAL_VRA[raw.pitchType] != null ? REAL_VRA[raw.pitchType] : REAL_VRA.fourSeam;
-      const heightComp = Math.atan2(1.78 - cfg.release.z, cfg.release.y - PLATE_Y) / DEG;
-      const vra = baseVra + heightComp;
-      const azim = Math.atan2(-(cfg.target.x - cfg.release.x), cfg.release.y - PLATE_Y) / DEG;
+      const dist = cfg.release.y - PLATE_Y;
+      const heightComp = Math.atan2(1.78 - cfg.release.z, dist) / DEG;
+      const refKmh = (PRESETS[raw.pitchType] && PRESETS[raw.pitchType].speedKmh) || 152;
+      const tRef = dist / (refKmh / 3.6);
+      const tCur = dist / (cfg.speedKmh / 3.6);
+      const speedComp = Math.atan2(0.5 * G * (tCur * tCur - tRef * tRef), dist) / DEG;
+      const vra = baseVra + heightComp + speedComp;
+      const azim = Math.atan2(-(cfg.target.x - cfg.release.x), dist) / DEG;
       v0 = velocityFromAngles(cfg.speedKmh, vra, azim);
     }
     else v0 = aim(cfg, !(raw && raw.aimMode === 'nospin'));
