@@ -208,8 +208,22 @@ compress_html:
 exclude:
   - "*.gem"
   - "*.gemspec"
+  - "*.gs"
+  - "*.bak"
   - docs
   - tools
+  - scratch
+  - backend
+  - notebooks
+  - tests
+  - .claude
+  - .gitnexus
+  - AGENTS.md
+  - CLAUDE.md
+  - add_ruby_to_path.bat
+  - Ch05-Energy-Textbook.pdf
+  - Ch06-Quantum-Phenomena-Textbook.pdf
+  - physics-lecture/notebook
   - README.md
   - LICENSE
   - purgecss.js

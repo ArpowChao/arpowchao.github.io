@@ -271,13 +271,6 @@ projects:
     url: "/apps/stock_monitor/screenUSA.html"
     category: "實用工具"
     tags: ["Utility", "Finance", "Stock", "Market", "React"]
-  - title: "待辦事項清單"
-    image: "https://i.postimg.cc/vHrr0xSW/Gemini-Generated-Image-xgx7wxgx7wxgx7wx.png"
-    description: "正在施工中的實用工具，敬請期待。"
-    url: "#"
-    category: "實用工具"
-    tags: ["Utility", "In Progress"]
-    disabled: true
   - title: "太空軌道轉移與重力逃逸遊戲"
     image: "/assets/img/apps/orbit_transfer_thumbnail.png"
     description: "體驗霍曼轉移、逃逸速度與重力束縛能的互動式物理模擬遊戲，支援大螢幕高對比投影教學。"

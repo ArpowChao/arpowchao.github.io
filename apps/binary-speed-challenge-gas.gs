@@ -350,8 +350,9 @@ function doPost(e) {
   if (!playerName) {
     return jsonOut({ ok: false, error: '請輸入姓名或暱稱' });
   }
-  if (timeMs < 500 || timeMs > 3600000) {
-    return jsonOut({ ok: false, error: '計時數值異常' });
+  // 10 題顯式輸入共 40 鍵，低於 2.5 秒視為異常／偽造封包直接拒絕
+  if (timeMs < 2500 || timeMs > 3600000) {
+    return jsonOut({ ok: false, error: '計時數值異常（低於合理完成下限 2.50 秒）' });
   }
 
   var score = computeScore(timeMs);

@@ -154,7 +154,8 @@ layout: compress
             text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.6rem;
             transition: var(--transition); width: fit-content;
         }
-        .cta-btn:hover { background: var(--sunset-orange) !important; box-shadow: 0 5px 20px rgba(231, 110, 40, 0.4); transform: translateY(-3px); }
+        .cta-btn:hover { background: var(--action-orange) !important; box-shadow: 0 5px 20px rgba(231, 110, 40, 0.4); transform: translateY(-3px); }
+        .cta-btn.disabled { opacity: 0.48; pointer-events: none; filter: grayscale(0.4); }
 
         header h1 { font-size: 4.5rem; color: #ffffff !important; font-weight: 800; margin-bottom: 0.5rem; letter-spacing: -1.5px; }
         header p { color: var(--barley-glow); font-size: 1.4rem; opacity: 0.8; line-height: 1.4; max-width: 600px; }

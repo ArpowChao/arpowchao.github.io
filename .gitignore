@@ -32,6 +32,17 @@ assets/downloads/*.zip
 # Temp files and local test environments
 scratch/
 .venv/
+.gitnexus/
+.claude/
+*.bak
+add_ruby_to_path.bat
 repo_for_notebooklm.txt
+physics-lecture/notebook_data.json
+
+# Copyrighted textbooks & large local PDFs (keep locally, do not publish)
+Ch05-Energy-Textbook.pdf
+Ch06-Quantum-Phenomena-Textbook.pdf
+physics-lecture/notebook/*.pdf
+
 
 
