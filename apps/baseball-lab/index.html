@@ -1353,6 +1353,15 @@
         state.armAngleDeg = Number($('armAngle').value);
         updatePitchSimulation();
       });
+      function applyArmTyped() {
+        const v = Number($('inArmAngle').value);
+        if (Number.isFinite(v) && v >= -65 && v <= 80) {
+          state.armAngleDeg = Math.round(v);
+          $('armAngle').value = state.armAngleDeg;
+          updatePitchSimulation();
+        }
+      }
+      $('inArmAngle').addEventListener('input', applyArmTyped);
       $('inArmAngle').addEventListener('change', () => {
         const v = Number($('inArmAngle').value);
         if (Number.isFinite(v)) {
@@ -1361,24 +1370,34 @@
         }
       });
 
-      function applyTypedParams() {
+      function applyTypedParams(reformatInputs) {
         const sp = Number($('inSpeed').value);
-        if (Number.isFinite(sp)) state.speedKph = Math.max(60, Math.min(175, sp));
+        if (Number.isFinite(sp) && sp >= 60 && sp <= 175) state.speedKph = sp;
         const rp = Number($('inRpm').value);
-        if (Number.isFinite(rp)) state.rpm = Math.max(0, Math.min(3500, Math.round(rp)));
+        if (Number.isFinite(rp) && rp >= 0 && rp <= 3500) state.rpm = Math.round(rp);
         const tl = parseClockInput($('inTilt').value);
         if (tl !== null) state.tilt = tl;
         const gy = Number($('inGyro').value);
-        if (Number.isFinite(gy)) state.gyro = Math.max(0, Math.min(90, gy));
+        if (Number.isFinite(gy) && gy >= 0 && gy <= 90) state.gyro = gy;
         state.measured = null;
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
-        syncInputsFromState();
+        if (reformatInputs) {
+          syncInputsFromState();
+        } else {
+          $('speed').value = Math.max(65, Math.min(170, state.speedKph));
+          $('rpm').value = Math.max(0, Math.min(3200, state.rpm));
+          $('tilt').value = state.tilt;
+          $('gyro').value = state.gyro;
+          $('vGyro').textContent = `(${Math.round(Math.cos(state.gyro * DEG) * 100)}%)`;
+        }
         syncWindTunnelSpinVisual();
         updatePitchSimulation();
       }
-      ['inSpeed', 'inRpm', 'inTilt', 'inGyro'].forEach((id) => {
-        $(id).addEventListener('change', applyTypedParams);
+      ['inSpeed', 'inRpm', 'inGyro'].forEach((id) => {
+        $(id).addEventListener('input', () => applyTypedParams(false));
+        $(id).addEventListener('change', () => applyTypedParams(true));
       });
+      $('inTilt').addEventListener('change', () => applyTypedParams(true));
 
       $('elev').addEventListener('input', () => {
         state.elevDeg = Number($('elev').value);
