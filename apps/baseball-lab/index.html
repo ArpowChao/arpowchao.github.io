@@ -1605,13 +1605,30 @@
         else document.exitFullscreen?.().catch(() => {});
       });
 
-      // RTX 5070 Ti 排隊算力中心連線（支援本機 127.0.0.1 或 ?gpu= 遠端 Tunnel 網址）
+      // RTX 5070 Ti 排隊算力中心連線（自動從 GAS 取得最新固定隧道網址＋本機 127.0.0.1 自動備援）
       const GPU_URL_KEY = 'baseball_lab_gpu_url_v1';
+      const GPU_REGISTRY_GAS = 'https://script.google.com/macros/s/AKfycbz-EGEMRVdgS567quNXt7HfycQ8iQ4tkfacHLxhZjmbAQKukQWrIUltTRGP-B-nixz_5A/exec';
       const urlParams = new URLSearchParams(window.location.search);
       const qGpu = (urlParams.get('gpu') || '').trim().replace(/\/+$/, '');
       const savedGpu = (() => { try { return (localStorage.getItem(GPU_URL_KEY) || '').trim(); } catch { return ''; } })();
       $('gpuServerUrl').value = qGpu || savedGpu || 'http://127.0.0.1:8765';
       if (qGpu) { try { localStorage.setItem(GPU_URL_KEY, qGpu); } catch {} }
+
+      async function fetchLatestGpuUrl() {
+        try {
+          const r = await fetch(GPU_REGISTRY_GAS, { cache: 'no-store' });
+          if (!r.ok) return '';
+          const d = await r.json();
+          const u = (d && d.ok && d.gpuUrl) ? String(d.gpuUrl).trim().replace(/\/+$/, '') : '';
+          if (u && /^https:\/\//i.test(u)) {
+            $('gpuServerUrl').value = u;
+            try { localStorage.setItem(GPU_URL_KEY, u); } catch {}
+            return u;
+          }
+        } catch {}
+        return '';
+      }
+      if (!qGpu) { fetchLatestGpuUrl(); }
 
       $('gpuServerUrl').addEventListener('change', () => {
         const v = $('gpuServerUrl').value.trim().replace(/\/+$/, '');
@@ -1620,26 +1637,48 @@
 
       let activePollTimer = null;
       $('localGpuBtn').addEventListener('click', async () => {
-        const baseUrl = ($('gpuServerUrl').value.trim() || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+        let baseUrl = ($('gpuServerUrl').value.trim() || 'http://127.0.0.1:8765').replace(/\/+$/, '');
         const btn = $('localGpuBtn');
         clearInterval(activePollTimer);
         btn.disabled = true;
         btn.textContent = '⏳ 排隊送出中…';
-        try {
-          const res = await fetch(`${baseUrl}/api/start`, {
+        const reqBody = JSON.stringify({
+          speedKph: state.speedKph,
+          rpm: state.rpm,
+          tilt: state.tilt,
+          gyro: state.gyro,
+          grip: state.grip,
+          nx: 160, ny: 80, nz: 80, steps: 1600
+        });
+        async function postStart(url) {
+          const res = await fetch(`${url}/api/start`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              speedKph: state.speedKph,
-              rpm: state.rpm,
-              tilt: state.tilt,
-              gyro: state.gyro,
-              grip: state.grip,
-              nx: 160, ny: 80, nz: 80, steps: 1600
-            })
+            body: reqBody
           });
-          const startData = await res.json();
-          if (!res.ok || !startData.ok) throw new Error(startData.error || '無法加入排隊');
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || '無法加入排隊');
+          return data;
+        }
+        try {
+          let startData;
+          try {
+            startData = await postStart(baseUrl);
+          } catch (firstErr) {
+            // 若舊隧道網址失效，自動向 GAS 拿最新網址重試；仍連不上則嘗試本機 127.0.0.1 備援
+            btn.textContent = '🔄 自動更新最新 5070 Ti 網址…';
+            const fresh = await fetchLatestGpuUrl();
+            if (fresh && fresh !== baseUrl) {
+              baseUrl = fresh;
+              try { startData = await postStart(baseUrl); } catch {}
+            }
+            if (!startData && baseUrl !== 'http://127.0.0.1:8765') {
+              baseUrl = 'http://127.0.0.1:8765';
+              startData = await postStart(baseUrl);
+              $('gpuServerUrl').value = baseUrl;
+            }
+            if (!startData) throw firstErr;
+          }
 
           if (startData.cached && startData.snapshot) {
             startData.snapshot.name = `5070 Ti 快取秒回 (${state.speedKph} kph)`;

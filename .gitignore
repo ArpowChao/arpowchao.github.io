@@ -44,5 +44,10 @@ Ch05-Energy-Textbook.pdf
 Ch06-Quantum-Phenomena-Textbook.pdf
 physics-lecture/notebook/*.pdf
 
+# Local secrets & tunnel registry credentials
+.env
+*.env
+tools/baseball-gpu-cfd/gas_tunnel_registry.gs
+
 
 
