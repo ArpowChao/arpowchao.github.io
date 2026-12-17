@@ -538,12 +538,18 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>⚡ RTX 5070 Ti 排隊算力中心（選用）</span></div>
-        <input type="url" id="gpuServerUrl" placeholder="http://127.0.0.1:8765 或遠端 Tunnel 網址" style="width: 100%; background: #f7faff; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12px;" />
+        <div class="card-title">
+          <span>⚡ RTX 5070 Ti 即時算力中心</span>
+          <span id="gpuConnBadge" style="font-size: 11px; color: var(--muted); font-family: var(--font-mono);">自動連線中…</span>
+        </div>
         <p class="gpu-note">
-          支援 <b>多人排隊計算＋相同參數快取 0 秒秒回</b>。若搭配 <code>cloudflared tunnel</code>，別台電腦打開 <code>?gpu=你的網址</code> 也能排隊借用你的 5070 Ti！
+          支援 <b>多人排隊計算＋相同參數快取 0 秒秒回</b>，調好上方參數直接按下方按鈕即可即時重算 3D 氣流。
         </p>
         <button type="button" class="btn gold" id="localGpuBtn">⚡ 送進 RTX 5070 Ti 排隊演算</button>
+        <details style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">
+          <summary style="cursor: pointer; user-select: none;">進階：手動指定算力網址</summary>
+          <input type="url" id="gpuServerUrl" placeholder="http://127.0.0.1:8765 或遠端網址" style="width: 100%; margin-top: 6px; background: #f7faff; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 11.5px;" />
+        </details>
       </div>
     </aside>
 
@@ -1623,12 +1629,19 @@
           if (u && /^https:\/\//i.test(u)) {
             $('gpuServerUrl').value = u;
             try { localStorage.setItem(GPU_URL_KEY, u); } catch {}
+            $('gpuConnBadge').textContent = '🟢 已自動連線';
+            $('gpuConnBadge').style.color = '#0b8f7a';
             return u;
           }
         } catch {}
+        $('gpuConnBadge').textContent = '⚪ 本機／離線';
         return '';
       }
       if (!qGpu) { fetchLatestGpuUrl(); }
+      else {
+        $('gpuConnBadge').textContent = '🟢 自訂網址';
+        $('gpuConnBadge').style.color = '#0b8f7a';
+      }
 
       $('gpuServerUrl').addEventListener('change', () => {
         const v = $('gpuServerUrl').value.trim().replace(/\/+$/, '');
