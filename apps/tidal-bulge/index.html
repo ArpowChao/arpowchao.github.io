@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>潮汐與萬有引力 3D 互動實驗室 | Physics Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 全螢幕 3D 太空畫布 -->
+  <div id="canvas-wrap">
+    <canvas id="scene-canvas"></canvas>
+    <div id="labels-layer" aria-hidden="true"></div>
+  </div>
+
+  <!-- 左上角：天文時鐘與狀態列 -->
+  <header class="hud-topleft">
+    <div class="brand-row">
+      <a href="../index.html" class="back-btn" title="返回 Physics Lab">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        <span>Physics Lab</span>
+      </a>
+      <span class="title-chip">潮汐與萬有引力 3D 實驗室</span>
+    </div>
+
+    <div class="clock-card">
+      <div class="clock-main">
+        <span id="clock-text" class="mono">2026 年 12 月 21 日 09:00</span>
+        <span class="tz-badge">CST</span>
+      </div>
+      <div class="status-pills">
+        <span id="phase-pill" class="pill pill-moon">望（滿月）</span>
+        <span id="tide-pill" class="pill pill-spring">大潮（Spring Tide）</span>
+        <span id="law-pill" class="pill pill-law mono">F ∝ 1/r²</span>
+      </div>
+      <div class="decl-row mono">
+        <span>太陽赤緯 <strong id="sun-decl">-23.4°</strong></span>
+        <span>月球赤緯 <strong id="moon-decl">+18.2°</strong></span>
+        <span>日月夾角 <strong id="elongation">180°</strong></span>
+      </div>
+      <div class="scale-note">※ 距離與潮高為教學示意比例（真實：地月 60 R⊕、地日 23,480 R⊕、潮高 ~0.5 m）</div>
+    </div>
+  </header>
+
+  <!-- 右上角：可收合教學控制面板 -->
+  <aside id="control-drawer" class="hud-drawer">
+    <div class="drawer-header">
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="gravity" role="tab" aria-selected="true">萬有引力證明</button>
+        <button class="tab-btn" data-tab="tides" role="tab" aria-selected="false">潮汐與天文</button>
+      </div>
+      <button id="drawer-toggle" class="icon-btn" title="收合／展開面板" aria-label="收合或展開控制面板">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 分頁 1：萬有引力證明 -->
+      <section id="tab-gravity" class="tab-pane active">
+        <div class="panel-group">
+          <div class="group-title">
+            <span>核心直覺：為什麼「同向」與「反向」都會漲潮？</span>
+          </div>
+          <div class="step-pills" id="proof-steps">
+            <button class="step-pill active" data-step="1">① 近大遠小</button>
+            <button class="step-pill" data-step="2">② 扣掉地心</button>
+            <button class="step-pill" data-step="3">③ 雙面凸起</button>
+          </div>
+          <canvas id="aob-diagram" width="320" height="148"></canvas>
+          <p id="aob-caption" class="verdict-box"></p>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-title">
+            <span>實驗一：改變萬有引力定律</span>
+            <span class="badge-formula mono" id="tidal-law-formula">a_tidal ∝ M/r³</span>
+          </div>
+          <div class="segmented-grid" id="law-selector">
+            <button class="seg-btn" data-n="0">
+              <span class="seg-main">n = 0</span>
+              <span class="seg-sub">均勻引力場</span>
+            </button>
+            <button class="seg-btn" data-n="1">
+              <span class="seg-main">1 / r</span>
+              <span class="seg-sub">太陽主導</span>
+            </button>
+            <button class="seg-btn active" data-n="2">
+              <span class="seg-main">1 / r²</span>
+              <span class="seg-sub">牛頓真實</span>
+            </button>
+            <button class="seg-btn" data-n="3">
+              <span class="seg-main">1 / r³</span>
+              <span class="seg-sub">無大小潮</span>
+            </button>
+          </div>
+          <p id="law-verdict" class="verdict-box"></p>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-title"><span>太陽 vs 月球：引力與引潮力比值</span></div>
+          <div class="ratio-grid">
+            <div class="ratio-card">
+              <span class="ratio-label">萬有引力比 F☉ / F月</span>
+              <strong id="ratio-force" class="ratio-val mono">178.8 : 1</strong>
+              <span class="ratio-note">太陽引力遠大於月球</span>
+            </div>
+            <div class="ratio-card accent">
+              <span class="ratio-label">引潮力比 a☉ / a月</span>
+              <strong id="ratio-tidal" class="ratio-val mono">0.46 : 1</strong>
+              <span class="ratio-note" id="ratio-tidal-note">月球反超 2.18 倍！</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-title">
+            <span>實驗二：3D 力向量疊加（破解離心力迷思）</span>
+          </div>
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <input type="checkbox" id="vec-gravity" />
+              <span class="swatch swatch-emerald"></span>
+              <span class="toggle-text">
+                <strong>月球引力 g(r)</strong>
+                <small>近月面較長、背月面較短（反平方梯度）</small>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="vec-inertial" />
+              <span class="swatch swatch-violet"></span>
+              <span class="toggle-text">
+                <strong>公轉慣性力 −g₀</strong>
+                <small>地月平動公轉，地表處處相等且平行！</small>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="vec-tidal" checked />
+              <span class="swatch swatch-coral"></span>
+              <span class="toggle-text">
+                <strong>淨引潮力 a_tidal = g(r) − g₀</strong>
+                <small>兩端同時向外拉伸、兩側向內擠壓</small>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="vec-tractive" />
+              <span class="swatch swatch-gold"></span>
+              <span class="toggle-text">
+                <strong>切向推水力（水平分量）</strong>
+                <small>45° 處最大，真正驅動海水匯聚成雙潮峰</small>
+              </span>
+            </label>
+          </div>
+          <button id="btn-section-view" class="action-btn">
+            切換至「引潮力剖面視角」觀察向量差
+          </button>
+        </div>
+      </section>
+
+      <!-- 分頁 2：潮汐與天文 -->
+      <section id="tab-tides" class="tab-pane">
+        <div class="panel-group">
+          <div class="group-title"><span>潮汐球殼圖層</span></div>
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <input type="checkbox" id="layer-combined" checked />
+              <span class="swatch swatch-cyan"></span>
+              <span class="toggle-text">
+                <strong>合成潮面（真實平衡海面）</strong>
+                <small>體積守恆 η ∝ 3cos²θ − 1 之線性疊加</small>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="layer-lunar" checked />
+              <span class="swatch swatch-blue"></span>
+              <span class="toggle-text">
+                <strong>月球潮汐分量（100%）</strong>
+                <small>真實平衡潮差約 0.54 m</small>
+              </span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="layer-solar" checked />
+              <span class="swatch swatch-amber"></span>
+              <span class="toggle-text">
+                <strong>太陽潮汐分量（46%）</strong>
+                <small>真實平衡潮差約 0.25 m（嚴格依 0.46 比例）</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-title"><span>觀測地點（日潮不等觀察）</span></div>
+          <div class="chip-row" id="location-chips"></div>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-title"><span>快速天文情境</span></div>
+          <div class="preset-grid">
+            <button class="preset-btn" data-preset="springNew">朔・大潮</button>
+            <button class="preset-btn" data-preset="neapFirst">上弦・小潮</button>
+            <button class="preset-btn" data-preset="springFull">望・大潮</button>
+            <button class="preset-btn" data-preset="winterSolstice">冬至 (12/21)</button>
+            <button class="preset-btn" data-preset="summerSolstice">夏至 (6/21)</button>
+            <button class="preset-btn" data-preset="equinox">春分 (3/20)</button>
+          </div>
+        </div>
+
+        <div class="panel-group">
+          <div class="group-title">
+            <span>潮高視覺誇張倍率</span>
+            <span class="mono" id="exag-label">1.0×</span>
+          </div>
+          <input type="range" id="exag-slider" min="0.3" max="2.0" step="0.05" value="1.0" />
+          <p class="hint-text">註：地球半徑 6,371 km 而平衡潮高僅約 0.5 m，3D 模型已按嚴格比例放大，左下圖顯示真實公尺數值。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 左下角：觀測點 48 小時即時潮位曲線 -->
+  <section id="tide-chart-panel" class="hud-bottomleft">
+    <div class="chart-header">
+      <div>
+        <span class="chart-title">觀測點 48 小時平衡潮位曲線</span>
+        <span id="chart-loc-badge" class="loc-tag">臺灣（23.5°N）</span>
+      </div>
+      <div class="chart-readout mono">
+        <span>現在潮高</span>
+        <strong id="now-height">+0.00 m</strong>
+      </div>
+    </div>
+    <canvas id="tide-chart-canvas" width="380" height="126"></canvas>
+    <div class="chart-legend">
+      <span><i class="dot dot-cyan"></i>合成潮位</span>
+      <span><i class="dot dot-blue"></i>月球潮</span>
+      <span><i class="dot dot-amber"></i>太陽潮</span>
+      <span class="legend-note">虛線：0m 平均面</span>
+    </div>
+  </section>
+
+  <!-- 底部中央：時間播放與視角控制列 -->
+  <nav class="hud-bottombar" aria-label="模擬播放與視角控制">
+    <div class="playback-group">
+      <button id="btn-play" class="play-btn" title="播放 / 暫停 (Space)">
+        <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none"><polygon points="6,4 20,12 6,20"/></svg>
+      </button>
+      <button id="btn-reverse" class="mini-pill" title="切換時間正轉／倒轉 (R)">正轉 ▶</button>
+      <div class="speed-pills" id="speed-pills" title="每秒推進的模擬時間（快速鍵 [ 減慢 / ] 加快）">
+        <button class="mini-pill" data-speed="0.5" title="慢速講解：每秒 0.5 小時">0.5時</button>
+        <button class="mini-pill active" data-speed="2" title="標準自轉：每秒 2 小時（12 秒一天）">2時</button>
+        <button class="mini-pill" data-speed="12" title="快速日夜：每秒 12 小時">12時</button>
+        <button class="mini-pill" data-speed="48" title="潮汐推遲：每秒 2 天">2天</button>
+        <button class="mini-pill" data-speed="168" title="朔望大潮小潮循環：每秒 7 天">7天</button>
+      </div>
+    </div>
+
+    <div class="divider-v"></div>
+
+    <div class="camera-group" id="camera-pills">
+      <button class="mini-pill active" data-cam="default">自由 3D</button>
+      <button class="mini-pill" data-cam="north">北極俯視</button>
+      <button class="mini-pill" data-cam="section">向量剖面</button>
+      <button class="mini-pill" data-cam="close">聚焦地球</button>
+    </div>
+  </nav>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

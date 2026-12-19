@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#0d1b36"/>
+      <stop offset="100%" stop-color="#050814"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff3b0"/>
+      <stop offset="65%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="earth" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#2980b9"/>
+      <stop offset="100%" stop-color="#0f2d52"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <!-- Orbits -->
+  <ellipse cx="320" cy="180" rx="250" ry="92" fill="none" stroke="#f59e0b" stroke-opacity="0.28" stroke-dasharray="6 6" stroke-width="1.5"/>
+  <ellipse cx="320" cy="180" rx="155" ry="62" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-dasharray="5 5" stroke-width="1.5"/>
+  <!-- Sun -->
+  <circle cx="565" cy="145" r="44" fill="url(#sun)" opacity="0.45"/>
+  <circle cx="565" cy="145" r="24" fill="#fde047"/>
+  <!-- Solar bulge (0.46x) -->
+  <ellipse cx="320" cy="180" rx="76" ry="58" transform="rotate(-10 320 180)" fill="#f59e0b" fill-opacity="0.16" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.5"/>
+  <!-- Lunar bulge (1.0x) -->
+  <ellipse cx="320" cy="180" rx="94" ry="56" transform="rotate(-68 320 180)" fill="#22d3ee" fill-opacity="0.22" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="2"/>
+  <!-- Earth -->
+  <circle cx="320" cy="180" r="48" fill="url(#earth)" stroke="#67e8f9" stroke-opacity="0.4" stroke-width="1.5"/>
+  <path d="M298 158 Q318 148 336 164 Q346 178 334 196 Q315 202 302 186 Z" fill="#529a5e" opacity="0.88"/>
+  <!-- Tilted Axis -->
+  <line x1="296" y1="115" x2="344" y2="245" stroke="#e2e8f0" stroke-width="2" stroke-opacity="0.85"/>
+  <!-- Tidal vectors -->
+  <line x1="286" y1="258" x2="275" y2="282" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/>
+  <line x1="354" y1="102" x2="365" y2="78" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/>
+  <!-- Moon -->
+  <circle cx="255" cy="306" r="15" fill="#cbd5e1" stroke="#38bdf8" stroke-width="2"/>
+  <!-- Labels -->
+  <text x="28" y="42" fill="#f1f5f9" font-family="system-ui, sans-serif" font-size="20" font-weight="700">潮汐與萬有引力 3D 實驗室</text>
+  <text x="28" y="66" fill="#94a3b8" font-family="monospace" font-size="13">a_tidal = g(r) − g₀  |  F ∝ 1/r²  |  a_tidal ∝ 1/r³</text>
+</svg>
