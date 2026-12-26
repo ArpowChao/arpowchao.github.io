@@ -84,10 +84,14 @@ test('the 3D lab keeps airflow and ball path apart and has a control for every i
   for (const [, id] of html.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
 });
 
-test('the ball-path view throws the chosen pitch at the strike zone right away', () => {
+test('the ball-path view throws each pitch at its usual release angle, not at the middle of the zone', () => {
   const html = read('baseball-lab/lab.html');
-  assert.match(html, /aimMode: 'target'/);
-  assert.match(html, /<option value="target" selected>/);
+  assert.match(html, /aimMode: 'real'/);
+  assert.doesNotMatch(html, /value="target"|throwPair/);
+  for (const [pitchType, q] of Object.entries(P.PRESETS)) {
+    const { plate } = P.simulate({ ...q, pitchType, release: P.armAngleToRelease(40, 'R'), aimMode: 'real' });
+    assert.ok(Math.abs(plate[0]) < 0.45 && plate[2] > 0.4 && plate[2] < 1.15, `${pitchType} crosses near the zone: ${plate}`);
+  }
   assert.doesNotMatch(html, /data-guess|nospin|pitchlab|state\.measured/i);
 });
 

@@ -587,7 +587,7 @@
               <tr><th scope="row">旋轉的推力</th><td id="outCL">–</td><td id="realCL">–</td></tr>
             </tbody>
           </table>
-          <p class="note">推力的真球值來自實驗整理的公式。轉得很快的球，這裡會算得偏大。</p>
+          <p class="note">推力的真球值來自實驗整理的公式。像子彈那樣轉的球，這裡算得偏小；轉得很快的球會偏大。</p>
         </div>
         <div class="only-path stack">
         <select id="hand" aria-label="左右投">
@@ -609,8 +609,7 @@
           <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
         </div>
         <select id="aimMode">
-          <option value="target" selected>瞄準好球帶正中間</option>
-          <option value="real">自然的出手角度</option>
+          <option value="real" selected>這種球平常的角度</option>
           <option value="manual">自己調出手角度</option>
         </select>
         <div class="inline-2" id="manualAngleRow" style="display: none;">
@@ -700,7 +699,8 @@
         hand: 'R',
         grip: 'four',
         armAngleDeg: 40,
-        aimMode: 'target',
+        aimMode: 'real',
+        aimAs: 'fourSeam', // 調參數後仍照原本球種的出手角度丟
         elevDeg: -1.6,
         azimDeg: -1.9,
         speedKph: 150.0,
@@ -1230,26 +1230,8 @@
           : `${ballName()} ${state.speedKph} km/h、每分鐘 ${Math.round(state.rpm)} 轉｜${call}`;
       }
 
-      // 兩顆球用同一個出手點和出手方向；方向取在「兩顆的中間剛好通過好球帶中心」
-      function throwPair(own, other) {
-        const aim = { elevationDeg: -1.5, azimuthDeg: state.hand === 'L' ? 1.9 : -1.9 };
-        let a, b;
-        for (let i = 0; i < 8; i++) {
-          a = P.simulate({ ...own, ...aim, aimMode: 'manual' });
-          b = P.simulate({ ...other, ...aim, aimMode: 'manual' });
-          const dist = a.release[1] - P.PLATE_Y, x = (a.plate[0] + b.plate[0]) / 2, z = (a.plate[2] + b.plate[2]) / 2;
-          if (Math.hypot(x, z - 0.76) < 0.005) break;
-          aim.azimuthDeg += Math.atan2(x, dist) / DEG;
-          aim.elevationDeg += Math.atan2(0.76 - z, dist) / DEG;
-        }
-        return [a, b];
-      }
-
       function updatePitchSimulation() {
         const eff = Math.cos(state.gyro * DEG);
-        // 依目前實際轉軸方向（後旋／前旋／側旋）動態決定基準發射球種，避免切轉軸後還卡在舊球種仰角
-        const vSpinCos = Math.cos(state.tilt * 30 * DEG);
-        const autoPitchType = vSpinCos < -0.25 ? 'curveball' : (vSpinCos > 0.25 ? 'fourSeam' : 'slider');
         const rel = P.armAngleToRelease(state.armAngleDeg, state.hand);
         const own = {
           hand: state.hand,
@@ -1257,19 +1239,19 @@
           rpm: state.rpm,
           tilt: state.tilt,
           efficiency: eff,
-          pitchType: autoPitchType,
+          pitchType: state.aimAs,
           release: rel,
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
           aimMode: state.aimMode
         };
-        let r, other = null;
+        const r = P.simulate(own);
+        let other = null; // 第二顆球：同一個出手點、同一個出手方向
         if (state.versus) {
           const q = PITCHES[state.versus];
           const rival = { ...own, speedKmh: q.speedKph, rpm: q.rpm, tilt: handTilt(q.tilt), efficiency: Math.cos(q.gyro * DEG) };
-          if (state.aimMode === 'target') [r, other] = throwPair(own, rival);
-          else { r = P.simulate(own); other = P.simulate({ ...rival, aimMode: 'manual', elevationDeg: r.angles.elevation, azimuthDeg: r.angles.azimuth }); }
-        } else r = P.simulate(own);
+          other = P.simulate({ ...rival, aimMode: 'manual', elevationDeg: r.angles.elevation, azimuthDeg: r.angles.azimuth });
+        }
         state.pitchResult = r;
         state.otherResult = other;
         otherBall.visible = Boolean(other);
@@ -1403,7 +1385,8 @@
         if (other) {
           const late = Math.round((other.flightTime - r.flightTime) * 1000);
           const when = Math.abs(late) < 5 ? '幾乎同時到' : `橘球${late > 0 ? '晚' : '早'} ${Math.abs(late)} 毫秒到`;
-          $('spinDescBox').textContent = `上面是到本壘時，綠球比橘球高多少、偏多少；${when}。圖上的點是各自比不轉的球偏多少。`;
+          const short = other.ground ? `橘球在本壘前 ${Math.max(1, Math.round(other.ground.toPlate * 100))} 公分就落地。` : '';
+          $('spinDescBox').textContent = `上面是到本壘時，綠球比橘球高多少、偏多少；${other.ground ? short : `${when}。`}圖上的點是各自比不轉的球偏多少。`;
         } else $('spinDescBox').textContent = '和同樣丟出去、但不轉的球比，從出手算到本壘。';
 
         const dot = (v, u, color) => {
@@ -1476,6 +1459,7 @@
       function loadPitch(key) {
         const q = PITCHES[key];
         Object.assign(state, { speedKph: q.speedKph, rpm: q.rpm, tilt: handTilt(q.tilt), gyro: q.gyro, grip: q.grip });
+        if (P.PRESETS[key]) state.aimAs = key;
         markPitch(key);
         syncInputsFromState();
         updatePitchSimulation();
