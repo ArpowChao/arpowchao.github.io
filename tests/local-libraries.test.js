@@ -18,3 +18,8 @@ for (const page of pages) {
     }
   });
 }
+
+test('friction-simulation source, which every deployment rebuilds, uses no outside programs', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '_source', 'friction-simulation', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /https?:\/\//);
+});
