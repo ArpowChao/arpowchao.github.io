@@ -17,7 +17,7 @@
   <script src="../pitch-spin/lib/three.min.js" defer></script>
   <script src="barrel-physics.js" defer></script>
   <script src="park-photos.js" defer></script>
-  <script src="park-shell.js" defer></script>
+  <script src="stadium-kit.js" defer></script>
   <script src="park-models.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -105,7 +105,7 @@
         <!-- 視角切換與播放控制列（置於 3D 畫布正上方，不遮擋球路） -->
         <div class="stage-toolbar">
           <div class="view-buttons" role="group" aria-label="觀察視角">
-            <button type="button" data-cam="seat" hidden>真實看台</button>
+            <button type="button" data-cam="seat">看台視角</button>
             <button type="button" data-cam="stadium" class="active">高處全景</button>
             <button type="button" data-cam="catcher">本壘後方 (看界內外)</button>
             <button type="button" data-cam="batter">揮棒近景</button>
@@ -208,7 +208,11 @@
           </div>
           <div id="park-list" class="park-list" role="group" aria-label="選擇球場，並比較同一球在各球場的結果"></div>
           <p id="park-note" class="panel-note"></p>
-          <p id="photo-credit" class="photo-credit" hidden></p>
+          <details id="photo-ref" class="photo-ref" hidden>
+            <summary>對照真實照片</summary>
+            <img id="photo-img" alt="">
+            <p id="photo-credit"></p>
+          </details>
         </section>
 
         <section class="panel">

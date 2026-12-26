@@ -196,7 +196,7 @@ test('app.js and styles.css configure black night stadium sky, high-contrast non
   assert.match(appJs, /masterField/);
   assert.match(appJs, /dirtShape/);
   assert.match(appJs, /innerGrassShape/);
-  assert.match(appJs, /outfieldTrack/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../apps/barrel-angle/park-models.js'), 'utf8'), /outfieldTrack/);
   // Ensure tacky ground decals are removed
   assert.doesNotMatch(appJs, /groundText\('界外 FOUL'\)/);
   assert.doesNotMatch(appJs, /groundText\('界內 FAIR'\)/);
@@ -279,4 +279,25 @@ test('the same swing gives different results in different parks', () => {
   assert.equal(windy.tokyodome.carryM, cf.tokyodome.carryM);
   assert.ok(windy.fenway.carryM > cf.fenway.carryM);
   assert.ok(cf.coors.carryM > cf.dodger.carryM + 4);
+});
+
+test('stadium models: the stand outline follows each measured wall and stays outside the field', () => {
+  const { makePath } = require('../apps/barrel-angle/stadium-kit.js');
+  const models = fs.readFileSync(path.join(__dirname, '../apps/barrel-angle/park-models.js'), 'utf8');
+  for (const park of B.PARKS) {
+    assert.match(models, new RegExp(`\\n      ${park.id}\\(\\) \\{`), `${park.id} has its own model`);
+    const P = makePath(park, B.wallAt, B.FIELD.backstopM);
+    assert.ok(P.every((p, i) => !i || p.a >= P[i - 1].a), `${park.id} outline goes round in order`);
+    for (const p of P) {
+      const r = Math.hypot(p.x, p.z);
+      if (p.a >= -45 && p.a <= 45) {
+        // Both sides of a height step are sampled, so compare with the wall just beside the point
+        const beside = [-0.02, 0, 0.02].map((e) => B.wallAt(park, Math.max(-45, Math.min(45, p.a + e))).distanceM);
+        assert.ok(beside.some((d) => Math.abs(d - r) < 0.4), `${park.id} at ${p.a}`);
+      } else {
+        assert.ok(Math.abs(p.z) - p.x > -0.01, `${park.id}: the stand at ${p.a} stays in foul ground`);
+      }
+      assert.ok(Math.abs(Math.hypot(p.nx, p.nz) - 1) < 1e-6 && p.nx * p.x + p.nz * p.z > 0, `${park.id}: normals point outwards`);
+    }
+  }
 });

@@ -64,13 +64,15 @@
 | 舊金山甲骨文 | 339 / 354 / 399 / 391 / 415 / 365 / 309 ft | 約 8–10 ft，右外野 24 ft | [Ballpark Digest](https://ballparkdigest.com/2019/12/13/giants-unveil-2020-oracle-park-dimensions/)、[SABR](https://sabr.org/bioproj/park/oracle-park-san-francisco/) |
 | 丹佛庫爾斯 | 347 / 390 / 415 / 375 / 350 ft | 約 13 / 8 / 16.5 ft（2016 年加高後；MLB 規則頁仍列 8 / 14 ft） | [MLB.com](https://www.mlb.com/news/coors-field-guide-capacity-seating-chart-parking-and-more)、[Clem's Baseball](https://andrewclem.com/Baseball/CoorsField.html) |
 
-## 真實球場背景與 3D 建模
+## 球場的 3D 建模
 
-- `park-photos.js`：每張照片拍攝時的相機位置、朝向與焦距。用照片中看得到的本壘、投手丘、壘包、界外標竿和全壘打牆，對照已知距離反推（最小平方法）。多數控制點誤差在照片寬度的 1% 以內，道奇球場兩側標竿約 2%。
-- `park-shell.js`：把照片投影到依該球場牆距建立的立體看台上，因此球路、標竿和距離標示會和照片對齊。照片沒拍到的範圍，用觀眾席材質補上。
-- `park-models.js`：各球場的建模特徵（綠色怪物、甲骨文球場牆外海灣、甲子園全泥土內野、巨蛋屋頂等），外形是示意，不是測繪資料。
-- 「真實看台」是拍照者的位置，整個畫面都是照片。「高處全景、本壘後方、揮棒近景、追球」使用真實看台加上建模場地；「一壘側面、俯視、全壘打牆」會斜看照片而變形，所以只用建模球場。
-- 照片拍攝年份不同，廣告看板、座位和牆面顏色可能與現況不同；牆距以前面的表格為準。
+每座球場都是立體物件，沒有把照片貼到場景上，所以從任何角度看都不會變形。
+
+- `stadium-kit.js`：建模零件。看台、屋頂、牆面沿著「該球場實際牆距＋界外區邊線」掃出來；另有觀眾、燈架、計分板、巨蛋桁架、樹、建築與山。
+- `park-models.js`：用這些零件組出各球場的特徵，例如大巨蛋的桁架屋頂、東京巨蛋的白色膜屋頂、甲子園的銀傘與鐘塔計分板、芬威的綠色怪物、洋基的白色拱飾、道奇的折板屋頂與六角螢幕、甲骨文的手套、斜瓶與海灣、庫爾斯的落磯山與噴泉。
+- `park-photos.js`：真實照片的拍攝位置（用本壘、壘包、標竿和全壘打牆反推）。「看台視角」會把鏡頭放在離拍攝位置最近的一排座位，方便和頁面上的「對照真實照片」比較。
+- 牆的距離和高度以前面的表格為準；牆以外的看台高度、螢幕大小、顏色與周邊建築都是看照片估的，不是測繪資料。澄清湖、臺中洲際、神宮、庫爾斯沒有對照照片，外形較示意。看板文字是自訂的，不是實際廣告。
+- 鏡頭在看台外面或被看台擋住時，會自動剖開擋住視線的那一側。
 
 | 照片 | 作者 | 授權 |
 |---|---|---|
@@ -81,10 +83,9 @@
 | [紐約洋基：Yankee Stadium Grandstand Level View](https://commons.wikimedia.org/wiki/File:Yankee_Stadium_Grandstand_Level_View.jpg) | cdelo9032 | CC BY 2.0 |
 | [洛杉磯道奇：Dodger Stadium](https://commons.wikimedia.org/wiki/File:Dodger_Stadium.jpg) | Frederick Dennstedt | CC BY-SA 2.0 |
 | [舊金山甲骨文：San Francisco - Pac Bell from upper deck behind home-88 (37575489506)](https://commons.wikimedia.org/wiki/File:San_Francisco_-_Pac_Bell_from_upper_deck_behind_home-88_%2837575489506%29.jpg) | Jon Gudorf Photography | CC BY-SA 2.0 |
-| [觀眾席材質：Interior of Tokyo Dome 201904g](https://commons.wikimedia.org/wiki/File:Interior_of_Tokyo_Dome_201904g.jpg)（裁切、調色） | 江戸村のとくぞう | CC BY-SA 4.0 |
 
 照片都縮小過，東京巨蛋另裁掉上緣。CC BY-SA 的照片與其修改版本沿用原授權。
 
 ## 測試
 
-`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆、同球比較與照片對位。
+`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆、同球比較、照片對位與看台輪廓。
