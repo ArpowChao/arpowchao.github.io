@@ -42,9 +42,11 @@
     splitter: { name: '指叉球', speedKmh: 139, rpm: 1368, tilt: 2.5, efficiency: 0.52, seams: 'two', observed: [-28, 8] }
   };
 
-  // Typical big-league vertical release angles by pitch type (degrees, + = upward). Rough Statcast-era values:
-  // fastballs leave the hand slightly downward; curveballs usually leave it upward.
-  const REAL_VRA = { fourSeam: -1.6, sinker: -2.0, cutter: -1.0, slider: -0.5, sweeper: -0.3, curveball: 1.6, changeup: -1.3, splitter: -1.4 };
+  // Average release direction of right-handed MLB pitchers (degrees), worked out from the Statcast velocity of every pitch
+  // on nine days of 2026 (see docs/pitch-spin-model.md). VRA: + = upward. HRA: toward the side opposite the throwing arm.
+  const REAL_VRA = { fourSeam: -1.8, sinker: -1.3, cutter: -1.1, slider: -1.1, sweeper: -0.2, curveball: 0.4, changeup: -1.2, splitter: -1.4 };
+  const REAL_HRA = { fourSeam: 2.7, sinker: 3.3, cutter: 2.2, slider: 2.0, sweeper: 1.5, curveball: 1.1, changeup: 3.0, splitter: 2.7 };
+  const STRAIGHT_HRA = Math.atan2(0.55, 16.7 - 17 / 12 * 0.3048) / DEG; // from the usual release point to the middle of the plate
 
   // MLB Statcast (Baseball Savant) Arm Angle -> 3D release coordinates (catcher's view, metres).
   // armAngleDeg: angle between horizontal ground plane and shoulder->ball vector
@@ -53,9 +55,10 @@
     const a = Math.max(-70, Math.min(85, Number.isFinite(Number(armAngleDeg)) ? Number(armAngleDeg) : 40));
     const rad = a * DEG;
     const sign = hand === 'L' ? 1 : -1; // RHP arm side = 3B side (-x in catcher's view)
-    const shoulderX = sign * 0.16;
-    const shoulderZ = 1.34 - Math.max(0, -a / 60) * 0.35; // torso tilts lower in submarine delivery
-    const armLen = 0.72;
+    // fitted to the 2026 averages of 276 pitchers: the higher the arm, the more the body leans away from it
+    const shoulderX = sign * (0.20 - 0.0045 * a);
+    const shoulderZ = 1.33 - Math.max(0, -a / 60) * 0.35; // torso tilts lower in submarine delivery
+    const armLen = 0.706;
     const rx = shoulderX + sign * armLen * Math.cos(rad);
     const rz = Math.max(0.28, shoulderZ + armLen * Math.sin(rad));
     return {
@@ -262,7 +265,9 @@
       const tCur = dist / (cfg.speedKmh / 3.6);
       const speedComp = Math.atan2(0.5 * G * (tCur * tCur - tRef * tRef), dist) / DEG;
       const vra = baseVra + heightComp + speedComp;
-      const azim = Math.atan2(-(cfg.target.x - cfg.release.x), dist) / DEG;
+      // straight at the middle of the plate, plus the pitch type's usual lead against its sideways break
+      const lead = REAL_HRA[raw.pitchType] != null ? REAL_HRA[raw.pitchType] - STRAIGHT_HRA : 0;
+      const azim = Math.atan2(-(cfg.target.x - cfg.release.x), dist) / DEG + (cfg.hand === 'L' ? lead : -lead);
       v0 = velocityFromAngles(cfg.speedKmh, vra, azim);
     }
     else v0 = aim(cfg, !(raw && raw.aimMode === 'nospin'));
@@ -334,7 +339,7 @@
 
   return {
     leagueFlight, leaguePair, positionAt, pathGap, comparePitches,
-    BALL, AREA, G, PLATE_Y, STATCAST_Y, PRESETS, REAL_VRA,
+    BALL, AREA, G, PLATE_Y, STATCAST_Y, PRESETS, REAL_VRA, REAL_HRA,
     armAngleToRelease, liftCoefficient, normalize, movementDirection, spinVector, accel, fly, aim, simulate, velocityFromAngles, releaseAngles, zoneCall,
     vec: { add, sub, mul, dot, cross, norm, unit }
   };
