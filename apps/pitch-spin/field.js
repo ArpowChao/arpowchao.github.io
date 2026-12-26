@@ -104,7 +104,7 @@
     q('time').innerHTML = `${r.time.toFixed(2)}<small>s</small>`;
     q('pkph').innerHTML = `${r.plateKmh.toFixed(1)}<small>kph</small>`;
     const sg = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
-    q('angle').innerHTML = `${T('elev', '出手仰角')} ${sg(r.angles.elevation)}°　${T('azim', '偏角')} ${sg(r.angles.azimuth)}°　${st.aim === 'real' ? `（${PL.TYPE_NAME[b.typeKey]}的真實仰角）` : ''}　→ <b class="call-${r.call}">${r.call === 'ground' ? `落地（離本壘 ${r.ground.toPlate.toFixed(1)} m）` : r.call === 'strike' ? '好球' : '壞球'}</b>`;
+    q('angle').innerHTML = `${T('elev', '出手仰角')} ${sg(r.angles.elevation)}°　${T('azim', '偏角')} ${sg(r.angles.azimuth)}°　${st.aim === 'real' ? `（${PL.TYPE_NAME[b.typeKey]}平常的角度）` : ''}　→ <b class="call-${r.call}">${r.call === 'ground' ? `落地（離本壘 ${r.ground.toPlate.toFixed(1)} m）` : r.call === 'strike' ? '好球' : '壞球'}</b>`;
     const act = q('actual');
     if (b.src !== 'custom') {
       const p = measuredOf(b), obsH = p.h, src = isVideo(b) ? 'PitchLab 實測' : '大聯盟平均';

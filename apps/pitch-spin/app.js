@@ -531,9 +531,8 @@
       ? `${r.spinFactor.toFixed(3)} ／ ${r.cl.toFixed(3)}（實測反推，模型 ${modelCl.toFixed(3)}）`
       : `${r.spinFactor.toFixed(3)} ／ ${r.cl.toFixed(3)}`;
     const ang = r.angles, sgn = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
-    $('r-angle').textContent = `${sgn(ang.elevation)}° ／ ${sgn(ang.azimuth)}°${state.aimMode === 'manual' ? '（手動）' : state.aimMode === 'real' ? `（${PL.TYPE_NAME[state.typeKey]}的真實仰角）` : '（修正進正中央）'}`;
-    $('type-row').hidden = state.aimMode !== 'real'; $('pitch-type').value = state.typeKey;
-    $('aim-hint').textContent = state.aimMode !== 'real' ? '' : (r.ground || state.speedKmh < 115) ? `注意：這是大聯盟約 130–150 kph 投手的仰角；這顆球只有 ${state.speedKmh.toFixed(0)} kph，真實投手會抬得更高才進得了好球帶。可切到「手動」試試要幾度。` : '仰角是該球種大聯盟投手的約略平均；左右直線對準本壘中央，被旋轉帶偏多少就偏多少。';
+    $('r-angle').textContent = `${sgn(ang.elevation)}° ／ ${sgn(ang.azimuth)}°${state.aimMode === 'manual' ? '（手動）' : `（${PL.TYPE_NAME[state.typeKey]}平常的角度）`}`;
+    $('aim-hint').textContent = state.aimMode === 'real' && (r.ground || state.speedKmh < 115) ? `這個角度來自 130–150 km/h 的投手；這顆球只有 ${state.speedKmh.toFixed(0)} km/h，要抬高一點才進得了好球帶。選「自己調」試試看。` : '';
     const call = P.zoneCall(r);
     $('r-call').textContent = call === 'ground' ? `落地（離本壘 ${r.ground.toPlate.toFixed(1)} m）` : `${call === 'strike' ? '好球' : '壞球'}（進壘高 ${r.plate[2].toFixed(2)} m）`;
     $('r-call').className = 'call-' + call;
@@ -582,8 +581,6 @@
     $(k + '-num').addEventListener('input', (e) => { const v = Number(e.target.value), ok = e.target.value !== '' && v >= lo && v <= hi; e.target.classList.toggle('bad', !ok); if (ok) { state[k] = v; computePresetResults(); update(true); } });
     $(k + '-num').addEventListener('blur', () => update(false));
   }
-  $('pitch-type').innerHTML = Object.keys(P.REAL_VRA).map((k) => `<option value="${k}">${PL.TYPE_NAME[k]}（${P.REAL_VRA[k] > 0 ? '+' : ''}${P.REAL_VRA[k]}°）</option>`).join('');
-  $('pitch-type').addEventListener('change', (e) => { state.typeKey = e.target.value; update(true); });
   $('aim-auto').addEventListener('click', () => { autoAngles(); computePresetResults(); update(true); });
   document.querySelectorAll('[data-view]').forEach((b) => { if (b.closest('#stage')) b.addEventListener('click', () => setView(b.dataset.view)); });
   document.querySelectorAll('[data-hand]').forEach((b) => b.addEventListener('click', () => {
