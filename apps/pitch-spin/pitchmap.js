@@ -116,8 +116,25 @@
     set('pm-gap1', `${(cmp.plateGapM * 100).toFixed(0)} 公分`);
     set('pm-late', `${(Math.abs(cmp.lateS) * 1000).toFixed(0)} 毫秒`);
     const dv = Math.abs(A.speedKmh - B.speedKmh), dh = Math.abs(A.observed[0] - B.observed[0]), dz = Math.abs(A.observed[1] - B.observed[1]);
-    $('pm-why').textContent = done ? `三個線索：球速差 ${dv} km/h，左右差 ${dh} 公分，上下差 ${dz} 公分。${dv >= 8 && dz < 15 ? '球慢，重力多拉一段時間，也會讓球掉得更低。' : ''}` : '';
-    drawMap(); draw();
+    $('pm-why').textContent = done ? `共軌到本壘前 ${cmp.tunnelM.toFixed(1)} 公尺。三個線索：球速差 ${dv} km/h，左右差 ${dh} 公分，上下差 ${dz} 公分。${dv >= 8 && dz < 15 ? '球慢，重力多拉一段時間，也會讓球掉得更低。' : ''}` : '';
+    drawTunnel(cmp); drawMap(); draw();
+  }
+  // The two flights as bands one ball wide: overlapping = still one path to the batter, forked = he can tell them apart.
+  function drawTunnel(cmp) {
+    const box = $('pm-tunnel'), el = $('pm-tunnel-svg'); box.hidden = st.phase !== 'done'; if (box.hidden) return;
+    const W = Math.max(280, box.clientWidth), H = 122, L = 8, R = W - 8, mid = 58, [fa, fb] = pairOf(st.a, st.b), D = 2 * P.BALL.radius;
+    const first = fa.flightTime <= fb.flightTime ? fa : fb, far = Math.min(fa.path[0].p[1], fb.path[0].p[1]) - P.PLATE_Y;
+    const x = (m) => R - (R - L) * m / far, pts = [];
+    for (let i = 0; i <= 80; i++) { const m = far * (1 - i / 80); pts.push([x(m), P.pathGap(fa, fb, m + P.PLATE_Y)]); }
+    const top = pts[pts.length - 1][1], k = Math.min(110, 80 / (top + D)), up = flights[st.a].plate[2] >= flights[st.b].plate[2] ? 1 : -1;
+    const line = (s) => pts.map(([px, g], i) => `${i ? 'L' : 'M'}${px.toFixed(1)} ${(mid - s * up * g * k / 2).toFixed(1)}`).join('');
+    const xt = x(cmp.tunnelM), xd = x(at(first.path, cmp.decideS)[1] - P.PLATE_Y), band = (s, key) => `<path d="${line(s)}" fill="none" stroke="${COLOR[key]}" stroke-width="${(D * k).toFixed(1)}" opacity=".62"/>`;
+    const right = xd > W * .7;
+    el.setAttribute('viewBox', `0 0 ${W} ${H}`); el.setAttribute('aria-label', `共軌到本壘前 ${cmp.tunnelM.toFixed(1)} 公尺`);
+    el.innerHTML = `<rect x="${L}" y="14" width="${(xt - L).toFixed(1)}" height="88" rx="6" fill="#f5c542" opacity=".28"/><text x="${L + 8}" y="30" class="on">共軌</text>${xt < R - 40 ? `<text x="${R - 4}" y="${top * k > 45 ? 62 : 30}" text-anchor="end" class="off">分開</text>` : ''}`
+      + band(1, st.a) + band(-1, st.b)
+      + `<path d="M${xd.toFixed(1)} 14V102" stroke="#c4472f" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${(xd + (right ? -5 : 5)).toFixed(1)}" y="98" text-anchor="${right ? 'end' : 'start'}" class="cut">打者決定</text>`
+      + `<text x="${L}" y="117" class="ax">出手</text><text x="${R}" y="117" text-anchor="end" class="ax">本壘</text>`;
   }
   function restart() { const [fa, fb] = pairOf(st.a, st.b); flights = { [st.a]: fa, [st.b]: fb }; Object.assign(st, { phase: 'idle', t: 0, guess: null }); sync(); }
   function cont() { st.phase = 'fly2'; sync(); }
@@ -134,7 +151,7 @@
     const rows = [];
     KEYS.forEach((a, i) => KEYS.slice(i + 1).forEach((b) => rows.push({ a, b, c: pair(a, b, st.swing) })));
     rows.sort((u, v) => u.c.decideGapM - v.c.decideGapM);
-    $('pm-rank').innerHTML = '<tr><th>球種</th><th>決定時</th><th>進壘時</th><th>到達差</th></tr>' + rows.map((r) => `<tr><td>${SHORT[r.a]} × ${SHORT[r.b]}</td><td>${(r.c.decideGapM * 100).toFixed(1)}</td><td>${(r.c.plateGapM * 100).toFixed(0)}</td><td>${(Math.abs(r.c.lateS) * 1000).toFixed(0)}</td></tr>`).join('');
+    $('pm-rank').innerHTML = '<tr><th>球種</th><th>決定時</th><th>共軌到</th><th>進壘時</th><th>到達差</th></tr>' + rows.map((r) => `<tr><td>${SHORT[r.a]} × ${SHORT[r.b]}</td><td>${(r.c.decideGapM * 100).toFixed(1)}</td><td>${r.c.tunnelM.toFixed(1)}</td><td>${(r.c.plateGapM * 100).toFixed(0)}</td><td>${(Math.abs(r.c.lateS) * 1000).toFixed(0)}</td></tr>`).join('');
   }
 
   let last = 0;
@@ -146,7 +163,7 @@
     const cmp = pair(st.a, st.b, st.swing), end = Math.max(flights[st.a].flightTime, flights[st.b].flightTime);
     if (st.phase === 'fly' && st.t >= cmp.decideS) { st.t = cmp.decideS; st.phase = 'decide'; sync(); } else if (st.t >= end) { st.t = end; st.phase = 'done'; sync(); } else draw();
   }
-  if (window.ResizeObserver) new ResizeObserver(draw).observe(cv); else window.addEventListener('resize', draw);
+  if (window.ResizeObserver) new ResizeObserver(() => { draw(); drawTunnel(pair(st.a, st.b, st.swing)); }).observe(cv); else window.addEventListener('resize', draw);
   rank(); restart(); requestAnimationFrame(frame);
   window.__pitchMap = { st, pairOf };
 })();
