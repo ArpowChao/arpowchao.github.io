@@ -7,16 +7,16 @@
   <meta name="description" content="兩顆球看起來一樣，哪一顆會掉下去？用球種地圖比較八種球，在打者決定揮棒的那一刻猜猜看，再用 3D 棒球找出旋轉怎麼把球推偏。">
   <title>SPIN 投球旋轉實驗室 | Physics Lab</title>
   <link rel="icon" href="../../assets/img/apps/pitch-spin.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
   <link rel="stylesheet" href="../baseball/nav.css?v=1">
   <script src="lib/three.min.js" defer></script>
   <script src="../baseball/aero.js?v=1" defer></script>
   <script src="pitch.js?v=11" defer></script>
-  <script src="pitchlab.js?v=9" defer></script>
+  <script src="pitch-ui.js?v=1" defer></script>
   <script src="pitchmap.js?v=1" defer></script>
-  <script src="app.js?v=12" defer></script>
-  <script src="explainer.js?v=3" defer></script>
-  <script src="field.js?v=11" defer></script>
+  <script src="app.js?v=13" defer></script>
+  <script src="explainer.js?v=4" defer></script>
+  <script src="field.js?v=12" defer></script>
 </head>
 <body>
   <header class="topbar"><a href="../index.html" class="back-link">← Physics Lab</a><span>投球物理 / PITCH SPIN &amp; MOVEMENT</span><a href="#lab">3D 旋轉實驗室 ↓</a></header>
@@ -121,7 +121,7 @@
           <section class="panel">
             <div class="panel-head"><h2>旋轉造成的位移</h2><span class="panel-tag">投手背後看 · 從出手算到本壘</span></div>
             <canvas id="move-canvas" class="move-canvas" aria-label="位移圖：橫軸為水平位移（右＝三壘側），縱軸為垂直位移"></canvas>
-            <p class="panel-note"><i class="dot real"></i>這顆球（畫出的球路）　<i class="dot preset"></i>其他球種（模型）　<i class="dot observed"></i>實測　虛線圈＝只用轉速預測</p>
+            <p class="panel-note"><i class="dot real"></i>這顆球（畫出的球路）　<i class="dot preset"></i>其他球種（模型）　<i class="dot observed"></i>大聯盟平均</p>
           </section>
         </div>
       </section>
@@ -174,7 +174,7 @@
           <div class="control">
             <div class="control-head"><label for="air">空氣</label></div>
             <select id="air"><option value="0">平地球場</option><option value="1600">高山球場（丹佛庫爾斯，海拔 1600 m）</option></select>
-            <p class="hint" id="air-hint" hidden>空氣密度只剩平地的 86%，托球的力變小了。最上面的「哪一顆會掉下去？」和照實測位移畫的球仍用平地數據。</p>
+            <p class="hint" id="air-hint" hidden>空氣密度只剩平地的 86%，托球的力變小了。最上面的「哪一顆會掉下去？」和下方照大聯盟平均畫的球仍用平地數據。</p>
           </div>
           <details class="release-box">
             <summary>出手點（可自己調）</summary>
@@ -192,16 +192,6 @@
               <input id="ext" type="range" min="0.8" max="2.4" step="0.01" aria-label="延伸距離滑桿">
             </div>
             <p class="hint" id="release-hint"></p>
-          </details>
-          <details class="release-box check-box">
-            <summary>模型準不準？和實測球比一比</summary>
-            <p class="hint">這 15 顆是用手機 App（PitchLab）實際量到的球，球速 70–96 km/h。拿來檢查模型：方向對嗎？差多少？</p>
-            <select id="video-preset" class="video-preset" aria-label="選一顆實測球"></select>
-            <div class="measured-row">
-              <span class="term-wrap" data-k="vb"></span><input id="meas-v" class="num" type="number" step="0.1" min="-80" max="80" inputmode="decimal" aria-label="實測垂直位移 cm"><span class="unit">cm</span>
-              <span class="term-wrap" data-k="hb"></span><input id="meas-h" class="num" type="number" step="0.1" min="-80" max="80" inputmode="decimal" aria-label="實測水平位移 cm"><span class="unit">cm</span>
-            </div>
-            <label class="measured-toggle"><input type="checkbox" id="use-measured"> 球路改照實測位移畫</label>
           </details>
           <div class="send-row"><span>放到下方球場比較：</span><button type="button" data-send="A">球 A</button><button type="button" data-send="B">球 B</button><button type="button" data-send="C">球 C</button></div>
         </section>
@@ -277,7 +267,7 @@
         <article class="ex-card wide">
           <h3><span>4</span>測球 App 的數字怎麼讀</h3>
           <div class="ex-table" id="ex-table"></div>
-          <p class="ex-note">橘色是 PitchLab 這類測球 App 直接量到的；藍色是由它們換算出來的；綠色是球路結果。這個實驗室用同一套公式算：<span class="formula-inline">啟用中 = 轉速 × cos(陀螺角)</span>。影片中每一球都符合，例如 1352 rpm、66.2° → 1352 × 0.403 ≈ 546 rpm。</p>
+          <p class="ex-note">橘色是測球 App 直接量到的；藍色是由它們換算出來的；綠色是球路結果。這個實驗室用同一套公式算：<span class="formula-inline">啟用中 = 轉速 × cos(陀螺角)</span>。例如曲球 2605 rpm、陀螺角 70.7° → 2605 × 0.33 ≈ 860 rpm。</p>
         </article>
       </div>
     </section>
@@ -309,14 +299,14 @@
           <label><input type="checkbox" id="f-ghost">不轉的對照球</label>
           <label><input type="checkbox" id="f-markers">距離標記</label>
           <label><input type="checkbox" id="f-pause02">0.2 秒時暫停</label>
-          <label><input type="checkbox" id="f-measured" checked>實測球照量到的位移畫</label>
+          <label><input type="checkbox" id="f-measured" checked>照大聯盟平均的位移畫</label>
           <label>投手 <select id="f-hand"><option value="R">右投</option><option value="L">左投</option></select></label>
           <label>出手角度 <select id="f-aim"><option value="real">各球種平常的角度</option><option value="manual">自己調（三顆共用）</option></select></label>
           <span class="f-manual" id="f-manual" hidden><label>出手仰角 <input id="f-elev" class="num" type="number" min="-10" max="15" step="0.1" inputmode="decimal">°</label><label>偏角 <input id="f-azim" class="num" type="number" min="-8" max="8" step="0.1" inputmode="decimal">°</label></span>
         </div>
         <div class="f-cards" id="f-cards"></div>
         <div class="f-move panel" id="f-move-win">
-          <div class="panel-head"><h2>三顆球的位移（投手背後看）</h2><span class="panel-tag">實心＝模型　空心＝實測</span></div>
+          <div class="panel-head"><h2>三顆球的位移（投手背後看）</h2><span class="panel-tag">實心＝畫出的球　空心＝大聯盟平均</span></div>
           <canvas id="f-move" aria-label="三顆球的位移圖"></canvas>
         </div>
       </div>
@@ -341,8 +331,8 @@
         </div>
         <details><summary>教師補充：「幾點鐘＋陀螺角」怎麼換算成旋轉軸、模型與參考</summary>
           <p><b>換算：</b>θ = (時 + 分/60) × 30°。從投手背後看，被推的方向 m̂ = (往三壘側 sinθ, 往上 cosθ)。馬格努斯力方向是 ω × v，所以橫向轉軸 ω̂<sub>⊥</sub> = v̂ × m̂（12:00 時水平指向三壘側＝純後旋）。再把轉軸朝前進方向轉陀螺角 φ：ω̂ = cosφ·ω̂<sub>⊥</sub> ± sinφ·v̂（右投取 ＋、左投鏡像取 −）。效率 = cosφ，啟用中 = 轉速 × cosφ。</p>
-          <p>座標以捕手視角：x 向一壘側、y 由本壘指向投手丘、z 向上；「旋轉軸向量」改用 X 朝本壘、Y 朝上、Z 朝三壘側顯示。出手點距本壘前緣約 16.3 m、高 1.78 m（右投在三壘側 0.55 m）。預設的出手方向：仰角用該球種大聯盟投手的約略平均（四縫線約 −1.6°、伸卡 −2.0°、卡特 −1.0°、滑球 −0.5°、曲球 ＋1.6°、變速 −1.3°、指叉 −1.4°），左右直線對準本壘中央；灰色是同樣出手、但完全不轉的球，兩者的差就是旋轉造成的位移（從出手點起算）。也選「自己調」可以改仰角與偏角。這些仰角是職業球速下的數值，慢很多的業餘球套用時會偏低甚至落地，真實業餘投手會抬得更高。轉軸在飛行中視為固定。以 RK4 積分（Δt = 0.5 ms）。</p>
-          <p>垂直／水平位移從出手量到本壘（與不轉的球相比）。旋轉推力的方向預設跟著「轉軸幾點鐘」，所以垂直:水平的比例和 PitchLab 一致（若在程式內指定 <code>axisMode: 'fixed'</code> 則為空間固定轉軸）。大小方面，只用轉速、陀螺角預測時，影片中 15 球的位移大多是 PitchLab 實測的約 1.4–1.6 倍（升力公式對 70–95 kph 的慢速球偏高）；所以影片範例預設改用「PitchLab 實測位移」畫球路，並同時列出轉速預測值與兩者的倍率，方便上課討論。「看氣流」的流線是示意圖，不是數值模擬。</p>
+          <p>座標以捕手視角：x 向一壘側、y 由本壘指向投手丘、z 向上；「旋轉軸向量」改用 X 朝本壘、Y 朝上、Z 朝三壘側顯示。出手點距本壘前緣約 16.3 m、高 1.78 m（右投在三壘側 0.55 m）。預設的出手方向：仰角用該球種大聯盟投手的約略平均（四縫線約 −1.6°、伸卡 −2.0°、卡特 −1.0°、滑球 −0.5°、曲球 ＋1.6°、變速 −1.3°、指叉 −1.4°），左右直線對準本壘中央；灰色是同樣出手、但完全不轉的球，兩者的差就是旋轉造成的位移（從出手點起算）。選「自己調」可以改仰角與偏角。這些仰角是職業球速下的數值，慢很多的業餘球套用時會偏低甚至落地，真實業餘投手會抬得更高。轉軸在飛行中視為固定。以 RK4 積分（Δt = 0.5 ms）。</p>
+          <p>垂直／水平位移從出手量到本壘（與不轉的球相比）。旋轉推力的方向預設跟著「轉軸幾點鐘」，所以位移的方向和轉軸一致（若在程式內指定 <code>axisMode: 'fixed'</code> 則為空間固定轉軸）。下方 3D 球場裡，大聯盟平均的球預設照平均位移畫，取消勾選就改用公式計算。「看氣流」的流線是示意圖，不是數值模擬。</p>
           <p>升力係數採 Sawicki, Hubbard &amp; Stronge (2003) 的經驗式；此式對慢速、高轉速的變化球可能略為高估，所以大聯盟預設的效率取得較保守。「大聯盟約略平均」為近年右投手各球種位移的大致數值，僅供比較方向與量級。</p>
           <p>參考：<a href="https://doi.org/10.1119/1.1604384" target="_blank" rel="noopener">Sawicki et al. 2003, Am. J. Phys.</a>　<a href="https://baseball.physics.illinois.edu/" target="_blank" rel="noopener">Alan Nathan：The Physics of Baseball</a>　<a href="https://baseballsavant.mlb.com/" target="_blank" rel="noopener">Baseball Savant</a></p>
         </details>

@@ -72,8 +72,8 @@ test('statcast40 measureBasis aligns measured calibration to 40-ft breakCm', () 
     hand: 'R', speedKmh: 92.8, rpm: 1299, tilt: 0.75, efficiency: Math.cos(38.7 * Math.PI / 180),
     measureBasis: 'statcast40', measured: { v: 29.7, h: 14.2 }
   });
-  near(r.breakCm.z, 29.7, 0.2, '40-ft vertical break matches PitchLab measured v');
-  near(-r.breakCm.x, 14.2, 0.2, '40-ft horizontal break matches PitchLab measured h');
+  near(r.breakCm.z, 29.7, 0.2, '40-ft vertical break matches the measured v');
+  near(-r.breakCm.x, 14.2, 0.2, '40-ft horizontal break matches the measured h');
 });
 
 test('league flights reproduce the published average movement', () => {
@@ -111,4 +111,6 @@ test('the release angle follows the pitch: no centre aiming and no second pitch 
     assert.deepEqual(options, ['value="real"', 'value="manual"']);
   }
   assert.doesNotMatch(html + js, /pitch-type|type-row|正中央/);
+  const field = fs.readFileSync(path.join(__dirname, '../apps/pitch-spin/field.js'), 'utf8');
+  assert.doesNotMatch(html + js + field, /pitchlab|video-preset|use-measured|VIDEO/i);
 });

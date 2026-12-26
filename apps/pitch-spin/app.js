@@ -5,8 +5,8 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const DEG = Math.PI / 180;
 
-  const PL = window.PitchLab;
-  const state = { sswOn: false, sswCm: 8, measured: null, useMeasured: false, elev: 0, azim: 0, relH: 1.78, relS: 0.55, ext: 1.74, altM: 0, aimMode: 'real', typeKey: 'fourSeam', hand: 'R', preset: 'fourSeam', video: null, speedKmh: 152, rpm: 2300, tilt: 1, gyro: 36.9, seams: 'four', view: 'catcher', slow: 40, result: null, presetResults: {} };
+  const PL = window.PitchUI;
+  const state = { sswOn: false, sswCm: 8, elev: 0, azim: 0, relH: 1.78, relS: 0.55, ext: 1.74, altM: 0, aimMode: 'real', typeKey: 'fourSeam', hand: 'R', preset: 'fourSeam', speedKmh: 152, rpm: 2300, tilt: 1, gyro: 36.9, seams: 'four', view: 'catcher', slow: 40, result: null, presetResults: {} };
 
   // ---------- helpers ----------
   const tiltText = (h) => { let H = Math.floor(h + 1e-9), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } H = H % 12 || 12; return `${H}:${String(M).padStart(2, '0')}`; };
@@ -16,7 +16,7 @@
   };
   const AERO = window.BaseballAero;
   const rho = () => AERO.airDensity(state.altM, AERO.RHO_20C);
-  const cfg = () => ({ rho: rho(), ssw: state.sswOn && state.seams === 'two' ? { cm: state.sswCm, clock: state.hand === 'R' ? 4 : 8 } : undefined, measured: state.useMeasured && state.measured ? state.measured : undefined, pitchType: state.typeKey, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext), aimMode: state.aimMode, hand: state.hand, speedKmh: state.speedKmh, rpm: state.rpm, tilt: state.tilt, efficiency: PL.effFromGyro(state.gyro) });
+  const cfg = () => ({ rho: rho(), ssw: state.sswOn && state.seams === 'two' ? { cm: state.sswCm, clock: state.hand === 'R' ? 4 : 8 } : undefined, pitchType: state.typeKey, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext), aimMode: state.aimMode, hand: state.hand, speedKmh: state.speedKmh, rpm: state.rpm, tilt: state.tilt, efficiency: PL.effFromGyro(state.gyro) });
   // physics (x: catcher's right, y: toward mound, z: up) → three.js (X right, Y up, Z toward catcher)
   const toThree = (v) => new T.Vector3(v[0], v[2], -v[1]);
 
@@ -209,7 +209,7 @@
   // [azimuth°, elevation°, distance]: az 0 = from the catcher, 180 = from behind the pitcher, −90 = from the 3B side;
   // batter = a right-handed hitter standing on the 3B side of the plate, looking out at the incoming ball
   const VIEWS = { catcher: [0, 6, 6.2], pitcher: [180, 6, 6.2], side: [-90, 4, 6.2], batter: [-34, 9, 6.2] };
-  const VIEW_NOTE = { flow: '看氣流：轉動的表面帶著空氣，尾流被甩向推力的反方向', pitcher: '投手視角：從投手背後看，和 PitchLab「轉軸幾點鐘」同一個方向；橘箭頭指的就是幾點鐘', batter: '打擊者視角：右打者站在三壘側，看著球迎面飛來', catcher: '捕手視角：從本壘後方迎著球看，左右和投手視角相反', side: '側面：從三壘側看，前進方向朝右，看得出後旋／前旋與陀螺角' };
+  const VIEW_NOTE = { flow: '看氣流：轉動的表面帶著空氣，尾流被甩向推力的反方向', pitcher: '投手視角：從投手背後看，和「轉軸幾點鐘」同一個方向；橘箭頭指的就是幾點鐘', batter: '打擊者視角：右打者站在三壘側，看著球迎面飛來', catcher: '捕手視角：從本壘後方迎著球看，左右和投手視角相反', side: '側面：從三壘側看，前進方向朝右，看得出後旋／前旋與陀螺角' };
   // "flow" view: face the plane that holds the flight direction and the Magnus force,
   // with the flight running left → right and the force pointing up the screen (or down, if it points down)
   function flowView() {
@@ -375,7 +375,7 @@
     if (platePaused) { ctx.fillStyle = '#c4472f'; ctx.font = '600 11.5px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('⏸ 已暫停（點擊繼續）', 10, 16); }
   }
 
-  // ---------- movement chart (seen from behind the pitcher, like PitchLab: + = 3B side) ----------
+  // ---------- movement chart (seen from behind the pitcher: + = 3B side) ----------
   const hView = (xCatcher) => -xCatcher;
   function drawMovement() {
     const r = state.result; if (!r) return;
@@ -405,14 +405,12 @@
     const obs = observed();
     if (obs) { ctx.strokeStyle = '#c4472f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(clamp(obs.h, -R, R)), Y(clamp(obs.v, -R, R)), 6, 0, Math.PI * 2); ctx.stroke(); }
     const m = r.releaseMovementCm, hx = hView(m.x);
-    if (r.measured) { const pm = r.predictedMovementCm; ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ef7a2c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(X(clamp(hView(pm.x), -R, R)), Y(clamp(pm.z, -R, R)), 7, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.fillStyle = '#c4632c'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('轉速預測', X(clamp(hView(pm.x), -R, R)) + 9, Y(clamp(pm.z, -R, R)) + 3); }
     ctx.strokeStyle = '#ef7a2c88'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(X(hx), Y(m.z)); ctx.stroke();
     ctx.fillStyle = '#ef7a2c'; ctx.beginPath(); ctx.arc(X(clamp(hx, -R, R)), Y(clamp(m.z, -R, R)), 7, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
   }
-  // measured movement for the selected preset (pitcher's view, cm): PitchLab video or MLB average
+  // measured movement for the selected preset (pitcher's view, cm): MLB average
   function observed() {
-    if (state.video != null) { const v = PL.VIDEO[state.video]; return { v: v.v, h: state.hand === 'R' ? v.h : -v.h, src: 'PitchLab 實測' }; }
     if (state.preset) { const o = presetFor(state.preset, state.hand).observed; return { v: o[1], h: hView(o[0]), src: '大聯盟平均' }; }
     return null;
   }
@@ -455,24 +453,16 @@
       box.appendChild(b);
     }
   }
-  const vsel = $('video-preset');
-  vsel.innerHTML = '<option value="">選一顆實測球（右投）…</option>' + PL.VIDEO.map((v, i) => `<option value="${i}">${v.label}</option>`).join('');
-  vsel.addEventListener('change', () => { if (vsel.value !== '') applyVideo(Number(vsel.value)); });
   function applyPreset(k) {
     const p = presetFor(k, state.hand);
-    Object.assign(state, { measured: null, useMeasured: false, typeKey: k, preset: k, video: null, speedKmh: p.speedKmh, rpm: p.rpm, tilt: p.tilt, gyro: +PL.gyroFromEff(p.efficiency).toFixed(1), seams: p.seams });
-    update(true);
-  }
-  function applyVideo(i) {
-    const v = PL.VIDEO[i], t = PL.parseClock(v.clock);
-    Object.assign(state, { measured: { v: v.v, h: state.hand === 'R' ? v.h : -v.h }, useMeasured: true, typeKey: PL.TYPE_KEY[v.type] || 'fourSeam', preset: null, video: i, speedKmh: v.kph, rpm: v.rpm, tilt: state.hand === 'R' ? t : (12 - t) % 12, gyro: v.gyro, seams: /伸卡|變速/.test(v.type) ? 'two' : 'four' });
+    Object.assign(state, { typeKey: k, preset: k, speedKmh: p.speedKmh, rpm: p.rpm, tilt: p.tilt, gyro: +PL.gyroFromEff(p.efficiency).toFixed(1), seams: p.seams });
     update(true);
   }
   const RELEASE_KEYS = ['relH', 'relS', 'ext'];
   function setParam(key, value) {
     state[key] = value;
     if (RELEASE_KEYS.includes(key)) computePresetResults();
-    else if (key !== 'seams') { state.preset = null; state.video = null; }
+    else if (key !== 'seams') state.preset = null;
     update(true);
   }
   function computePresetResults() {
@@ -494,42 +484,34 @@
     $('clock-hand').setAttribute('transform', `rotate(${state.tilt * 30})`);
     clock.setAttribute('aria-valuenow', state.tilt); clock.setAttribute('aria-valuetext', tiltText(state.tilt));
     document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('active', b.dataset.preset === state.preset));
-    vsel.value = state.video == null ? '' : String(state.video);
-    const name = state.preset ? P.PRESETS[state.preset].name : state.video != null ? PL.VIDEO[state.video].short : '自訂';
+    const name = state.preset ? P.PRESETS[state.preset].name : '自訂';
     $('custom-tag').textContent = name;
-    // PitchLab-style card (movement from release to the plate, the same basis as the MLB averages and the 3D field)
+    // data card (movement from release to the plate, the same basis as the MLB averages and the 3D field)
     const m = r.releaseMovementCm, hb = hView(m.x);
     $('pl-type').textContent = name;
     const cell = (k, label, val, unit, kind) => `<div class="pl-cell ${kind}">${PL.term(k, label)}<b>${val}<small>${unit}</small></b></div>`;
     $('pl-grid').innerHTML =
       cell('kph', '球速', state.speedKmh.toFixed(1), 'kph', 'in') + cell('vb', '垂直', m.z.toFixed(1), 'cm', 'out') + cell('hb', '水平', hb.toFixed(1), 'cm', 'out') + cell('clock', '轉軸', tiltText(state.tilt), '', 'in') +
       cell('rpm', '轉速', Math.round(state.rpm), 'rpm', 'in') + cell('active', '啟用中', Math.round(active), 'rpm', 'auto') + cell('eff', '效率', Math.round(eff * 100), '%', 'auto') + cell('gyro', '陀螺', (+state.gyro).toFixed(1), '°', 'in');
-    const obs = observed(), act = $('pl-actual'), pm = r.predictedMovementCm;
+    const obs = observed(), act = $('pl-actual');
     act.hidden = false;
-    if (r.measured) act.innerHTML = `球路照 <b>PitchLab 實測</b>畫：垂直 <b>${r.measured.v.toFixed(1)}</b>、水平 <b>${r.measured.h.toFixed(1)}</b> cm<br>只用轉速預測：垂直 ${pm.z.toFixed(1)}、水平 ${hView(pm.x).toFixed(1)} cm（實測約為預測的 ${r.liftScale.toFixed(2)} 倍）`;
-    else if (obs) act.innerHTML = `模型：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm　·　${obs.src}：垂直 <b>${obs.v.toFixed(1)}</b>、水平 <b>${obs.h.toFixed(1)}</b> cm${state.video != null && state.hand === 'L' ? '（左投為鏡像推算）' : ''}`;
+    if (obs) act.innerHTML = `模型：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm　·　${obs.src}：垂直 <b>${obs.v.toFixed(1)}</b>、水平 <b>${obs.h.toFixed(1)}</b> cm`;
     else act.innerHTML = `模型：垂直 <b>${m.z.toFixed(1)}</b>、水平 <b>${hb.toFixed(1)}</b> cm`;
-    $('use-measured').checked = state.useMeasured;
     $('ssw-on').checked = state.sswOn; $('ssw').value = state.sswCm; setIf('ssw-num', state.sswCm);
     document.querySelector('.ssw-control').hidden = !state.sswOn;
-    const sswNeedsTwo = state.sswOn && state.seams !== 'two' && !(state.useMeasured && state.measured);
+    const sswNeedsTwo = state.sswOn && state.seams !== 'two';
     $('ssw').disabled = sswNeedsTwo; $('ssw-num').disabled = sswNeedsTwo;
     $('ssw-switch-two').hidden = !sswNeedsTwo;
     const sswHint = !state.sswOn ? '縫線讓兩側氣流不對稱，會多推球一把（不是旋轉造成的）。本模型預設不算，打勾可用滑桿加入示意值。'
-      : (state.useMeasured && state.measured) ? '目前球路照 PitchLab 實測畫，實測已經包含縫線效應，所以這裡不再另外加。'
       : state.seams !== 'two' ? '四縫線握法的縫線效應很小，所以目前不作用；切換為「二縫線」才會加上額外位移。'
       : `二縫線：額外 ${state.sswCm} cm，往${state.hand === 'R' ? '三壘側' : '一壘側'}（手臂側）偏下推（從投手看約 ${state.hand === 'R' ? '4:00' : '8:00'} 方向）。`;
     $('ssw-hint').textContent = sswHint;
     if (r.sswExtraCm) act.innerHTML += `<br>其中縫線效應（示意）：垂直 ${r.sswExtraCm.z.toFixed(1)}、水平 ${hView(r.sswExtraCm.x).toFixed(1)} cm`;
-    setIf('meas-v', state.measured ? state.measured.v : ''); setIf('meas-h', state.measured ? state.measured.h : '');
     $('data-tag').textContent = `水平 ${Math.abs(hb).toFixed(0)} cm ${sideWord(hb)}`;
     $('r-time').textContent = `${r.flightTime.toFixed(3)} s`;
     $('r-plate').textContent = `${r.plateSpeedKmh.toFixed(0)} km/h`;
     $('r-force').textContent = `${r.magnusN.toFixed(2)} N（重力的 ${Math.round(r.magnusOverWeight * 100)}%）`;
-    const modelCl = P.liftCoefficient(r.spinFactor);
-    $('r-s').textContent = r.measured
-      ? `${r.spinFactor.toFixed(3)} ／ ${r.cl.toFixed(3)}（實測反推，模型 ${modelCl.toFixed(3)}）`
-      : `${r.spinFactor.toFixed(3)} ／ ${r.cl.toFixed(3)}`;
+    $('r-s').textContent = `${r.spinFactor.toFixed(3)} ／ ${r.cl.toFixed(3)}`;
     const ang = r.angles, sgn = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
     $('r-angle').textContent = `${sgn(ang.elevation)}° ／ ${sgn(ang.azimuth)}°${state.aimMode === 'manual' ? '（手動）' : `（${PL.TYPE_NAME[state.typeKey]}平常的角度）`}`;
     $('aim-hint').textContent = state.aimMode === 'real' && (r.ground || state.speedKmh < 115) ? `這個角度來自 130–150 km/h 的投手；這顆球只有 ${state.speedKmh.toFixed(0)} km/h，要抬高一點才進得了好球帶。選「自己調」試試看。` : '';
@@ -549,9 +531,6 @@
     e.target.classList.toggle('bad', !ok);
     if (ok) setParam(key, v);
   });
-  const readMeasured = () => { const v = $('meas-v').value, h = $('meas-h').value; return v !== '' && h !== '' ? { v: Number(v), h: Number(h) } : null; };
-  ['meas-v', 'meas-h'].forEach((id) => $(id).addEventListener('input', () => { state.measured = readMeasured(); if (state.measured && !state.useMeasured) state.useMeasured = true; state.video = null; update(true); }));
-  $('use-measured').addEventListener('change', (e) => { state.measured = readMeasured(); state.useMeasured = e.target.checked && !!state.measured; update(true); });
   $('ssw-on').addEventListener('change', (e) => { state.sswOn = e.target.checked; update(true); });
   $('ssw-switch-two').addEventListener('click', () => { state.seams = 'two'; update(true); });
   $('ssw').addEventListener('input', (e) => { state.sswCm = Number(e.target.value); update(true); });
@@ -586,20 +565,19 @@
   document.querySelectorAll('[data-hand]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.hand === state.hand) return;
     state.hand = b.dataset.hand; state.tilt = (12 - state.tilt) % 12;
-    if (state.measured) state.measured = { v: state.measured.v, h: -state.measured.h };
     document.querySelectorAll('[data-hand]').forEach((x) => x.classList.toggle('active', x === b));
     buildPresets(); computePresetResults(); update(true);
   }));
   // send the current pitch to the 3-ball field below
   document.querySelectorAll('[data-send]').forEach((b) => b.addEventListener('click', () => {
-    const pitch = { kph: state.speedKmh, rpm: state.rpm, tilt: state.tilt, gyro: state.gyro, video: state.video, name: $('custom-tag').textContent, typeKey: state.typeKey, relH: state.relH, relS: state.relS, ext: state.ext };
+    const pitch = { kph: state.speedKmh, rpm: state.rpm, tilt: state.tilt, gyro: state.gyro, name: $('custom-tag').textContent, typeKey: state.typeKey, relH: state.relH, relS: state.relS, ext: state.ext };
     (window.__fieldQueue = window.__fieldQueue || []).push([b.dataset.send, pitch]);
     window.dispatchEvent(new CustomEvent('field-send'));
     if (!document.body.classList.contains('fs-on')) document.getElementById('field').scrollIntoView({ behavior: 'smooth' });
     b.textContent = '✓ 已放入'; setTimeout(() => { b.textContent = `球 ${b.dataset.send}`; }, 1400);
   }));
   // let the explainer drive the 3D ball
-  window.addEventListener('spin-apply', (e) => { const d = e.detail; state.tilt = d.tilt; state.gyro = d.gyro; if (d.rpm) state.rpm = d.rpm; state.preset = null; state.video = null; update(true); });
+  window.addEventListener('spin-apply', (e) => { const d = e.detail; state.tilt = d.tilt; state.gyro = d.gyro; if (d.rpm) state.rpm = d.rpm; state.preset = null; update(true); });
 
   // full screen with small windows
   const fs = PL.fullscreenLab($('lab'), [
@@ -625,5 +603,5 @@
   setAir(Number(new URLSearchParams(location.search).get('alt')));
   setView('flow'); resize3D();
   requestAnimationFrame(animate);
-  window.__spin = { state, P, setParam, applyPreset, applyVideo, flow, flowAt, setView, fs };
+  window.__spin = { state, P, setParam, applyPreset, flow, flowAt, setView, fs };
 })();
