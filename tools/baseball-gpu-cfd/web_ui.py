@@ -40,7 +40,11 @@ RE_DEFAULT = 10000.0
 
 # 從正式網頁送來的要求一律用這組細網格（網頁本身送的是較粗的 160×80×80）
 SITE_ORIGIN = "https://arpowchao.github.io"
-SITE_GRID = {"nx": 300, "ny": 176, "nz": 176, "steps": 5200}
+SITE_GRID = {"nx": 300, "ny": 176, "nz": 176, "steps": 8000}
+
+# 球後面的氣流會上下擺動，畫面和力都用一段時間的平均。前 35% 的步數氣流還沒穩定，不算進去。
+SETTLE_SHARE = 0.35
+MEAN_EVERY = 20
 
 
 def trace_3d_streamlines(
@@ -304,7 +308,7 @@ class SimulationManager:
             "nx": int(max(96, min(300, int(raw.get("nx", 160))))),
             "ny": int(max(48, min(176, int(raw.get("ny", 80))))),
             "nz": int(max(48, min(176, int(raw.get("nz", 80))))),
-            "steps": int(max(400, min(5200, int(raw.get("steps", 1600))))),
+            "steps": int(max(400, min(SITE_GRID["steps"], int(raw.get("steps", 1600))))),
             "re": float(raw.get("re", RE_DEFAULT)),
         }
 
@@ -483,6 +487,7 @@ class SimulationManager:
             dyn_p = 0.5 * 1.0 * u0 * u0 * math.pi * radius * radius
             solid_np = solid.detach().cpu().numpy()
             snap_interval = max(400, math.ceil(steps / 3))
+            settle = int(steps * SETTLE_SHARE)
             samples: list[tuple[float, float, float]] = []
 
             fast.wait()
@@ -497,12 +502,14 @@ class SimulationManager:
                     return
 
                 fast.step()
+                if step > settle and step % MEAN_EVERY == 0:
+                    fast.add_to_mean()
 
                 if step % 40 == 0 or step == steps:
                     cd, cy_c, cz_c = (float(v) / dyn_p for v in fast.total_force())
                     if not all(math.isfinite(v) for v in (cd, cy_c, cz_c)):
                         raise RuntimeError(f"第 {step} 步計算發散，請改用較細的網格")
-                    if step % 40 == 0:
+                    if step % 40 == 0 and step > settle:
                         samples.append((cd, cy_c, cz_c))
                     elapsed = time.perf_counter() - t0
                     mlups = (nx * ny * nz * step) / (max(elapsed, 1e-6) * 1e6)
@@ -519,10 +526,10 @@ class SimulationManager:
                             self.jobs[job_id]["mlups"] = round(mlups, 1)
 
                 if step % snap_interval == 0 or step == steps:
-                    ux_np, uy_np, uz_np = (np.ascontiguousarray(v) for v in np.moveaxis(fast.velocity_field(), -1, 0))
+                    ux_np, uy_np, uz_np = (np.ascontiguousarray(v) for v in np.moveaxis(fast.mean_velocity_field() if step == steps else fast.velocity_field(), -1, 0))
                     if step == steps:
-                        # 最後回報後半段平均（與命令列版相同），不是最後一瞬間的值
-                        mean = np.mean(samples[len(samples) // 2:], axis=0)
+                        # 最後的畫面和力都是穩定後的平均，不是最後一瞬間的值
+                        mean = np.mean(samples, axis=0)
                         with self.lock:
                             self.state["forces"] = {k: round(float(v), 3) for k, v in zip(("CD", "CY", "CZ"), mean)}
                     streamlines = trace_3d_streamlines(ux_np, uy_np, uz_np, solid_np, cx, cy, cz, radius, u0)
@@ -536,6 +543,7 @@ class SimulationManager:
 
                     snap = {
                         "step": step,
+                        "averagedSteps": steps - settle if step == steps else 0,
                         "grid": [nx, ny, nz],
                         "gpu": self.gpu_name,
                         "grip": grip,
