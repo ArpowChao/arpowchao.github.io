@@ -300,22 +300,14 @@
 
   // ---------- comparing two pitches (球種地圖) ----------
   // One hand, one release point, one release direction: only speed and the measured league-average movement differ.
-  const LEAGUE_AIM = { elevationDeg: -1.5, azimuthDeg: -1.9 };
-  function leagueFlight(key, aim) {
+  // −1.2° keeps the four-seam in the zone and still lets the curveball reach the plate in the air.
+  const LEAGUE_AIM = { elevationDeg: -1.2, azimuthDeg: -1.9 };
+  function leagueFlight(key) {
     const p = PRESETS[key];
-    return simulate({ ...p, aimMode: 'manual', ...LEAGUE_AIM, ...aim, measured: { v: p.observed[1], h: -p.observed[0] } });
+    return simulate({ ...p, aimMode: 'manual', ...LEAGUE_AIM, measured: { v: p.observed[1], h: -p.observed[0] } });
   }
-  // Both balls keep one shared release direction, chosen so the middle of the two reaches the centre of the zone.
-  function leaguePair(keyA, keyB) {
-    const aim = { ...LEAGUE_AIM }; let a, b;
-    for (let i = 0; i < 6; i++) {
-      a = leagueFlight(keyA, aim); b = leagueFlight(keyB, aim);
-      const dist = a.release[1] - PLATE_Y, x = (a.plate[0] + b.plate[0]) / 2, z = (a.plate[2] + b.plate[2]) / 2;
-      if (Math.hypot(x, z - 0.76) < 0.005) break;
-      aim.azimuthDeg += Math.atan2(x, dist) / DEG; aim.elevationDeg += Math.atan2(0.76 - z, dist) / DEG;
-    }
-    return [a, b];
-  }
+  // Every pitch leaves in the same fixed direction, so a pitch lands in one place whatever it is compared with.
+  const leaguePair = (keyA, keyB) => [leagueFlight(keyA), leagueFlight(keyB)];
   function positionAt(path, t) {
     if (t <= path[0].t) return path[0].p.slice();
     const end = path[path.length - 1]; if (t >= end.t) return end.p.slice();
@@ -323,15 +315,25 @@
     const a = path[i - 1], b = path[i], u = (t - a.t) / (b.t - a.t);
     return [0, 1, 2].map((k) => a.p[k] + (b.p[k] - a.p[k]) * u);
   }
+  function pointAtY(path, y) {
+    let i = 1; while (i < path.length - 1 && path[i].p[1] > y) i++;
+    const a = path[i - 1].p, b = path[i].p, u = (y - a[1]) / (b[1] - a[1]);
+    return a.map((v, k) => v + (b[k] - v) * u);
+  }
+  const pathGap = (a, b, y) => { const p = pointAtY(a.path, y), q = pointAtY(b.path, y); return Math.hypot(p[0] - q[0], p[2] - q[2]); };
   // The batter commits `swingS` before the faster pitch arrives. Gaps are side-to-side and up-down only (what the batter sees).
   function comparePitches(a, b, swingS) {
     const decideS = Math.min(a.flightTime, b.flightTime) - (Number.isFinite(swingS) ? swingS : 0.175);
     const pa = positionAt(a.path, decideS), pb = positionAt(b.path, decideS), gap = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]);
-    return { decideS, decideA: pa, decideB: pb, decideGapM: gap(pa, pb), plateGapM: gap(a.plate, b.plate), lateS: b.flightTime - a.flightTime };
+    // Shared path ("tunnel"): compare the two paths at the same distance from the plate. They overlap while they are
+    // less than one ball apart; tunnelM = distance to the plate where that ends (0 = never).
+    let tunnelM = 0;
+    for (let y = Math.min(a.path[0].p[1], b.path[0].p[1]); y >= PLATE_Y; y -= 0.02) if (pathGap(a, b, y) > 2 * BALL.radius) { tunnelM = y - PLATE_Y; break; }
+    return { decideS, tunnelM, decideA: pa, decideB: pb, decideGapM: gap(pa, pb), plateGapM: gap(a.plate, b.plate), lateS: b.flightTime - a.flightTime };
   }
 
   return {
-    leagueFlight, leaguePair, positionAt, comparePitches,
+    leagueFlight, leaguePair, positionAt, pathGap, comparePitches,
     BALL, AREA, G, PLATE_Y, STATCAST_Y, PRESETS, REAL_VRA,
     armAngleToRelease, liftCoefficient, normalize, movementDirection, spinVector, accel, fly, aim, simulate, velocityFromAngles, releaseAngles, zoneCall,
     vec: { add, sub, mul, dot, cross, norm, unit }

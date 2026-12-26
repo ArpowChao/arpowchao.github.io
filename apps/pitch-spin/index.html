@@ -7,13 +7,13 @@
   <meta name="description" content="兩顆球看起來一樣，哪一顆會掉下去？用球種地圖比較八種球，在打者決定揮棒的那一刻猜猜看，再用 3D 棒球找出旋轉怎麼把球推偏。">
   <title>SPIN 投球旋轉實驗室 | Physics Lab</title>
   <link rel="icon" href="../../assets/img/apps/pitch-spin.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
   <link rel="stylesheet" href="../baseball/nav.css?v=1">
   <script src="lib/three.min.js" defer></script>
   <script src="../baseball/aero.js?v=1" defer></script>
-  <script src="pitch.js?v=11" defer></script>
+  <script src="pitch.js?v=12" defer></script>
   <script src="pitch-ui.js?v=1" defer></script>
-  <script src="pitchmap.js?v=1" defer></script>
+  <script src="pitchmap.js?v=2" defer></script>
   <script src="app.js?v=13" defer></script>
   <script src="explainer.js?v=4" defer></script>
   <script src="field.js?v=12" defer></script>
@@ -46,6 +46,7 @@
             <div><dt>進壘時，兩球差</dt><dd id="pm-gap1">？</dd></div>
             <div><dt>到達時間差</dt><dd id="pm-late">？</dd></div>
           </dl>
+          <div class="pm-tunnel" id="pm-tunnel" hidden><h3>共軌到哪裡？<small>同一個距離比軌跡，帶子寬＝一顆球</small></h3><svg id="pm-tunnel-svg" role="img"></svg></div>
           <p class="pm-why" id="pm-why"></p>
         </div>
         <div class="panel pm-mapbox">
@@ -62,7 +63,7 @@
       <details class="pm-more"><summary>改變決定時間、看 28 組比較、資料來源</summary>
         <label class="pm-swing">打者最晚什麼時候決定？<input id="pm-swing" type="range" min="0.1" max="0.25" step="0.005" value="0.175"><b id="pm-swing-out">進壘前 0.175 秒</b></label>
         <div class="pm-tablewrap"><table id="pm-rank"></table></div>
-        <p class="hint">單位：公分、公分、毫秒，依決定揮棒時的差距由小到大。兩球都從同一點、同一個方向出手；真實投手每一球的出手點和角度都會不同，所以這是平均的比較，不是某位投手的球。</p>
+        <p class="hint">單位：公分、公尺、公分、毫秒，依決定揮棒時的差距由小到大；「決定時」比的是同一瞬間兩顆球的位置；「共軌到」比的是兩條軌跡，表示離本壘幾公尺時開始差超過一顆球。八種球都從同一點、同一個方向出手；真實投手每一球的出手點和角度都會不同，所以這是平均的比較，不是某位投手的球。</p>
         <p class="hint">球速與位移：2026 年大聯盟例行賽平均（Baseball Savant），整理自 YouTube「スポーツ解剖学」影片〈変化球の見分け方は3つだけ？〉；橫掃球的上下、曲球的左右位移由影片中的地圖讀出，是約略值。球路由本頁的飛行模型計算。進壘前 0.175 秒是常見的估計值，每位打者不同，可以自己拉動看看。</p>
       </details>
     </section>

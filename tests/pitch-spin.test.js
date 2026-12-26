@@ -92,9 +92,21 @@ test('pitch pairs: look alike at the decision, split at the plate', () => {
   near(pair('fourSeam', 'splitter').decideGapM * 100, 10, 1.5);
   near(pair('fourSeam', 'curveball').decideGapM * 100, 16, 4);
   const [a, b] = P.leaguePair('sinker', 'changeup');
-  near((a.plate[0] + b.plate[0]) / 2, 0, 0.01); near((a.plate[2] + b.plate[2]) / 2, 0.76, 0.01); // shared aim: the zone centre
   assert.deepEqual(a.angles, b.angles);
   assert.ok(sc.lateS > 0, 'the changeup arrives later');
+});
+
+test('pitch map: one fixed direction, so a pitch lands in the same place in every pair', () => {
+  const keys = Object.keys(P.PRESETS);
+  for (const k of keys) {
+    const alone = P.leagueFlight(k);
+    assert.equal(alone.ground, null, k + ' reaches the plate in the air');
+    for (const other of keys) if (other !== k) assert.deepEqual(P.leaguePair(other, k)[1].plate, alone.plate);
+  }
+  assert.equal(P.zoneCall(P.leagueFlight('fourSeam')), 'strike');
+  const tunnel = (a, b) => P.comparePitches(...P.leaguePair(a, b), 0.175).tunnelM;
+  near(tunnel('sinker', 'changeup'), 7.1, 0.3); // about where the batter must decide
+  assert.ok(tunnel('sinker', 'changeup') < tunnel('fourSeam', 'splitter') && tunnel('fourSeam', 'splitter') < tunnel('fourSeam', 'curveball'), 'closer pitches share the path longer');
 });
 
 test('the movement panel uses one basis: release to plate', () => {
