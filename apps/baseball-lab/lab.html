@@ -268,6 +268,11 @@
     }
     #viewport:active { cursor: grabbing; }
 
+    .flight-hint {
+      position: absolute; left: 20px; top: 50%; padding: 6px 12px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.9); color: #1c2733; font-size: 14px; font-weight: 700; pointer-events: none;
+    }
+    .flight-hint[hidden] { display: none; }
     .hud-top {
       position: absolute;
       top: 12px;
@@ -404,6 +409,10 @@
         grid-template-rows: 52vh auto;
         height: auto;
       }
+      /* 手機上只留視角按鈕，不要蓋住球 */
+      #cfdLayerGroup, #speedControlGroup > select, #speedControlGroup:has(#replayPitchBtn[style*="none"]) { display: none !important; }
+      #camButtons .btn { padding: 4px 7px; font-size: 12px; }
+      .flight-hint { left: 8px; top: auto; bottom: 112px; font-size: 12px; }
       main { order: -1; min-height: 52vh; }
       aside { border-right: none; border-top: 1px solid var(--border); }
     }
@@ -419,7 +428,7 @@
 
       <div>
         <h1>⚾ 3D 棒球氣流 × 旋轉統一實驗室</h1>
-        <p class="subtitle">從各個角度看算出來的 3D 氣流，再看球怎麼進壘。氣流看樣子和偏向，力的大小以球路模型為準。</p>
+        <p class="subtitle">從各個角度看算出來的 3D 氣流，再看球怎麼進壘。氣流看樣子和偏向，力的大小以球路模型為準。前一頁的影片是某一瞬間的煙，這裡預先算好的五組是一段時間的平均，所以比較平滑。</p>
       </div>
 
       <div class="card">
@@ -556,6 +565,7 @@
 
     <main>
       <div id="viewport"></div>
+      <div id="flightHint" class="flight-hint">← 球往這邊飛</div>
 
       <div class="hud-top">
         <div class="hud-pill-group mode-switch">
@@ -565,7 +575,7 @@
 
         <div class="hud-pill-group" id="camButtons">
           <button type="button" class="btn" data-cam="oblique">3D 斜視</button>
-          <button type="button" class="btn" data-cam="side">側面（三壘側看）</button>
+          <button type="button" class="btn" data-cam="side">側面（一壘側看）</button>
           <button type="button" class="btn" data-cam="top">俯視</button>
           <button type="button" class="btn" data-cam="pitcher">投手 / 尾流</button>
           <button type="button" class="btn" data-cam="catcher">捕手 / 迎風</button>
@@ -943,25 +953,31 @@
         selectBestPlane();
       }
 
+      // 從一壘側看：球往左飛、空氣往右流，和「空氣怎麼推球？」的影片同方向
+      function markPreset(kind) {
+        document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === kind));
+        $('flightHint').hidden = !(kind === 'side' || (kind === 'top' && state.viewMode === 'cfd'));
+      }
       function setCameraPreset(kind) {
         if (state.viewMode === 'cfd') {
           target.set(1.8, 0, 0);
-          if (kind === 'oblique') { sph.theta = Math.PI - 0.55; sph.phi = Math.PI * 0.42; sph.radius = 13.5; }
-          else if (kind === 'side') { sph.theta = Math.PI; sph.phi = Math.PI * 0.5; sph.radius = 14; }
-          else if (kind === 'top') { sph.theta = Math.PI; sph.phi = 0.09; sph.radius = 15; }
+          if (kind === 'oblique') { sph.theta = 0.55; sph.phi = Math.PI * 0.42; sph.radius = 13.5; }
+          else if (kind === 'side') { sph.theta = 0; sph.phi = Math.PI * 0.5; sph.radius = 14; }
+          else if (kind === 'top') { sph.theta = 0; sph.phi = 0.09; sph.radius = 15; }
           else if (kind === 'pitcher') { target.set(1.0, 0, 0); sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 12; }
           else { target.set(0.4, 0, 0); sph.theta = -Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 9.5; }
         } else {
           target.set(0, 1.0, -8.5);
           if (kind === 'oblique') { sph.theta = -0.55; sph.phi = Math.PI * 0.42; sph.radius = 16; }
-          else if (kind === 'side') { sph.theta = -Math.PI * 0.5; sph.phi = Math.PI * 0.49; sph.radius = 18; }
+          else if (kind === 'side') { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.49; sph.radius = 18; }
           else if (kind === 'top') { sph.theta = 0; sph.phi = 0.08; sph.radius = 22; }
           else if (kind === 'pitcher') { target.set(0, 0.9, -4.0); sph.theta = Math.PI; sph.phi = Math.PI * 0.47; sph.radius = 16.5; }
           else { target.set(0, 0.85, -1.5); sph.theta = 0; sph.phi = Math.PI * 0.48; sph.radius = 4.6; }
         }
+        markPreset(kind);
         updateCam();
       }
-      setCameraPreset('oblique');
+      setCameraPreset('side');
 
       let drag = null;
       renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
@@ -971,6 +987,7 @@
         sph.theta -= (e.clientX - drag.x) * 0.007;
         sph.phi = Math.max(0.06, Math.min(Math.PI - 0.06, sph.phi - (e.clientY - drag.y) * 0.007));
         drag = { x: e.clientX, y: e.clientY };
+        markPreset(null);
         updateCam();
       });
       renderer.domElement.addEventListener('wheel', (e) => {
@@ -1590,7 +1607,7 @@
           state.timeScale = 0.2;
           $('slowMoSelect').value = '0.2';
         }
-        setCameraPreset('oblique');
+        setCameraPreset(state.viewMode === 'cfd' ? 'side' : 'oblique');
         if (state.viewMode === 'field') {
           $('statusChip').innerHTML = '⚾ <b>3D 球場進壘軌跡</b>：青線＝有旋轉真實球路，灰線＝無旋轉對照，金框＝本壘好球帶';
         } else if (state.snapshot) {
