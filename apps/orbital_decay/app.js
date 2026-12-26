@@ -9,8 +9,7 @@ const R = 6371000;          // 地球半徑, m
 const GM = G * M;           // 地球重力常數常數項 (μ), m^3 s^-2
 
 // --- 大氣阻力常數 ---
-const rho0 = 1.225;         // 海平面空氣密度, kg/m^3
-const H = 15000;            // 太空大氣標高 (Scale Height) 等效值, m (約為 15-20 km 以符合低軌大氣密度)
+// 空氣密度與放大率在 air.js (1976 美國標準大氣)
 const Cd = 2.2;             // 衛星阻力係數 (標準低軌衛星值)
 const A = 10.0;             // 衛星迎風面積, m^2
 
@@ -22,9 +21,10 @@ let isCrashed = false;
 // 物理參數 (可經由 UI 調整)
 let mass = 1000;            // 衛星質量, kg
 let initialAltitude = 400000; // 初始高度, m (預設 400 km)
-let dragMultiplier = 5e6;   // 阻力放大率，以利於 1-2 分鐘內看見墜毀
-let stepsPerFrame = 2000;   // 每影格執行的物理步長數 (dt = 0.001s, 2000步 = 每影格模擬 2 秒)
-const dt = 0.001;           // 物理步長, s (千分之一秒)
+let dragMultiplier = 1000;  // 高空阻力放大率 (真實衰減約需半年)；空氣變濃後會自動降回 1
+let currentBoost = 1;       // 目前實際用到的放大率
+let stepsPerFrame = 2000;   // 每影格執行的物理步數
+const dt = 0.01;            // 物理步長, s (2000 步 = 每影格 20 秒)
 
 // 運動狀態
 let x = 0, y = 0;           // 位置向量, m
@@ -35,7 +35,7 @@ let lastSampleTime = 0;     // 能量採樣基準時間, s
 
 // 歷史記錄 (繪圖用)
 let orbitTrail = [];        // 軌道尾跡 [{x, y}]
-const maxTrailLength = 1000;
+const maxTrailLength = 3000;
 let energyHistory = [];     // 能量歷史 [{t, ke, pe, me}]
 const maxEnergyHistory = 500;
 
@@ -155,6 +155,7 @@ const massSlider = document.getElementById('mass-slider');
 const massVal = document.getElementById('mass-val');
 const dragSlider = document.getElementById('drag-slider');
 const dragVal = document.getElementById('drag-val');
+const boostNow = document.getElementById('boost-now');
 
 // 地球陸地生成隨機噪聲 (確保每次渲染地球的陸地一致且美觀)
 const earthLands = [];
@@ -185,7 +186,7 @@ function initSimulation() {
     // 獲取 UI 滑桿當前值
     mass = parseFloat(massSlider.value);
     initialAltitude = parseFloat(altitudeSlider.value) * 1000; // km -> m
-    dragMultiplier = parseFloat(dragSlider.value);
+    dragMultiplier = Math.pow(10, parseFloat(dragSlider.value));
     stepsPerFrame = parseInt(speedSlider.value);
 
     // 初始位置設定在 X 軸上
@@ -291,18 +292,11 @@ function runPhysicsStep() {
 
     // 4b. 空氣阻力加速度 (t + dt)
     if (isDragEnabled) {
-        // 雙層大氣模型 (連續且真實，80km以上為太空熱層，80km以下為稠密大氣)
-        let rho = 0;
-        if (h_next >= 80000) {
-            rho = 1.0e-5 * Math.exp(-(h_next - 80000) / 25000);
-        } else if (h_next > 0) {
-            rho = 1.0e-5 * Math.exp(-(h_next - 80000) / 7000);
-        }
-        rho *= dragMultiplier;
-
         const v_mag_pred = Math.sqrt(vx_half*vx_half + vy_half*vy_half);
-        const drag_const = 0.5 * Cd * A * rho / mass;
-        
+        const real_const = 0.5 * Cd * A * DecayAir.density(h_next) / mass;
+        currentBoost = DecayAir.boost(real_const * v_mag_pred * v_mag_pred, GM / (d_next * d_next), dragMultiplier);
+        const drag_const = real_const * currentBoost;
+
         ax_next -= drag_const * v_mag_pred * vx_half;
         ay_next -= drag_const * v_mag_pred * vy_half;
     }
@@ -600,11 +594,11 @@ function update() {
         // 時間稀釋 (Time Dilation): 當高度低於 150km 時，自動調慢模擬物理步數，以清晰呈現螺旋降落的過程
         let currentSteps = stepsPerFrame;
         if (h < 150000) {
-            const ratio = Math.max(0.005, h / 150000);
+            const ratio = Math.max(0.05, h / 150000);
             currentSteps = Math.max(5, Math.floor(stepsPerFrame * ratio));
         }
 
-        // 一個畫面影格中跑 currentSteps 次物理計算步長 (dt = 0.001s)
+        // 一個畫面影格中跑 currentSteps 次物理計算步長 
         for (let i = 0; i < currentSteps; i++) {
             runPhysicsStep();
             if (isCrashed) break;
@@ -619,8 +613,8 @@ function update() {
         }
 
         // 每隔一段模擬時間記錄一次能量樣本（控制圖表的橫軸時間解析度）
-        // 為了讓滾動圖表平滑，約模擬過 10s 採樣一次
-        if (simTime - lastSampleTime >= 10.0 || isCrashed) {
+        // 高空約每 100 秒一次，讓整段下降都留在圖上；低空變化快，改成每 10 秒
+        if (simTime - lastSampleTime >= (h < 150000 ? 10.0 : 100.0) || isCrashed) {
             recordEnergySample();
             lastSampleTime = simTime;
         }
@@ -647,14 +641,8 @@ function updateTelemetryUI() {
     readoutVelocity.textContent = v.toFixed(3);
 
     // 大氣密度 (顯示真實值，不含放大倍率)
-    let rho = 0;
-    const h_m = h * 1000; // km -> m
-    if (h_m >= 80000) {
-        rho = 1.0e-5 * Math.exp(-(h_m - 80000) / 25000);
-    } else if (h_m > 0) {
-        rho = 1.0e-5 * Math.exp(-(h_m - 80000) / 7000);
-    }
-    
+    const rho = DecayAir.density(Math.max(0, h) * 1000);
+
     // 用科學記號顯示大氣密度
     if (rho === 0) {
         readoutDensity.textContent = "0.00e0";
@@ -673,6 +661,9 @@ function updateTelemetryUI() {
         accRatio = centripetalAcc / gravityAcc;
     }
     readoutAccRatio.textContent = accRatio.toFixed(3);
+
+    // 目前實際放大率：關閉阻力時不顯示
+    boostNow.textContent = isDragEnabled ? `目前放大 ${Math.round(currentBoost).toLocaleString()} 倍` : '尚未開啟大氣阻力';
 
     // 顯示模擬時間
     const totalSecs = Math.floor(simTime);
@@ -753,10 +744,18 @@ overlayResetBtn.addEventListener('click', () => {
 
 // --- 滑桿輸入事件 ---
 
+// 以每秒 60 影格換算成真實時間的倍數
+function showSpeed() {
+    speedVal.textContent = `${Math.round(stepsPerFrame * dt * 60).toLocaleString()} 倍`;
+}
+function showDrag() {
+    dragVal.textContent = `${Math.round(dragMultiplier).toLocaleString()} 倍`;
+}
+
 // 1. 更新速度
 speedSlider.addEventListener('input', () => {
     stepsPerFrame = parseInt(speedSlider.value);
-    speedVal.textContent = `${stepsPerFrame}x`;
+    showSpeed();
 });
 
 // 2. 初始高度 (調整即重新初始化)
@@ -779,11 +778,8 @@ massSlider.addEventListener('input', () => {
 
 // 4. 阻力放大率
 dragSlider.addEventListener('input', () => {
-    dragMultiplier = parseFloat(dragSlider.value);
-    // 使用科學記號顯示
-    const exp = Math.floor(Math.log10(dragMultiplier));
-    const base = dragMultiplier / Math.pow(10, exp);
-    dragVal.textContent = `${base.toFixed(1)}e${exp} x`;
+    dragMultiplier = Math.pow(10, parseFloat(dragSlider.value));
+    showDrag();
 });
 
 // ==========================================================================
@@ -807,6 +803,8 @@ window.addEventListener('resize', resizeCanvases);
 // --- 初始化啟動 ---
 updateCanvasTheme();
 initSimulation();
+showSpeed();
+showDrag();
 
 // ==========================================================================
 // 8. 主題切換 (Theme Toggle)
