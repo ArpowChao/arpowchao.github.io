@@ -49,11 +49,14 @@ test('the airflow page has its clips, and the old address still leads there', ()
 
 test('precomputed 3D airflow pushes each pitch the way its spin says', () => {
   const load = (id) => JSON.parse(read(`baseball-lab/cfd-presets/${id}.json`));
-  for (const id of ['four_seam', 'sinker', 'slider', 'curveball', 'smooth']) {
+  const list = load('index');
+  for (const id of ['four_seam', 'sinker', 'slider', 'curveball', 'smooth', 'spin_none', 'spin_slow', 'spin_fast']) {
     const snap = load(id), [, wy, wz] = snap.omegaUnit, { CD, CY, CZ } = snap.forces;
+    assert.deepEqual(list.find((b) => b.id === id), snap.params, `${id} in the list`);
     assert.equal(snap.source, 'precomputed', id);
     assert.equal(snap.planes.length, 6, id);
     assert.ok(CD > 0.3 && CD < 0.7, `${id} drag ${CD}`);
+    if (snap.params.rpm === 0) { assert.equal(Math.hypot(CY, CZ), 0); continue; }
     // Magnus direction for a ball flying toward -x is (0, -wz, wy).
     assert.ok(-wz * CY + wy * CZ > 0.01, `${id} is pushed the wrong way`);
   }
@@ -86,4 +89,17 @@ test('the ball-path view asks for a guess before it shows where the spinning bal
   for (const way of ['up', 'down', 'third', 'first']) assert.ok(html.includes(`data-guess="${way}"`));
   assert.match(html, /aimMode: 'nospin'/);
   assert.match(html, /spunGroup\.visible = done/);
+});
+
+test('only the detailed version reaches the GPU, and only with the password the server keeps', () => {
+  const html = read('baseball-lab/lab.html');
+  const server = fs.readFileSync(path.join(__dirname, '../tools/baseball-gpu-cfd/web_ui.py'), 'utf8');
+  assert.equal((html.match(/api\/start/g) || []).length, 1);
+  assert.ok(html.indexOf("$('exactForm').addEventListener('submit'") < html.indexOf('/api/start'));
+  assert.match(html, /password: \$\('gpuPassword'\)\.value/);
+  assert.doesNotMatch(html, /setItem\([^)]*[pP]assword/, 'the password must not be stored');
+  assert.match(server, /os\.environ\.get\("DETAIL_PASSWORD", ""\)/);
+  assert.match(server, /hmac\.compare_digest/);
+  const example = fs.readFileSync(path.join(__dirname, '../tools/baseball-gpu-cfd/.env.example'), 'utf8');
+  assert.match(example, /^DETAIL_PASSWORD=\s*$/m, 'the example must stay empty');
 });

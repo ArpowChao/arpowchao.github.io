@@ -1,0 +1,47 @@
+[
+ {
+  "id": "four_seam",
+  "name": "四縫線速球 (150 kph)",
+  "speedKph": 150.0,
+  "rpm": 2300,
+  "tilt": 0.0,
+  "gyro": 0.0,
+  "grip": "four"
+ },
+ {
+  "id": "sinker",
+  "name": "MLB 二縫線伸卡 (150 kph)",
+  "speedKph": 150.0,
+  "rpm": 2150,
+  "tilt": 2.0,
+  "gyro": 25.0,
+  "grip": "two"
+ },
+ {
+  "id": "slider",
+  "name": "滑球 (138 kph)",
+  "speedKph": 138.0,
+  "rpm": 2450,
+  "tilt": 9.5,
+  "gyro": 62.0,
+  "grip": "two"
+ },
+ {
+  "id": "curveball",
+  "name": "大曲球 (128 kph)",
+  "speedKph": 128.0,
+  "rpm": 2550,
+  "tilt": 6.5,
+  "gyro": 25.0,
+  "grip": "four"
+ },
+ {
+  "id": "smooth",
+  "name": "光滑球對照 (無縫線)",
+  "speedKph": 150.0,
+  "rpm": 2300,
+  "tilt": 0.0,
+  "gyro": 0.0,
+  "grip": "smooth"
+ }
+]

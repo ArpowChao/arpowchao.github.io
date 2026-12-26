@@ -3,7 +3,13 @@
 The PyTorch loop runs about a hundred separate whole-grid operations per step, and each one
 reads and writes GPU memory again. Here streaming, collision and boundaries happen in a single
 pass over the grid, and a second small kernel handles only the cells around the ball.
-The physics is the same as in the PyTorch loop, term by term.
+With `nu_wall` = 0 the physics is the same as in the PyTorch loop, term by term.
+
+`nu_wall` > 0 adds a wall model. At 150 km/h the layer of slowed-down air on the ball is about half a
+millimetre thick, far thinner than one cell, so the grid cannot see where it lets go of the ball.
+Instead the speed 2.5 cells outside the surface goes into the law of the wall, which gives the friction.
+That friction sets (a) the eddy viscosity k*y*u_tau in the first three cells and (b) the speed given to
+the cells of the ball itself. tools/baseball-airflow/lbm.c (-wm) does the same on a CPU.
 """
 
 from __future__ import annotations
@@ -41,6 +47,8 @@ class Ball:
     lon: wp.array(dtype=wp.float32)
     lat: wp.array(dtype=wp.int32)
     bump: wp.array2d(dtype=wp.float32)
+    centre: wp.vec3
+    nu_wall: wp.float32   # real viscosity in grid units; 0 = no wall model
 
 
 vec19 = wp.types.vector(length=19, dtype=wp.float32)
@@ -112,7 +120,8 @@ def gather(f: wp.array2d(dtype=wp.float32), g: Flow, first: wp.int32, i0: wp.int
 
 
 @wp.kernel
-def step_fluid(g: Flow, first: wp.int32, src: wp.array2d(dtype=wp.float32), dst: wp.array2d(dtype=wp.float32)):
+def step_fluid(g: Flow, first: wp.int32, src: wp.array2d(dtype=wp.float32), nut: wp.array(dtype=wp.float32),
+               dst: wp.array2d(dtype=wp.float32)):
     i, j, k = wp.tid()
     f = gather(src, g, first, i, j, k)
     rho = density(f)
@@ -136,6 +145,8 @@ def step_fluid(g: Flow, first: wp.int32, src: wp.array2d(dtype=wp.float32), dst:
     tb = g.tau0 + 0.12 * ramp * ramp
     speed2 = ux * ux + uy * uy + uz * uz
     tau = 0.5 * (tb + wp.sqrt(tb * tb + g.smag * q * inv)) + 6.0 * wp.max(speed2 - g.vcap, 0.0)
+    n = (i * g.ny + j) * g.nz + k
+    tau = tau + 3.0 * nut[n]
     keep = 1.0 - 1.0 / tau
 
     # Recursive regularised collision (Jacob, Malaspinas & Sagaut 2018)
@@ -148,7 +159,6 @@ def step_fluid(g: Flow, first: wp.int32, src: wp.array2d(dtype=wp.float32), dst:
     ayzz = rho * uy * uz * uz + keep * (2.0 * uz * yz + uy * zz)
     base = 1.0 - 1.5 * speed2
     a, b = 1.0 / 18.0, 1.0 / 36.0
-    n = (i * g.ny + j) * g.nz + k
     dst[0, n] = rho * base * third - 4.5 * keep * trace * third
     pair(dst, n, 1, 2, rho, base, keep, trace, ux, xx, a, -(axyy + axzz))
     pair(dst, n, 3, 4, rho, base, keep, trace, uy, yy, a, -(axxy + ayzz))
@@ -171,9 +181,30 @@ def pair(dst: wp.array2d(dtype=wp.float32), n: wp.int32, p: wp.int32, m: wp.int3
     dst[m, n] = even - odd
 
 
+SAMPLE = 2.5   # cells outside the surface where the speed is read
+BAND = 3.0     # cells over which the near-wall eddy viscosity fades out
+
+
+@wp.func
+def speed_at(src: wp.array2d(dtype=wp.float32), g: Flow, first: wp.int32, i: wp.int32, j: wp.int32, k: wp.int32):
+    f = gather(src, g, first, i, j, k)
+    return momentum(f) * (1.0 / wp.max(density(f), 0.2))
+
+
+@wp.func
+def sample(src: wp.array2d(dtype=wp.float32), g: Flow, first: wp.int32, p: wp.vec3):
+    i, j, k = int(p[0]), int(p[1]), int(p[2])
+    a, b, c = p[0] - float(i), p[1] - float(j), p[2] - float(k)
+    lo = (1.0 - b) * ((1.0 - c) * speed_at(src, g, first, i, j, k) + c * speed_at(src, g, first, i, j, k + 1)) \
+        + b * ((1.0 - c) * speed_at(src, g, first, i, j + 1, k) + c * speed_at(src, g, first, i, j + 1, k + 1))
+    hi = (1.0 - b) * ((1.0 - c) * speed_at(src, g, first, i + 1, j, k) + c * speed_at(src, g, first, i + 1, j, k + 1)) \
+        + b * ((1.0 - c) * speed_at(src, g, first, i + 1, j + 1, k) + c * speed_at(src, g, first, i + 1, j + 1, k + 1))
+    return (1.0 - a) * lo + a * hi
+
+
 @wp.kernel
 def step_ball(g: Flow, ball: Ball, first: wp.int32, step: wp.int32, src: wp.array2d(dtype=wp.float32),
-              dst: wp.array2d(dtype=wp.float32), force: wp.array(dtype=wp.vec3)):
+              nut: wp.array(dtype=wp.float32), dst: wp.array2d(dtype=wp.float32), force: wp.array(dtype=wp.vec3)):
     c = wp.tid()
     n = ball.idx[c]
     top = ball.radius
@@ -182,6 +213,22 @@ def step_ball(g: Flow, ball: Ball, first: wp.int32, step: wp.int32, src: wp.arra
         col = int(wp.rint(turn * float(ball.nlon) / wp.TAU))
         col = ((col % ball.nlon) + ball.nlon) % ball.nlon
         top = ball.radius * (1.0 + ball.height * ball.bump[ball.lat[c], col])
+    y = ball.r[c] - top   # distance outside the surface
+    wall = ball.wall[c]
+    if ball.nu_wall > 0.0 and y > -2.5:
+        sx0 = g.ny * g.nz
+        i0 = n // sx0
+        j0 = (n - i0 * sx0) // g.nz
+        out = (wp.vec3(float(i0), float(j0), float(n - i0 * sx0 - j0 * g.nz)) - ball.centre) * (1.0 / ball.r[c])
+        slip = sample(src, g, first, ball.centre + out * (top + SAMPLE)) - wall * (top / ball.r[c])
+        slip = slip - out * wp.dot(slip, out)
+        ut = wp.length(slip) + 1.0e-9
+        us = 0.05 * ut
+        for _ in range(12):
+            us = 0.5 * (us + ut / (2.44 * wp.log(1.0 + SAMPLE * 8.1 * us / ball.nu_wall)))
+        nut[n] = 0.41 * us * wp.max(y, 0.5) * wp.clamp(1.0 - y / BAND, 0.0, 1.0)
+        near = ut - 2.44 * us * wp.log(SAMPLE / wp.max(y, 0.5)) + wp.min(y - 0.5, 0.0) * 4.88 * us
+        wall = wall + slip * (wp.max(near, 0.0) / ut)
     eps = wp.clamp(top - ball.r[c] - 0.3, 0.0, 1.0)
     if eps <= 0.0:
         force[c] = wp.vec3(0.0, 0.0, 0.0)
@@ -194,7 +241,7 @@ def step_ball(g: Flow, ball: Ball, first: wp.int32, step: wp.int32, src: wp.arra
     rho = density(f)
     u = momentum(f) * (1.0 / wp.max(rho, 0.2))
     eq_u = equilibrium19(rho, u)
-    eq_w = equilibrium19(rho, ball.wall[c])
+    eq_w = equilibrium19(rho, wall)
     change = vec19()
     for q in range(19):
         o = q
@@ -237,7 +284,7 @@ def start(g: Flow, solid: wp.array3d(dtype=wp.bool), dst: wp.array2d(dtype=wp.fl
 class FastSolver:
     """Same time stepping as the PyTorch loop. `ball` is a BallShell, `solid` its mask."""
 
-    def __init__(self, shape, u0, tau0, c_smag, ball, solid, device):
+    def __init__(self, shape, u0, tau0, c_smag, ball, solid, device, nu_wall=0.0):
         self.device = wp.get_device(device)
         self.shape, self.steps = shape, 0
         self.total, self.added = None, 0
@@ -260,7 +307,9 @@ class FastSolver:
             b.lon = put(ball.lon, wp.float32)
             b.lat = wp.array(ball.lat.cpu().numpy().astype(np.int32), dtype=wp.int32, device=self.device)
             b.bump = put(ball.bump, wp.float32)
+        b.centre, b.nu_wall = wp.vec3(*ball.centre), nu_wall
         self.ball = b
+        self.nut = wp.zeros(nx * ny * nz, dtype=wp.float32, device=self.device)
         self.cells = b.idx.shape[0]
         self.force = wp.zeros(self.cells, dtype=wp.vec3, device=self.device)
         self.src = wp.empty((19, nx * ny * nz), dtype=wp.float32, device=self.device)
@@ -270,8 +319,8 @@ class FastSolver:
     def step(self) -> None:
         first = 1 if self.steps == 0 else 0
         self.steps += 1
-        wp.launch(step_fluid, dim=self.shape, inputs=[self.g, first, self.src], outputs=[self.dst], device=self.device)
-        wp.launch(step_ball, dim=self.cells, inputs=[self.g, self.ball, first, self.steps, self.src],
+        wp.launch(step_fluid, dim=self.shape, inputs=[self.g, first, self.src, self.nut], outputs=[self.dst], device=self.device)
+        wp.launch(step_ball, dim=self.cells, inputs=[self.g, self.ball, first, self.steps, self.src, self.nut],
                   outputs=[self.dst, self.force], device=self.device)
         self.src, self.dst, self.first = self.dst, self.src, first
 

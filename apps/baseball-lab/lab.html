@@ -291,7 +291,7 @@
     .forces + .note { margin-top: 6px; }
     .gpu > * + * { margin-top: 7px; }
     .gpu .btn { width: 100%; font-size: 13.5px; padding: 9px; }
-    .gpu summary { cursor: pointer; }
+    .gpu summary { cursor: pointer; font-size: 12.5px; }
     .gpu input { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; font: inherit; color: var(--text); background: #f7faff; }
     #replayPitchBtn { pointer-events: auto; }
     .flight-hint {
@@ -412,7 +412,6 @@
     }
     .sync-pill.preset { background: #eef5ff; border-color: #9ec0f2; color: #164e9e; }
     .sync-pill.live { background: #e8fbf5; border-color: #6fd3b8; color: #076959; }
-    .sync-pill.stale { background: #fff7e6; border-color: #e9b963; color: #9a5b04; }
 
     .status-chip {
       background: rgba(255, 255, 255, 0.94);
@@ -524,10 +523,6 @@
           </div>
           <input id="gyro" type="range" min="0" max="90" step="0.5" value="0" />
         </div>
-        <div class="only-flow gpu">
-          <button type="button" class="btn gold" id="localGpuBtn">用這組設定重算氣流</button>
-          <p class="note">由老師電腦的 RTX 5070 Ti 計算，約 20 秒。<span id="gpuConnBadge">連線中…</span></p>
-        </div>
         <div class="fields">
           <label class="field only-flow">切面角度
             <select id="sliceAngleMode">
@@ -551,6 +546,19 @@
           </label>
         </div>
       </div>
+
+      <details class="card only-flow" id="exact">
+        <summary>詳細版：照這組設定精算（要密碼）</summary>
+        <form class="gpu" id="exactForm">
+          <input type="password" id="gpuPassword" aria-label="密碼" placeholder="密碼" autocomplete="off" required />
+          <button type="submit" class="btn gold" id="localGpuBtn">開始精算</button>
+          <p class="note">由老師電腦的 RTX 5070 Ti 計算。<span id="gpuConnBadge">連線中…</span></p>
+        </form>
+        <details class="gpu">
+          <summary>連不上時：手動輸入網址</summary>
+          <input type="url" id="gpuServerUrl" aria-label="計算伺服器網址" placeholder="http://127.0.0.1:8765" />
+        </details>
+      </details>
 
       <details class="card" id="more">
         <summary>進階</summary>
@@ -611,15 +619,9 @@
           <b id="outReleaseAngle">-1.6° / -1.9°</b>
         </div>
         </div>
-        <div class="only-flow gpu">
-          <details>
-            <summary>連不上時：手動輸入網址</summary>
-            <input type="url" id="gpuServerUrl" aria-label="計算伺服器網址" placeholder="http://127.0.0.1:8765" />
-          </details>
-        </div>
       </details>
 
-      <p class="note only-flow">前一頁的影片是某一瞬間的煙，這五種球是一段時間的平均，所以比較平滑。</p>
+      <p class="note only-flow">前一頁的影片是某一瞬間的煙，這裡是一段時間的平均，所以比較平滑。</p>
     </aside>
 
     <main>
@@ -694,7 +696,6 @@
 
       const state = {
         viewMode: 'cfd', // 'cfd' | 'field'
-        cfdPreset: 'four_seam',
         hand: 'R',
         grip: 'four',
         armAngleDeg: 40,
@@ -944,9 +945,22 @@
       const target = new THREE.Vector3(2.2, 0, 0);
       const sph = new THREE.Spherical(13.5, Math.PI * 0.42, 0.55);
       const flowKind = (snap) => (snap.source === 'precomputed' || snap.averagedSteps > 0 ? '一段時間的平均氣流' : '某一瞬間的氣流，會上下擺動');
+      // 預先算好的氣流只差「往哪個方向轉」時，把整片氣流繞著飛行方向轉過去就是答案
+      let flowTurn = 0; // 弧度；時鐘多走一小時 = 30°
+      function turnFlow(rad) {
+        flowTurn = rad;
+        [streamGroup, flowDotGroup, sliceGroup].forEach((g) => { g.rotation.x = -rad; });
+      }
+      function flowStatus() {
+        if (state.viewMode !== 'cfd' || !state.snapshot) return;
+        const name = (state.snapshot.name || '精算的氣流').replace(/ \((\d+) kph\)/, '（$1 km/h）');
+        $('statusChip').textContent = state.flowMatched ? `最接近的一組：${name}｜一段時間的平均氣流` : `${name}｜${flowKind(state.snapshot)}`;
+      }
       function selectBestPlane() {
         if (!planeRenderers.length) return;
-        const locked = planeRenderers.findIndex((p) => String(p.angleDeg) === $('sliceAngleMode').value);
+        const wanted = $('sliceAngleMode').value;
+        const off = (p) => { const d = Math.abs(p.angleDeg + flowTurn / DEG - Number(wanted)) % 180; return Math.min(d, 180 - d); };
+        const locked = wanted === 'auto' ? -1 : planeRenderers.reduce((best, p, i, all) => (off(p) < off(all[best]) ? i : best), 0);
         let bestIdx = 0;
         // 計算攝影機在 YZ 平面的方向，挑選法向量最正對鏡頭的切面
         const cy = camera.position.y - target.y;
@@ -955,7 +969,7 @@
         const ny = cy / len, nz = cz / len;
         let bestDot = -1;
         planeRenderers.forEach((p, idx) => {
-          const th = p.angleDeg * DEG;
+          const th = p.angleDeg * DEG + flowTurn;
           // 切面法向量在 Three.js 為 (0, sin θ, cos θ)
           const d = Math.abs(Math.sin(th) * ny + Math.cos(th) * nz);
           if (d > bestDot) { bestDot = d; bestIdx = idx; }
@@ -968,9 +982,7 @@
           p.dotMesh.visible = on;
           p.sliceObj.visible = on;
         });
-        if (state.viewMode === 'cfd' && state.snapshot) {
-          $('statusChip').textContent = `${(state.snapshot.name || '重算的氣流').replace(/ \((\d+) kph\)/, '（$1 km/h）')}｜${flowKind(state.snapshot)}`;
-        }
+        flowStatus();
       }
 
       function updateCam() {
@@ -1048,16 +1060,10 @@
 
       let omegaVecThree = new THREE.Vector3(0, 0, -1);
 
-      function setCfdSyncState(mode, extra) {
+      function setCfdSyncState(mode) {
         const el = $('cfdSyncPill');
-        el.className = `sync-pill only-flow ${mode}`;
-        if (mode === 'live') {
-          el.textContent = '重算的氣流';
-        } else if (mode === 'preset') {
-          el.textContent = '預先算好的氣流';
-        } else {
-          el.textContent = '設定改了，氣流還沒重算';
-        }
+        el.className = `sync-pill only-flow ${mode === 'live' ? 'live' : 'preset'}`;
+        el.textContent = mode === 'live' ? '詳細版：照設定精算' : '一般版：預先算好';
       }
 
       function refreshWindTunnelSeam(gripVal) {
@@ -1087,14 +1093,12 @@
           const mDir = toCfd(0, Math.sin(th), Math.cos(th)).normalize();
           arrowGroup.add(new THREE.ArrowHelper(mDir, new THREE.Vector3(0, 0, 0), 1.3 + mMag * 1.4, 0x0b8f7a, 0.36, 0.22));
         }
-        if (state.viewMode === 'cfd') {
-          $('statusChip').textContent = '球的旋轉已更新。氣流要按「用這組設定重算氣流」才會變。';
-        }
       }
 
       function renderCfdSnapshot(snap) {
         if (!snap) return;
         state.snapshot = snap;
+        turnFlow(0);
         const got = snap.forces || {}, q = snap.params || state;
         const spinRatio = 0.0366 * (q.rpm ?? state.rpm) * 2 * Math.PI / 60 * Math.cos((q.gyro ?? state.gyro) * DEG) / ((q.speedKph ?? state.speedKph) / 3.6);
         $('outCD').textContent = Number.isFinite(got.CD) ? got.CD.toFixed(2) : '–';
@@ -1430,28 +1434,63 @@
         ctx.beginPath(); ctx.arc(px, py2, 6, 0, Math.PI * 2); ctx.fill();
       }
 
-      async function loadCfdPreset(id, syncControls = true) {
-        state.cfdPreset = id;
-        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
-        try {
-          const res = await fetch(`cfd-presets/${id}.json`, { cache: 'no-store' });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const snap = await res.json();
-          if (syncControls && snap.params) {
-            state.speedKph = snap.params.speedKph;
-            state.rpm = snap.params.rpm;
-            state.tilt = snap.params.tilt;
-            state.gyro = snap.params.gyro;
-            state.grip = snap.params.grip;
-            state.measured = null; plSel.value = '';
-            syncInputsFromState();
-            updatePitchSimulation();
-          }
-          renderCfdSnapshot(snap);
-          setCfdSyncState(syncControls ? 'preset' : 'stale', syncControls ? (snap.params?.name || id) : '');
-        } catch (err) {
-          $('statusChip').textContent = `⚠️ 讀取預計算流場失敗：${err.message}`;
+      // 一般版：全部預先算好，不用連到任何電腦
+      let activePollTimer = null;
+      const flowFiles = new Map();
+      const loadFlow = (id) => {
+        if (!flowFiles.has(id)) {
+          flowFiles.set(id, fetch(`cfd-presets/${id}.json`, { cache: 'no-cache' }).then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          }).catch((err) => { flowFiles.delete(id); throw err; }));
         }
+        return flowFiles.get(id);
+      };
+      const flowList = fetch('cfd-presets/index.json', { cache: 'no-cache' }).then((res) => res.json());
+      const spinShare = (q) => 0.0366 * q.rpm * 2 * Math.PI / 60 / (q.speedKph / 3.6); // 球皮轉動速度 ÷ 球速
+      function flowDistance(a, b) {
+        const sa = spinShare(a), sb = spinShare(b);
+        return Math.abs(sa * Math.cos(a.gyro * DEG) - sb * Math.cos(b.gyro * DEG)) / 0.08
+          + Math.abs(a.gyro - b.gyro) / 40 * Math.min(1, sa / 0.1, sb / 0.1)
+          + (a.grip === b.grip ? 0 : 0.4);
+      }
+      let flowAsk = 0;
+      function cancelExact() { // 設定改了就不等上一次的精算
+        clearInterval(activePollTimer);
+        $('localGpuBtn').disabled = false;
+        $('localGpuBtn').textContent = '開始精算';
+      }
+      async function showFlow(id, matched) {
+        const ask = ++flowAsk;
+        try {
+          const snap = await loadFlow(id);
+          if (ask !== flowAsk) return;
+          state.flowMatched = matched;
+          if (state.snapshot !== snap) renderCfdSnapshot(snap);
+          turnFlow(matched ? (state.tilt - snap.params.tilt) * 30 * DEG : 0);
+          if (matched) syncWindTunnelSpinVisual();
+          selectBestPlane();
+          setCfdSyncState('preset');
+        } catch (err) {
+          $('statusChip').textContent = `氣流讀不到：${err.message}`;
+        }
+      }
+      // 自己調參數：換成旋轉最接近的那一組
+      async function matchFlow() {
+        cancelExact();
+        const list = (await flowList).filter((q) => (q.grip === 'smooth') === (state.grip === 'smooth'));
+        const best = list.reduce((a, b) => (flowDistance(b, state) < flowDistance(a, state) ? b : a));
+        await showFlow(best.id, true);
+      }
+      async function loadCfdPreset(id) {
+        cancelExact();
+        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
+        const ball = (await flowList).find((q) => q.id === id);
+        Object.assign(state, { speedKph: ball.speedKph, rpm: ball.rpm, tilt: ball.tilt, gyro: ball.gyro, grip: ball.grip, measured: null });
+        plSel.value = '';
+        syncInputsFromState();
+        updatePitchSimulation();
+        await showFlow(id, false);
       }
 
       function parseClockInput(raw) {
@@ -1484,7 +1523,7 @@
       document.querySelectorAll('[data-cfd]').forEach((b) => {
         b.addEventListener('click', () => {
           plSel.value = '';
-          loadCfdPreset(b.dataset.cfd, true);
+          loadCfdPreset(b.dataset.cfd);
         });
       });
 
@@ -1499,7 +1538,8 @@
         state.grip = v[7];
         syncInputsFromState();
         updatePitchSimulation();
-        loadCfdPreset(v[8], false).then(() => syncWindTunnelSpinVisual());
+        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
+        matchFlow();
       });
 
       ['hand', 'grip', 'aimMode'].forEach((id) => $(id).addEventListener('change', () => {
@@ -1509,7 +1549,7 @@
         $('manualAngleRow').style.display = state.aimMode === 'manual' ? 'grid' : 'none';
         if (id === 'grip') {
           document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
-          setCfdSyncState('stale');
+          matchFlow();
         }
         refreshWindTunnelSeam(state.grip);
         updatePitchSimulation();
@@ -1525,7 +1565,7 @@
           state.tilt = state.hand === 'R' ? rTilt : (12 - rTilt) % 12;
           syncInputsFromState();
           syncWindTunnelSpinVisual();
-          setCfdSyncState('stale');
+          matchFlow();
         }
         updatePitchSimulation();
       });
@@ -1570,7 +1610,7 @@
           $('gyro').value = state.gyro;
         }
         syncWindTunnelSpinVisual();
-        setCfdSyncState('stale');
+        matchFlow();
         updatePitchSimulation();
       }
       ['inSpeed', 'inRpm', 'inGyro'].forEach((id) => {
@@ -1599,7 +1639,7 @@
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         syncInputsFromState();
         syncWindTunnelSpinVisual();
-        setCfdSyncState('stale');
+        matchFlow();
         updatePitchSimulation();
       }));
 
@@ -1630,10 +1670,10 @@
       const GPU_URL_KEY = 'baseball_lab_gpu_url_v1';
       const GPU_REGISTRY_GAS = 'https://script.google.com/macros/s/AKfycbz-EGEMRVdgS567quNXt7HfycQ8iQ4tkfacHLxhZjmbAQKukQWrIUltTRGP-B-nixz_5A/exec';
       const urlParams = new URLSearchParams(window.location.search);
-      const qGpu = (urlParams.get('gpu') || '').trim().replace(/\/+$/, '');
+      // 網址列只接受本機位址，免得別人做一條連結把密碼騙走
+      const qGpu = ((urlParams.get('gpu') || '').trim().match(/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(?=\/*$)/) || [''])[0];
       const savedGpu = (() => { try { return (localStorage.getItem(GPU_URL_KEY) || '').trim(); } catch { return ''; } })();
       $('gpuServerUrl').value = qGpu || savedGpu || 'http://127.0.0.1:8765';
-      if (qGpu) { try { localStorage.setItem(GPU_URL_KEY, qGpu); } catch {} }
 
       async function fetchLatestGpuUrl() {
         try {
@@ -1663,8 +1703,8 @@
         try { localStorage.setItem(GPU_URL_KEY, v); } catch {}
       });
 
-      let activePollTimer = null;
-      $('localGpuBtn').addEventListener('click', async () => {
+      $('exactForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
         let baseUrl = ($('gpuServerUrl').value.trim() || 'http://127.0.0.1:8765').replace(/\/+$/, '');
         const btn = $('localGpuBtn');
         clearInterval(activePollTimer);
@@ -1676,7 +1716,7 @@
           tilt: state.tilt,
           gyro: state.gyro,
           grip: state.grip,
-          nx: 160, ny: 80, nz: 80, steps: 1600
+          password: $('gpuPassword').value
         });
         async function postStart(url) {
           const res = await fetch(`${url}/api/start`, {
@@ -1685,7 +1725,7 @@
             body: reqBody
           });
           const data = await res.json();
-          if (!res.ok || !data.ok) throw new Error(data.error || '無法加入排隊');
+          if (!res.ok || !data.ok) throw Object.assign(new Error(data.error || '無法加入排隊'), { answered: true });
           return data;
         }
         try {
@@ -1693,6 +1733,7 @@
           try {
             startData = await postStart(baseUrl);
           } catch (firstErr) {
+            if (firstErr.answered) throw firstErr; // 伺服器有回答（例如密碼不對），不用換別台再試
             // 若舊隧道網址失效，自動向 GAS 拿最新網址重試；仍連不上則嘗試本機 127.0.0.1 備援
             btn.textContent = '連線中…';
             const fresh = await fetchLatestGpuUrl();
@@ -1709,11 +1750,11 @@
           }
 
           if (startData.cached && startData.snapshot) {
-            startData.snapshot.name = `重算完成（${state.speedKph} km/h）`;
+            startData.snapshot.name = `精算完成（${state.speedKph} km/h）`;
             renderCfdSnapshot(startData.snapshot);
-            setCfdSyncState('live', '快取秒回 · 與參數同步');
+            state.flowMatched = false; setCfdSyncState('live');
             btn.disabled = false;
-            btn.textContent = '用這組設定重算氣流';
+            btn.textContent = '開始精算';
             return;
           }
 
@@ -1730,35 +1771,36 @@
               } else if (job.status === 'running') {
                 btn.textContent = `計算中 ${job.step}/${job.totalSteps}`;
                 if (job.snapshot && job.snapshot.step !== lastStep) {
+                  state.flowMatched = false;
                   lastStep = job.snapshot.step;
-                  job.snapshot.name = `重算中（${state.speedKph} km/h）`;
+                  job.snapshot.name = `精算中（${state.speedKph} km/h）`;
                   renderCfdSnapshot(job.snapshot);
                 }
               } else if (job.status === 'done') {
                 clearInterval(activePollTimer);
                 if (job.snapshot) {
-                  job.snapshot.name = `重算完成（${state.speedKph} km/h）`;
+                  job.snapshot.name = `精算完成（${state.speedKph} km/h）`;
                   renderCfdSnapshot(job.snapshot);
-                  setCfdSyncState('live', `${job.elapsedSec}s · 與參數同步`);
+                  state.flowMatched = false; setCfdSyncState('live');
                 }
                 btn.disabled = false;
-                btn.textContent = '用這組設定重算氣流';
+                btn.textContent = '開始精算';
               } else {
                 clearInterval(activePollTimer);
                 btn.disabled = false;
-                btn.textContent = '用這組設定重算氣流';
+                btn.textContent = '開始精算';
                 $('statusChip').textContent = `計算中斷：${job.error || job.status}`;
               }
             } catch (err) {
               clearInterval(activePollTimer);
               btn.disabled = false;
-              btn.textContent = '用這組設定重算氣流';
+              btn.textContent = '開始精算';
             }
           }, 1000);
         } catch (err) {
           btn.disabled = false;
-          btn.textContent = '用這組設定重算氣流';
-          $('statusChip').textContent = '連不上老師電腦的 5070 Ti。上面五種球不受影響，可以照常看。';
+          btn.textContent = '開始精算';
+          $('statusChip').textContent = err.answered ? err.message : '連不上老師電腦的 5070 Ti。一般版不受影響，可以照常看。';
           console.warn('GPU server', baseUrl, err);
         }
       });
@@ -1843,7 +1885,7 @@
       state.timeScale = 0.025;
       syncInputsFromState();
       updatePitchSimulation();
-      loadCfdPreset('four_seam', true);
+      loadCfdPreset('four_seam');
       requestAnimationFrame(animate);
     })();
   </script>

@@ -240,7 +240,9 @@ class BallShell:
         x, y, z = (torch.arange(n, dtype=torch.float32) for n in (nx, ny, nz))
         X, Y, Z = torch.meshgrid(x - cx, y - cy, z - cz, indexing="ij")
         r = torch.sqrt(X * X + Y * Y + Z * Z)
-        idx = torch.nonzero((r < radius * (1.0 + self.height) + 1.0).reshape(-1)).squeeze(1)
+        self.centre = (float(cx), float(cy), float(cz))
+        # 球面外多留 4 格，給表面薄層的公式用
+        idx = torch.nonzero((r < radius * (1.0 + self.height) + 4.0).reshape(-1)).squeeze(1)
         px, py, pz, r = (t.reshape(-1)[idx] for t in (X, Y, Z, r))
         self.idx, self.r = idx.to(device), r.to(device)
         wx, wy, wz = (float(v) for v in omega_vec)
@@ -305,7 +307,12 @@ class BallShell:
         return -(self.c.T @ (eps * (solid - before))).sum(1)
 
 
-def make_fast_solver(engine, shape, u0, tau0, c_smag, ball, solid, device):
+def real_reynolds(speed_kph: float) -> float:
+    """真球的雷諾數：直徑 73.2 mm、空氣運動黏度 1.5e-5 m²/s。150 km/h 約 20 萬。"""
+    return max(1.0, speed_kph / 3.6) * 0.0732 / 1.5e-5
+
+
+def make_fast_solver(engine, shape, u0, tau0, c_smag, ball, solid, device, nu_wall=0.0):
     """每一步只掃過整個空間一次的快速版；裝不起來就回傳 None，改用較慢的 PyTorch 版。"""
     if engine == "torch":
         return None
@@ -313,11 +320,11 @@ def make_fast_solver(engine, shape, u0, tau0, c_smag, ball, solid, device):
         from fast_kernel import FastSolver, wp
         if device.type == "cuda" and not wp.is_cuda_available():
             raise RuntimeError("Warp 找不到顯示卡，請把 NVIDIA 驅動程式更新到 580 版以上")
-        return FastSolver(shape, u0, tau0, c_smag, ball, solid, "cuda:0" if device.type == "cuda" else "cpu")
+        return FastSolver(shape, u0, tau0, c_smag, ball, solid, "cuda:0" if device.type == "cuda" else "cpu", nu_wall)
     except (ImportError, RuntimeError) as err:
         if engine == "warp":
             raise
-        print(f"[注意] 快速版無法使用（{err}），改用較慢的 PyTorch 版。安裝方式：pip install warp-lang")
+        print(f"[注意] 快速版無法使用（{err}），改用較慢的 PyTorch 版，而且沒有表面薄層的公式，阻力會偏大。安裝方式：pip install warp-lang")
         return None
 
 
@@ -336,7 +343,9 @@ def run_simulation(args: argparse.Namespace) -> dict:
     )
 
     # 雷諾數設定（LES 次網格模型會在高剪切區自動補上紊流黏滯度）
-    re_target = args.re
+    # --re 0（預設）= 真球的雷諾數，表面薄層用公式算；自己指定雷諾數就不用公式
+    wall_model = args.re <= 0 and args.engine != "torch"
+    re_target = args.re if args.re > 0 else (real_reynolds(args.speed_kph) if wall_model else 10000.0)
     nu_mol = u0 * (2.0 * radius) / re_target
     tau0 = 3.0 * nu_mol + 0.5
     c_smag = args.smagorinsky
@@ -351,7 +360,7 @@ def run_simulation(args: argparse.Namespace) -> dict:
     fluid = ~solid
     shifts = [tuple(int(x) for x in row) for row in C_NP]
 
-    fast = make_fast_solver(getattr(args, "engine", "auto"), (nx, ny, nz), u0, tau0, c_smag, ball, solid, device)
+    fast = make_fast_solver(args.engine, (nx, ny, nz), u0, tau0, c_smag, ball, solid, device, nu_mol if wall_model else 0.0)
     print(f"[Engine] {'Warp（快速版）' if fast else 'PyTorch'}")
 
     c_t = torch.from_numpy(C_NP).to(device=device, dtype=torch.float32)  # (19, 3)
@@ -548,7 +557,8 @@ def run_simulation(args: argparse.Namespace) -> dict:
             "tilt_clock": args.tilt,
             "gyro_deg": args.gyro,
             "grip": args.grip,
-            "re_target": args.re,
+            "re_target": round(re_target),
+            "wall_model": bool(fast and wall_model),
             "S_eff": round(S_eff, 4),
         },
         "mean_coefficients_second_half": {
@@ -572,7 +582,7 @@ def main() -> None:
     parser.add_argument("--gyro", type=float, default=0.0, help="陀螺角 (度)")
     parser.add_argument("--grip", choices=["four", "two", "smooth"], default="four", help="縫線握法")
     parser.add_argument("--seam-height", type=float, default=0.025, help="縫線相對半徑凸起比例")
-    parser.add_argument("--re", type=float, default=10000.0, help="LES 基準雷諾數")
+    parser.add_argument("--re", type=float, default=0.0, help="雷諾數；0 = 用真球的值，並用公式處理表面薄層")
     parser.add_argument("--radius-ratio", type=float, default=0.114, help="球半徑 ÷ ny（越大格子越省，但風洞壁越擠）")
     parser.add_argument("--smagorinsky", type=float, default=0.06, help="LES 紊流常數")
     parser.add_argument("--nx", type=int, default=300, help="流向網格數")

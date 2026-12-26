@@ -10,8 +10,10 @@ RTX 5070 Ti 3D 棒球 CFD 本機互動伺服器（零額外依賴，直接搭配
 
 from __future__ import annotations
 
+import hmac
 import json
 import math
+import os
 import threading
 import time
 import webbrowser
@@ -26,6 +28,7 @@ from baseball_lbm_gpu import (
     BallShell,
     compute_omega_lattice,
     make_fast_solver,
+    real_reynolds,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -36,7 +39,7 @@ RADIUS_RATIO = 0.114
 U0_LATTICE = 0.1
 C_SMAGORINSKY = 0.06
 SEAM_HEIGHT = 0.025
-RE_DEFAULT = 10000.0
+RE_DEFAULT = 0.0   # 0 = 真球的雷諾數，表面薄層用公式算
 
 # 從正式網頁送來的要求一律用這組細網格（網頁本身送的是較粗的 160×80×80）
 SITE_ORIGIN = "https://arpowchao.github.io"
@@ -45,6 +48,39 @@ SITE_GRID = {"nx": 300, "ny": 176, "nz": 176, "steps": 8000}
 # 球後面的氣流會上下擺動，畫面和力都用一段時間的平均。前 35% 的步數氣流還沒穩定，不算進去。
 SETTLE_SHARE = 0.35
 MEAN_EVERY = 20
+
+
+class PasswordGate:
+    """從外面（Cloudflare 通道）送來的計算要密碼。密碼只放在 .env 的 DETAIL_PASSWORD，不寫進程式或網頁。
+
+    同一個來源 10 分鐘內錯 8 次就先擋住，避免有人一直猜。
+    """
+
+    WINDOW_SEC = 600
+    MAX_WRONG = 8
+
+    def __init__(self, password: str) -> None:
+        self._password = password.strip().encode("utf-8")
+        self._wrong: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def check(self, given: object, who: str) -> tuple[int, str]:
+        """回傳 (HTTP 狀態碼, 說明)；200 代表通過。"""
+        if not self._password:
+            return 403, "伺服器還沒有設定密碼，暫時不能重算"
+        now = time.time()
+        with self._lock:
+            self._wrong = {k: kept for k, v in self._wrong.items() if (kept := [t for t in v if now - t < self.WINDOW_SEC])}
+            if len(self._wrong.get(who, ())) >= self.MAX_WRONG:
+                return 429, "密碼錯太多次，請 10 分鐘後再試"
+            if isinstance(given, str) and hmac.compare_digest(given.strip().encode("utf-8"), self._password):
+                self._wrong.pop(who, None)
+                return 200, ""
+            self._wrong.setdefault(who, []).append(now)
+        return 401, "密碼不對"
+
+
+GATE = PasswordGate(os.environ.get("DETAIL_PASSWORD", ""))
 
 
 def trace_3d_streamlines(
@@ -470,7 +506,8 @@ class SimulationManager:
             tilt = float(params["tilt"])
             gyro = float(params["gyro"])
             grip = str(params["grip"])
-            re_target = float(params["re"])
+            wall_model = float(params["re"]) <= 0
+            re_target = real_reynolds(params["speedKph"]) if wall_model else float(params["re"])
 
             radius = ny * RADIUS_RATIO
             cx, cy, cz = nx * 0.28, ny * 0.5, nz * 0.5
@@ -482,7 +519,7 @@ class SimulationManager:
 
             ball = BallShell(nx, ny, nz, cx, cy, cz, radius, omega_lat, grip, SEAM_HEIGHT, device)
             solid = ball.solid_mask()
-            fast = make_fast_solver("warp", (nx, ny, nz), u0, tau0, c_smag, ball, solid, device)
+            fast = make_fast_solver("warp", (nx, ny, nz), u0, tau0, c_smag, ball, solid, device, nu_mol if wall_model else 0.0)
 
             dyn_p = 0.5 * 1.0 * u0 * u0 * math.pi * radius * radius
             solid_np = solid.detach().cpu().numpy()
@@ -670,7 +707,17 @@ class Handler(BaseHTTPRequestHandler):
             payload = {}
 
         if self.path == "/api/start":
-            if (self.headers.get("Origin") or "").strip() == SITE_ORIGIN and isinstance(payload, dict):
+            if not isinstance(payload, dict):
+                payload = {}
+            password = payload.pop("password", None)
+            # Cloudflare 一定會加上這個標頭；在這台電腦上直接開的頁面沒有，不用密碼
+            visitor = self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For")
+            if visitor or (self.headers.get("Origin") or "").strip() == SITE_ORIGIN:
+                code, why = GATE.check(password, visitor or self.client_address[0])
+                if code != 200:
+                    self._send_json({"ok": False, "error": why, "needPassword": code == 401}, status=code)
+                    return
+            if (self.headers.get("Origin") or "").strip() == SITE_ORIGIN:
                 payload.update(SITE_GRID)
             result = MANAGER.enqueue(payload)
             self._send_json(result, status=200 if result.get("ok") else 429)
@@ -689,7 +736,6 @@ class Handler(BaseHTTPRequestHandler):
 
 def _tunnel_reporter_loop() -> None:
     """背景每 30 秒查詢 cloudflared 內部 /quicktunnel，網址一變就自動回報至 GAS 佈告欄。"""
-    import os
     import urllib.request
 
     gas_url = os.environ.get("TUNNEL_REGISTRY_GAS_URL", "").strip()
@@ -728,7 +774,6 @@ def _tunnel_reporter_loop() -> None:
 
 
 def main() -> None:
-    import os
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8765"))
     no_browser = os.environ.get("NO_BROWSER", "0") == "1"
