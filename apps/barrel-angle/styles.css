@@ -1242,5 +1242,8 @@ input[type="range"] {
   }
 }
 
-.photo-credit { margin: 4px 0 0; font-size: 12px; }
-.photo-credit a { color: inherit; }
+.photo-ref { margin-top: 8px; font-size: 13px; }
+.photo-ref summary { cursor: pointer; min-height: 32px; line-height: 32px; }
+.photo-ref img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.photo-ref p { margin: 4px 0 0; font-size: 12px; }
+.photo-ref a { color: inherit; }

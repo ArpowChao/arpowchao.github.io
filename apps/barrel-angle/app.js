@@ -76,16 +76,20 @@
     });
   }
 
-  // ---------- Three.js Scene Setup (Black Night Stadium Sky & Glowing Tracers) ----------
+  // ---------- Three.js Scene Setup ----------
   const canvas = $('stadium-canvas');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x05070e, 1);
+  renderer.localClippingEnabled = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // the park stands still: drawn once per park
 
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(0x060914, 0.0016);
 
-  const camera = new T.PerspectiveCamera(40, 16 / 9, 0.5, 650);
+  const camera = new T.PerspectiveCamera(40, 16 / 9, 0.5, 1400);
 
   // Orbit camera state
   const camOrbit = {
@@ -96,9 +100,6 @@
     userDragging: false,
     spherical: { radius: 85, theta: -0.38, phi: 1.28 }
   };
-
-  // Real photo of the selected park: `data` as soon as the park has one, `built` once the picture has loaded
-  const photoView = { data: null, built: null, token: 0 };
 
   // 7 Distinct Observation Perspectives
   const CAMERA_PRESETS = {
@@ -112,12 +113,8 @@
   };
 
   function setCameraPreset(name, instant) {
-    if (name === 'seat' && !photoView.data) name = 'stadium';
     state.cameraPreset = name;
-    if (name === 'seat') {
-      const s = window.ParkShell.seat(photoView.data, camera.aspect);
-      CAMERA_PRESETS.seat = { pos: new T.Vector3(...s.pos), target: new T.Vector3(...s.look), fov: s.fov };
-    }
+    if (name === 'seat') CAMERA_PRESETS.seat = seatView();
     const p = CAMERA_PRESETS[name] || CAMERA_PRESETS.stadium;
     camOrbit.goalPos.copy(p.pos);
     camOrbit.GoalTarget.copy(p.target);
@@ -131,7 +128,32 @@
     document.querySelectorAll('[data-cam]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.cam === name);
     });
-    syncPhotoView();
+  }
+
+  // In the stands behind home plate: where the reference photo was taken, or a typical seat without a photo
+  function seatView() {
+    const photo = (window.ParkPhotos || {})[state.parkId];
+    if (!photo) {
+      const pos = new T.Vector3(...(kit && kit.seatNear ? kit.seatNear(-46, 17, 0) : [-46, 17, 0]));
+      if (kit) kit.seatPos = pos.clone();
+      return { pos, target: new T.Vector3(60, 5, 0), fov: Math.min(50, 76 / camera.aspect) };
+    }
+    // Same spot as the photographer, moved onto the nearest modelled seat row
+    const [px, py, pz, yaw, pitch, , f] = photo.cam;
+    const [x, y, z] = kit && kit.seatNear ? kit.seatNear(px, py, pz) : [px, py, pz];
+    const mid = photo.cy === undefined ? 0 : photo.cy - photo.asp / 2;
+    const cyl = photo.kind === 'cyl';
+    const pit = cyl ? Math.atan(pitch / f) : pitch + Math.atan(mid / f);
+    const wide = cyl ? 104 * DEG : 2 * Math.atan(0.5 / f);
+    // The nearest seat can be closer than the photographer was: widen the lens by the same ratio
+    const zoom = Math.hypot(px - 25, py, pz) / Math.hypot(x - 25, y, z);
+    const fov = 2 * Math.atan(zoom * Math.min(cyl ? 9 : photo.asp / 2 / f, Math.tan(wide / 2) / camera.aspect));
+    if (kit) kit.seatPos = new T.Vector3(x, y, z);
+    return {
+      pos: new T.Vector3(x, y, z),
+      target: new T.Vector3(x + 80 * Math.cos(yaw) * Math.cos(pit), y + 80 * Math.sin(pit), z + 80 * Math.sin(yaw) * Math.cos(pit)),
+      fov: fov / DEG
+    };
   }
 
   function syncSphericalFromPos() {
@@ -142,25 +164,18 @@
     camOrbit.spherical.theta = Math.atan2(offset.x, offset.z);
   }
 
-  // Night Stadium Floodlight Illumination
-  scene.add(new T.AmbientLight(0x273444, 0.95));
-  scene.add(new T.HemisphereLight(0xdbeafe, 0x1e293b, 0.8));
-
-  const homeFlood = new T.DirectionalLight(0xfff7ed, 1.4);
-  homeFlood.position.set(-35, 95, 45);
-  scene.add(homeFlood);
-
-  const cfFlood = new T.DirectionalLight(0xdbeafe, 0.95);
-  cfFlood.position.set(125, 80, -35);
-  scene.add(cfFlood);
-
-  const lfFlood = new T.DirectionalLight(0xf8fafc, 0.75);
-  lfFlood.position.set(50, 75, -90);
-  scene.add(lfFlood);
-
-  const rfFlood = new T.DirectionalLight(0xf8fafc, 0.75);
-  rfFlood.position.set(50, 75, 90);
-  scene.add(rfFlood);
+  // Light: sky and ground glow, the sun (or roof lamps) with shadows, and a weaker fill from centre field
+  const ambient = new T.HemisphereLight(0xdbeafe, 0x5a6048, 1.6);
+  const sun = new T.DirectionalLight(0xfff4e0, 2.2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -175, right: 175, top: 175, bottom: -175, near: 10, far: 620 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.35;
+  sun.target.position.set(45, 0, 0);
+  const fill = new T.DirectionalLight(0xdbeafe, 0.5);
+  fill.position.set(125, 80, -35);
+  scene.add(ambient, sun, sun.target, fill);
 
   function makeGlowTexture(colorHex) {
     const c = document.createElement('canvas');
@@ -210,80 +225,53 @@
   const batterGroup = new T.Group();
   let batterBatPivot = null;
   let parkMats = null;
-  const SIDE_WALL_OFFSET_M = 16;
-
   const stadium = new T.Group();
   const ground = {};
-  const nightLights = new T.Group();
   const peopleGroup = new T.Group();
-  const modelStands = new T.Group(); // replaced by the photo once it has loaded
   scene.add(peopleGroup);
   function buildStadium() {
 
     const F = B.FIELD;
     const LINE = F.foulLineDeg * DEG;
 
-    // Authentic Major League Baseball Mowed Lawn Texture (alternating stripes)
-    const makeGrassTexture = () => {
+    // Surfaces are drawn in grey and take the park's own colour. One picture covers 24 m of grass or 8 m of dirt.
+    const greyTexture = (size, metres, noise, stripes) => {
       const cv = document.createElement('canvas');
-      cv.width = cv.height = 512;
+      cv.width = cv.height = size;
       const gg = cv.getContext('2d');
-      gg.fillStyle = '#2f7c34';
-      gg.fillRect(0, 0, 512, 512);
-      gg.fillStyle = '#39943f';
-      const stripeW = 32;
-      for (let i = 0; i < 512; i += stripeW * 2) {
-        gg.fillRect(i, 0, stripeW, 512);
+      gg.fillStyle = '#ececec';
+      gg.fillRect(0, 0, size, size);
+      if (stripes) {
+        gg.fillStyle = 'rgba(0,0,0,0.11)';
+        gg.fillRect(0, 0, size / 4, size);
+        gg.fillRect(size / 2, 0, size / 4, size);
+        if (stripes === 'cross') {
+          gg.fillRect(0, 0, size, size / 4);
+          gg.fillRect(0, size / 2, size, size / 4);
+        }
       }
-      const idata = gg.getImageData(0, 0, 512, 512);
+      const idata = gg.getImageData(0, 0, size, size);
       const d = idata.data;
       for (let i = 0; i < d.length; i += 4) {
-        const n = (Math.random() - 0.5) * 10;
-        d[i] = clamp(d[i] + n, 0, 255);
-        d[i + 1] = clamp(d[i + 1] + n, 0, 255);
-        d[i + 2] = clamp(d[i + 2] + n, 0, 255);
+        const n = (Math.random() - 0.5) * noise;
+        for (let j = 0; j < 3; j++) d[i + j] = clamp(d[i + j] + n, 0, 255);
       }
       gg.putImageData(idata, 0, 0);
       const tex = new T.CanvasTexture(cv);
       tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.repeat.set(18, 18);
+      tex.repeat.set(1 / metres, 1 / metres);
       tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = 8;
       return tex;
     };
+    ground.mow = { cross: greyTexture(512, 24, 16, 'cross'), stripe: greyTexture(512, 24, 16, 'stripe'), plain: greyTexture(256, 24, 10) };
 
-    // Authentic MLB Red Infield Clay Texture
-    const makeDirtTexture = () => {
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = 256;
-      const gg = cv.getContext('2d');
-      gg.fillStyle = '#b8703f';
-      gg.fillRect(0, 0, 256, 256);
-      const idata = gg.getImageData(0, 0, 256, 256);
-      const d = idata.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const n = (Math.random() - 0.5) * 14;
-        d[i] = clamp(d[i] + n, 0, 255);
-        d[i + 1] = clamp(d[i + 1] + n * 0.7, 0, 255);
-        d[i + 2] = clamp(d[i + 2] + n * 0.4, 0, 255);
-      }
-      gg.putImageData(idata, 0, 0);
-      const tex = new T.CanvasTexture(cv);
-      tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.repeat.set(10, 10);
-      tex.colorSpace = T.SRGBColorSpace;
-      return tex;
-    };
-
-    const grassMat = new T.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.88 });
-    const dirtMat = new T.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.92 });
+    const grassMat = new T.MeshLambertMaterial({ map: ground.mow.cross });
+    const dirtMat = new T.MeshLambertMaterial({ map: greyTexture(256, 8, 30) });
     const chalkMat = new T.MeshBasicMaterial({ color: 0xffffff });
-    parkMats = { chalkMat };
+    parkMats = { chalkMat, grassMat, dirtMat };
 
-    // 1. Single Seamless Master Grass Ground across entire ballpark (Fair & Foul are one uniform manicured field!)
-    const masterField = new T.Mesh(new T.CircleGeometry(160, 96), grassMat);
-    masterField.rotation.x = -Math.PI / 2;
-    masterField.position.y = -0.01;
-    stadium.add(masterField);
+    // 1. The outfield grass is cut to the shape of each park in buildPark
 
     // 2. MLB Regulation Infield Dirt Arc (centered at pitcher's rubber 18.44m, outer arc radius 28.96m / 95ft)
     const dirtShape = new T.Shape();
@@ -382,22 +370,15 @@
       stadium.add(deckRing, deckCore);
     }
 
-    // 5. Backstop 18.3m behind home plate (foul lines, poles and outfield wall live in buildPark)
-    const sideOff = SIDE_WALL_OFFSET_M;
+    // 5. Net 18.3m behind home plate (walls, poles and stands live in buildPark)
+    const sideOff = 16;
     const tJoin = Math.sqrt(Math.max(0, F.backstopM ** 2 - sideOff ** 2));
     const phiJoin = LINE + Math.atan2(sideOff, tJoin);
     const thStart = Math.PI / 2 - (2 * Math.PI - phiJoin);
     const thLen = 2 * Math.PI - 2 * phiJoin;
-    const backstopWall = new T.Mesh(
-      new T.CylinderGeometry(F.backstopM, F.backstopM, 2.5, 48, 1, true, thStart, thLen),
-      new T.MeshStandardMaterial({ color: 0x2c4c3e, roughness: 0.7, side: T.DoubleSide })
-    );
-    backstopWall.position.y = 1.25;
-    stadium.add(backstopWall);
-
     const backstopNet = new T.Mesh(
       new T.CylinderGeometry(F.backstopM, F.backstopM, 8.5, 48, 6, true, thStart, thLen),
-      new T.MeshBasicMaterial({ color: 0x475569, wireframe: true, transparent: true, opacity: 0.25 })
+      new T.MeshBasicMaterial({ color: 0x475569, wireframe: true, transparent: true, opacity: 0.16 })
     );
     backstopNet.position.y = 6.75;
     stadium.add(backstopNet);
@@ -408,122 +389,118 @@
     });
     backLbl.position.set(-F.backstopM - 1, 12.2, 0);
     stadium.add(backLbl);
+    ground.backLabel = backLbl;
 
-    // 7. Four Stadium Floodlight Towers (authentic night-game lighting towers)
-    const towerCoords = [
-      [-34, -48], [-34, 48], [120, -64], [120, 64]
-    ];
-    const towerPillarGeo = new T.CylinderGeometry(0.45, 0.75, 42, 8);
-    const towerMat = new T.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
-    const bankGeo = new T.BoxGeometry(7.2, 3.4, 1.2);
-    const bankHeadMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-    const bankBulbGeo = new T.PlaneGeometry(6.6, 2.8);
-    const bulbMat = new T.MeshBasicMaterial({ color: 0xfffbee });
-    const lightGlowTex = makeGlowTexture('#ffe58f');
-
-    towerCoords.forEach(([tx, tz]) => {
-      const tower = new T.Group();
-      tower.position.set(tx, 0, tz);
-
-      const pillar = new T.Mesh(towerPillarGeo, towerMat);
-      pillar.position.y = 21;
-      tower.add(pillar);
-
-      const head = new T.Mesh(bankGeo, bankHeadMat);
-      head.position.y = 42.5;
-      const angleToField = Math.atan2(-tz, 45 - tx);
-      head.rotation.y = angleToField;
-
-      const bulbs = new T.Mesh(bankBulbGeo, bulbMat);
-      bulbs.position.set(0, 0, 0.62);
-      bulbs.rotation.x = 0.22;
-      head.add(bulbs);
-
-      const glowSprite = new T.Sprite(new T.SpriteMaterial({
-        map: lightGlowTex,
-        color: 0xfffae0,
-        transparent: true,
-        opacity: 0.65,
-        blending: T.AdditiveBlending,
-        depthWrite: false
-      }));
-      glowSprite.scale.set(18, 18, 1);
-      glowSprite.position.set(0, 0, 0.9);
-      head.add(glowSprite);
-
-      tower.add(head);
-      nightLights.add(tower);
-    });
-    stadium.add(nightLights);
-
+    stadium.traverse((o) => { o.receiveShadow = true; });
     scene.add(stadium);
   }
 
-  // ---------- Park-specific geometry: foul lines, poles, outfield wall, labels and outfield stand ----------
+  // ---------- Park-specific geometry: field shape, foul lines, poles, outfield wall, labels and the stadium itself ----------
   const parkGroup = new T.Group();
   scene.add(parkGroup);
+  let kit = null;
 
   function disposePark() {
+    const shared = Object.values(parkMats);
     parkGroup.traverse((o) => {
       if (o === parkGroup) return;
       if (o.geometry && !o.isSprite) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
-      if (o.material && o.material !== parkMats.chalkMat) {
+      if (o.material && !shared.includes(o.material)) {
         if (o.material.map) o.material.map.dispose();
-        if (o.material.uniforms) { o.material.uniforms.map.value.dispose(); o.material.uniforms.crowd.value.dispose(); }
         o.material.dispose();
       }
     });
     parkGroup.clear();
-    modelStands.clear();
-    photoView.data = null;
-    photoView.built = null;
-    photoView.token++;
+    if (scene.background && scene.background.isTexture) scene.background.dispose();
   }
 
-  function loadParkPhoto(park) {
+  // The real photo the model was built from, shown flat next to the controls for comparison
+  function showReferencePhoto(park) {
     const data = (window.ParkPhotos || {})[park.id];
-    photoView.data = data || null;
-    document.querySelector('[data-cam="seat"]').hidden = !data;
-    const credit = $('photo-credit');
-    credit.hidden = !data;
-    credit.textContent = '';
+    const box = $('photo-ref');
+    box.hidden = !data;
+    box.open = false;
+    $('photo-img').removeAttribute('src');
+    $('photo-credit').textContent = '';
     if (!data) return;
+    $('photo-img').alt = `${park.name}的真實照片`;
     const link = document.createElement('a');
     link.href = data.page;
     link.target = '_blank';
     link.rel = 'noopener';
     link.textContent = `照片：${data.author}，${data.license}`;
-    credit.append(link);
-    const token = photoView.token;
-    new T.TextureLoader().load(data.src, (tex) => {
-      if (token !== photoView.token) { tex.dispose(); return; }
-      tex.colorSpace = T.SRGBColorSpace;
-      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      photoView.built = window.ParkShell.build(T, park, data, tex, {
-        wallAt: B.wallAt, backstopM: B.FIELD.backstopM, sideOffsetM: SIDE_WALL_OFFSET_M
-      });
-      parkGroup.add(photoView.built.shell, photoView.built.field);
-      photoView.texture = tex;
-      syncPhotoView();
-    });
+    $('photo-credit').append(link);
   }
 
-  function syncPhotoView() {
-    // The photo is sharp only near the photographer's line of sight. Views that look across it use the modelled
-    // park, and every view except the photographer's own seat keeps the modelled field under the real stands.
-    const on = Boolean(photoView.built) && !['side', 'top', 'outfield'].includes(state.cameraPreset);
-    const field = on && state.cameraPreset === 'seat';
-    if (photoView.built) {
-      photoView.built.shell.visible = on;
-      photoView.built.field.visible = field;
+  // Sky: a gradient from the horizon up, with soft clouds in the daytime
+  function skyTexture(look) {
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 512;
+    const x = cv.getContext('2d');
+    const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+    const gr = x.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0, hex(look.skyHigh)); gr.addColorStop(0.3, hex(look.skyHigh));
+    gr.addColorStop(0.5, hex(look.skyLow)); gr.addColorStop(1, hex(look.skyLow));
+    x.fillStyle = gr; x.fillRect(0, 0, 1024, 512);
+    if (look.clouds) for (let i = 0; i < 26; i++) {
+      const cx = (i * 397) % 1024, cy = 130 + (i * 83) % 95, w = 50 + (i * 61) % 110;
+      for (let k = 0; k < 9; k++) {
+        const px = cx + (k / 8 - 0.5) * w, py = cy + Math.sin(k * 2.3 + i) * 4, rad = 7 + (k * 5 + i * 3) % 12;
+        const c = x.createRadialGradient(px, py, 0, px, py, rad);
+        c.addColorStop(0, `rgba(255,255,255,${0.2 * look.clouds})`); c.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = c; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+      }
     }
-    stadium.visible = !field;
-    peopleGroup.visible = !field;
-    nightLights.visible = !on && nightLights.userData.open;
-    modelStands.visible = !on;
-    const near = modelStands.getObjectByName('near');
-    if (near) near.visible = state.cameraPreset !== 'side';
+    const t = new T.CanvasTexture(cv);
+    t.mapping = T.EquirectangularReflectionMapping;
+    t.colorSpace = T.SRGBColorSpace;
+    return t;
+  }
+
+  function lightPark(park, look) {
+    scene.background = park.dome ? new T.Color(look.skyLow) : skyTexture(look);
+    scene.fog.color.set(look.skyLow);
+    scene.fog.density = park.dome ? 0.0004 : 0.0007;
+    ambient.color.set(look.ambient || 0xe4edf8);
+    ambient.groundColor.set(0x77806a);
+    ambient.intensity = look.ambientPower || 1.7;
+    sun.color.set(look.sunColor || 0xfff1d8);
+    sun.intensity = look.sunPower === undefined ? 2.3 : look.sunPower;
+    const [az, el] = look.sun || [200, 48]; // where the sun is: direction from home plate, height above the horizon
+    sun.position.set(45 + 320 * Math.cos(az * DEG) * Math.cos(el * DEG), 320 * Math.sin(el * DEG), 320 * Math.sin(az * DEG) * Math.cos(el * DEG));
+    fill.intensity = look.fill === undefined ? 0.45 : look.fill;
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  // Outside the park, or under a deck, whatever stands between the camera and the field is cut away.
+  // Only the stadium itself is cut, not the ground, so the plane is set on the materials of `kit`.
+  const cutPlane = new T.Plane(new T.Vector3(0, 1, 0), 1e5);
+  function updateCutaway() {
+    cutPlane.set(cutPlane.normal.set(0, 1, 0), 1e5);
+    if (!kit) return;
+    const c = camera.position;
+    if (kit.roof && c.y > kit.roof(c.x, c.z)) {
+      cutPlane.set(cutPlane.normal.set(0, -1, 0), kit.rimY);
+      return;
+    }
+    let best = null, bestD = Infinity;
+    for (const p of kit.path) { const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (d < bestD) { bestD = d; best = p; } }
+    const out = (c.x - best.x) * best.nx + (c.z - best.z) * best.nz;
+    if (out < 0.4 || (kit.seatPos && c.distanceTo(kit.seatPos) < 2)) return; // sitting in the stands: everything stays
+    if (!kit.blocked(best.a, out, c.y)) return;
+    // The stand in the way is the one the line of sight crosses
+    const t = camOrbit.target, vx = c.x - t.x, vz = c.z - t.z, len = Math.hypot(vx, vz) || 1;
+    let near = Infinity;
+    for (const p of kit.path) {
+      if ((p.nx * vx + p.nz * vz) / len < 0.25) continue;
+      const off = Math.abs((p.x - t.x) * vz - (p.z - t.z) * vx) / len;
+      if (off < near) { near = off; best = p; }
+    }
+    // Cut along the front wall on the camera's side, far enough in to clear every stand facing the same way
+    let front = Infinity;
+    for (const p of kit.path) if (p.nx * best.nx + p.nz * best.nz > 0.8) front = Math.min(front, p.x * best.nx + p.z * best.nz);
+    cutPlane.set(cutPlane.normal.set(-best.nx, 0, -best.nz), front + 0.3);
   }
 
   // Quad strip swept over spray angle; each edge is given by a (deg) => [radius, y] function.
@@ -550,18 +527,15 @@
     disposePark();
     const F = B.FIELD;
     const LINE = F.foulLineDeg * DEG;
-    const { chalkMat } = parkMats;
-    parkGroup.add(modelStands);
-    const look = window.ParkModels.LOOK[park.id] || {};
+    const { chalkMat, grassMat, dirtMat } = parkMats;
+    const look = window.ParkModels.look(park.id);
     ground.infieldDirt.visible = look.infield !== 'turf';
     ground.innerGrass.visible = look.infield !== 'dirt';
+    grassMat.map = ground.mow[look.mow || 'cross'];
+    grassMat.color.set(look.grass);
+    dirtMat.color.set(look.dirt);
     const dist = (d) => B.wallAt(park, d).distanceM;
     const height = (d) => B.wallAt(park, d).heightM;
-    const toXZ = (t, off, sign) => [
-      t * Math.cos(LINE) - off * Math.sin(LINE),
-      sign * (t * Math.sin(LINE) + off * Math.cos(LINE))
-    ];
-
     // Sample every 0.75°, plus both sides of every height step so steps stay vertical.
     const degs = [];
     for (let d = -45; d <= 45; d += 0.75) degs.push(d);
@@ -569,7 +543,6 @@
     park.points.forEach(([d]) => degs.push(d));
     degs.sort((a, b) => a - b);
 
-    const padMat = new T.MeshStandardMaterial({ color: 0x2c4c3e, roughness: 0.7 });
     for (const sign of [-1, 1]) {
       const poleR = dist(sign * F.foulLineDeg);
       const poleH = height(sign * F.foulLineDeg);
@@ -579,38 +552,35 @@
       line.rotation.y = -sign * LINE;
       line.position.set(px / 2, 0.018, pz / 2);
       const pole = new T.Mesh(
-        new T.CylinderGeometry(0.22, 0.22, 24, 12),
-        new T.MeshBasicMaterial({ color: 0xeab308 })
+        new T.CylinderGeometry(0.2, 0.2, 20, 12),
+        new T.MeshLambertMaterial({ color: look.pole || 0xf2c21a, emissive: 0x4a3600 })
       );
-      pole.position.set(px, 12, pz);
+      pole.position.set(px, 10, pz);
       const poleLbl = makeTextSprite(`${sign < 0 ? '左外野標竿' : '右外野標竿'} ${Math.round(poleR)}m`, {
         w: 380, h: 86, font: 'bold 30px "Segoe UI", sans-serif',
         color: '#1f3140', bg: 'rgba(254,240,138,0.94)', border: '#ca8a04', scaleX: 10.5, scaleY: 2.3
       });
-      poleLbl.position.set(px, 25.5, pz);
+      poleLbl.position.set(px, 21.8, pz);
       parkGroup.add(line, pole, poleLbl);
 
-      // Foul-territory side wall, and the cap joining it to the pole
-      const sideOff = SIDE_WALL_OFFSET_M;
-      const [x1, z1] = toXZ(Math.sqrt(Math.max(0, F.backstopM ** 2 - sideOff ** 2)), sideOff, sign);
-      const [x2, z2] = toXZ(poleR + 2, sideOff, sign);
-      for (const [xa, za, xb, zb, h] of [[x1, z1, x2, z2, 1.4], [px, pz, x2, z2, Math.min(poleH, 2.5)]]) {
-        const wall = new T.Mesh(new T.BoxGeometry(Math.hypot(xb - xa, zb - za), h, 0.35), padMat);
-        wall.rotation.y = -Math.atan2(zb - za, xb - xa);
-        wall.position.set((xa + xb) / 2, h / 2, (za + zb) / 2);
-        modelStands.add(wall);
-      }
     }
 
-    // Warning track (4.5m), outfield wall and yellow home-run line
-    const outfieldTrack = sweepStrip(degs, (d) => [dist(d) - 4.5, 0.003], (d) => [dist(d), 0.003],
-      new T.MeshStandardMaterial({ color: 0xb8703f, roughness: 0.92, side: T.DoubleSide }));
+    // Grass cut to the shape of the park, then the outfield wall with its home-run line
+    kit = window.StadiumKit.create(T, park, { wallAt: B.wallAt, backstopM: F.backstopM, foul: look.foul, fans: look.fans });
+    const fieldShape = new T.Shape(kit.P.map((p) => new T.Vector2(p.x, -p.z)));
+    const masterField = new T.Mesh(new T.ShapeGeometry(fieldShape), grassMat);
+    masterField.rotation.x = -Math.PI / 2;
+    masterField.position.y = -0.01;
+    masterField.receiveShadow = true;
+    const outside = new T.Mesh(new T.CircleGeometry(700, 64), new T.MeshLambertMaterial({ color: look.outside || 0x77796f }));
+    outside.rotation.x = -Math.PI / 2;
+    outside.position.set(45, -0.35, 0);
     const wallMesh = sweepStrip(degs, (d) => [dist(d), 0], (d) => [dist(d), height(d)],
-      new T.MeshStandardMaterial({ color: look.wall || 0x1b4332, roughness: 0.7, side: T.DoubleSide }));
-    const yellowTop = sweepStrip(degs, (d) => [dist(d), height(d)], (d) => [dist(d), height(d) + 0.24],
-      new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide }));
-    parkGroup.add(outfieldTrack);
-    modelStands.add(wallMesh, yellowTop);
+      new T.MeshLambertMaterial({ color: look.wall, side: T.DoubleSide }));
+    wallMesh.receiveShadow = true;
+    const homeRunLine = sweepStrip(degs, (d) => [dist(d) - 0.03, height(d) - 0.05], (d) => [dist(d) - 0.03, height(d) + 0.18],
+      new T.MeshBasicMaterial({ color: look.line || 0xfacc15, side: T.DoubleSide }));
+    parkGroup.add(masterField, outside, wallMesh, homeRunLine);
 
     // Published distances written above the wall
     park.points.slice(1, -1).forEach(([d, m]) => {
@@ -636,16 +606,16 @@
       parkGroup.add(lbl);
     }
 
-    // Stands and landmarks; where the park borders the bay there is water instead of an outfield stand.
-    const seaFrom = park.waterFromDeg === undefined ? Infinity : park.waterFromDeg;
-    const outline = window.ParkShell.outline(park, B.wallAt, F.backstopM, SIDE_WALL_OFFSET_M);
-    modelStands.add(window.ParkModels.build(T, park, { dist, height, sweepStrip, outline, seaFrom }));
-    nightLights.userData.open = !park.dome;
-    if (seaFrom < 45) {
-      parkGroup.add(sweepStrip(degs.filter((d) => d >= seaFrom), (d) => [dist(d) + 4, 0.02], () => [175, 0.02],
-        new T.MeshStandardMaterial({ color: 0x1d5f8a, roughness: 0.25, metalness: 0.2, side: T.DoubleSide })));
-    }
-    loadParkPhoto(park);
+    const model = window.ParkModels.build(kit, park, look);
+    kit.path = kit.P;
+    kit.blocked = model.blocked;
+    kit.seatNear = model.seatNear;
+    kit.roof = model.roof;
+    kit.rimY = model.rimY;
+    kit.g.traverse((o) => { if (o.material) o.material.clippingPlanes = [cutPlane]; });
+    parkGroup.add(kit.g);
+    lightPark(park, look);
+    showReferencePhoto(park);
   }
 
   // ---------- Build 3D Mannequins ----------
@@ -737,8 +707,9 @@
   }
 
   buildStadium();
-  buildPark(B.getPark(state.parkId));
   buildMannequins();
+  peopleGroup.traverse((o) => { o.castShadow = true; });
+  buildPark(B.getPark(state.parkId));
 
   // ---------- Dynamic 3D Trajectory Group (Sleek Luminous Tracers) ----------
   const trajGroup = new T.Group();
@@ -783,7 +754,10 @@
       if (c.geometry) c.geometry.dispose();
       if (c.material) {
         if (Array.isArray(c.material)) c.material.forEach((m) => m.dispose());
-        else c.material.dispose();
+        else {
+          if (c.isSprite && c.material.map) c.material.map.dispose(); // each label draws its own texture
+          c.material.dispose();
+        }
       }
     }
   }
@@ -1734,7 +1708,7 @@
       btn.addEventListener('click', () => {
         stopStoryMode();
         setPark(park.id);
-        setCameraPreset(photoView.data ? 'seat' : 'stadium', true);
+        setCameraPreset(state.parkId === 'standard' ? 'stadium' : 'seat', true);
         state.paused = false;
         syncPlaybackButtons();
         computeAll(true);
@@ -1779,6 +1753,10 @@
   }
 
   buildParkPicker();
+  $('photo-ref').addEventListener('toggle', () => {
+    const data = (window.ParkPhotos || {})[state.parkId];
+    if ($('photo-ref').open && data && !$('photo-img').getAttribute('src')) $('photo-img').src = data.src;
+  });
 
   // ---------- Controls & Event Listeners ----------
   function syncModeButtons() {
@@ -2111,6 +2089,8 @@
     camOrbit.target.lerp(camOrbit.GoalTarget, Math.min(1, dt * 6));
     camera.position.copy(camOrbit.pos);
     camera.lookAt(camOrbit.target);
+    ground.backLabel.visible = camera.position.x > -10; // from behind the net it would cover the field
+    updateCutaway();
 
     updateHUD();
     renderer.render(scene, camera);
@@ -2120,7 +2100,7 @@
   // Initialize (?park=fenway opens a park directly)
   setPark(new URLSearchParams(window.location.search).get('park'));
   resizeRenderer();
-  setCameraPreset(photoView.data ? 'seat' : 'stadium', true);
+  setCameraPreset(state.parkId === 'standard' ? 'stadium' : 'seat', true);
   syncPlaybackButtons();
   computeAll(true);
   requestAnimationFrame(tick);

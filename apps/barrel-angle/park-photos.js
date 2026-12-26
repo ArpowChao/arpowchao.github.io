@@ -3,9 +3,6 @@
  * cam = [x, y, z (m; x to centre field, z to right field), yaw, pitch, roll (rad), focal length (photo widths)],
  * solved from known points in the photo: home plate, mound, bases, foul poles and published wall distances.
  * cy = height of the optical centre below the top edge (photo widths), given only when the photo was cropped.
- * cy = height of the optical centre below the top edge (photo widths), given only when the photo was cropped.
- * cy = height of the optical centre below the top edge (photo widths), given only when the photo was cropped.
- * cy = height of the optical centre below the top edge (photo widths), given only when the photo was cropped.
  * kind: 'pin' = ordinary photo, 'cyl' = stitched panorama. See docs/barrel-angle-model.md for sources.
  */
 (function (root, factory) {
