@@ -227,6 +227,9 @@ test('ballparks: wall distance and height follow the published marks in every di
 });
 
 test('ballpark photos: files exist, are credited, and line up with the measured field', () => {
+  // The site build rejects images without a source, so the photo is added only when it is opened
+  const html = fs.readFileSync(path.join(__dirname, '../apps/barrel-angle/index.html'), 'utf8');
+  for (const tag of html.match(/<img\b[^>]*>/g) || []) assert.match(tag, /\ssrc="[^"]+"/);
   const photos = require('../apps/barrel-angle/park-photos.js');
   // Where a field point (x to centre field, y up, z to right field) lands in the photo, 0–1 from the top left
   const project = (p, [x, y, z]) => {

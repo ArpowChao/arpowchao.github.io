@@ -421,10 +421,9 @@
     const box = $('photo-ref');
     box.hidden = !data;
     box.open = false;
-    $('photo-img').removeAttribute('src');
+    $('photo-box').textContent = '';
     $('photo-credit').textContent = '';
     if (!data) return;
-    $('photo-img').alt = `${park.name}的真實照片`;
     const link = document.createElement('a');
     link.href = data.page;
     link.target = '_blank';
@@ -1755,7 +1754,11 @@
   buildParkPicker();
   $('photo-ref').addEventListener('toggle', () => {
     const data = (window.ParkPhotos || {})[state.parkId];
-    if ($('photo-ref').open && data && !$('photo-img').getAttribute('src')) $('photo-img').src = data.src;
+    if (!$('photo-ref').open || !data || $('photo-box').firstChild) return;
+    const img = document.createElement('img'); // loaded only when someone opens it
+    img.src = data.src;
+    img.alt = `${B.getPark(state.parkId).name}的真實照片`;
+    $('photo-box').append(img);
   });
 
   // ---------- Controls & Event Listeners ----------
