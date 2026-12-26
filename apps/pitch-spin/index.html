@@ -4,30 +4,64 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f3f5f2">
-  <meta name="description" content="3D 棒球旋轉實驗室：直接輸入 PitchLab 的球速、轉速、轉軸（幾點鐘）與陀螺角，自動換算旋轉軸、有效轉速與效率，看球怎麼轉、怎麼飛，並在 3D 球場比較三顆球。">
+  <meta name="description" content="兩顆球看起來一樣，哪一顆會掉下去？用球種地圖比較八種球，在打者決定揮棒的那一刻猜猜看，再用 3D 棒球找出旋轉怎麼把球推偏。">
   <title>SPIN 投球旋轉實驗室 | Physics Lab</title>
   <link rel="icon" href="../../assets/img/apps/pitch-spin.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
   <script src="lib/three.min.js" defer></script>
-  <script src="pitch.js?v=9" defer></script>
-  <script src="pitchlab.js?v=8" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="pitch.js?v=10" defer></script>
+  <script src="pitchlab.js?v=9" defer></script>
+  <script src="pitchmap.js?v=1" defer></script>
+  <script src="app.js?v=10" defer></script>
   <script src="explainer.js?v=3" defer></script>
-  <script src="field.js?v=8" defer></script>
+  <script src="field.js?v=9" defer></script>
 </head>
 <body>
-  <header class="topbar"><a href="../index.html" class="back-link">← Physics Lab</a><span>投球物理 / PITCH SPIN &amp; MOVEMENT</span><a href="#axis-gyro">轉軸與陀螺角 ↓</a></header>
+  <header class="topbar"><a href="../index.html" class="back-link">← Physics Lab</a><span>投球物理 / PITCH SPIN &amp; MOVEMENT</span><a href="#lab">3D 旋轉實驗室 ↓</a></header>
   <main>
     <header class="hero">
-      <div><p class="eyebrow">同樣是旋轉，為什麼球會往不同方向跑？</p><h1><span class="wordmark">SPIN</span><span class="hero-subtitle">投球旋轉實驗室</span></h1></div>
+      <div><p class="eyebrow">兩顆球看起來一樣，哪一顆會掉下去？</p><h1><span class="wordmark">SPIN</span><span class="hero-subtitle">投球旋轉實驗室</span></h1></div>
       <p class="intro">轉軸指向幾點鐘、陀螺角幾度、<br>轉得多快，<br>決定了球路的位移。</p>
     </header>
 
     <section class="project" aria-labelledby="project-title">
-      <h2 id="project-title" class="sr-only">專案介紹</h2>
-      <a class="step" href="#lab"><b>1</b><span><strong>照 PitchLab 輸入</strong>球速、轉速、轉軸（幾點鐘）、陀螺角——和手機畫面上的數字一樣。</span></a>
-      <a class="step" href="#axis-gyro"><b>2</b><span><strong>看懂轉軸與陀螺角</strong>幾點鐘決定球被推向哪裡；陀螺角決定有多少旋轉真的在推球（效率 = cos 陀螺角）。</span></a>
-      <a class="step" href="#field"><b>3</b><span><strong>3D 球場比三顆球</strong>同一個投手丘投出三顆球，比較球路，也和影片中 PitchLab 的實測對照。</span></a>
+      <h2 id="project-title" class="sr-only">怎麼用這一頁</h2>
+      <a class="step" href="#pitch-map"><b>1</b><span><strong>先猜</strong>打者決定揮棒時，看得出是哪一種球嗎？</span></a>
+      <a class="step" href="#lab"><b>2</b><span><strong>再找原因</strong>改變球速和旋轉，看空氣把球推向哪裡。</span></a>
+      <a class="step" href="#field"><b>3</b><span><strong>放進球場</strong>三顆球一起投，換打者的眼睛看。</span></a>
+    </section>
+
+    <section id="pitch-map" class="pitch-map" aria-labelledby="pm-title">
+      <div class="explain-head"><h2 id="pm-title">哪一顆會掉下去？</h2></div>
+      <div class="pm-grid">
+        <div class="panel pm-play">
+          <div class="pm-bar"><div class="pm-pairs" id="pm-pairs" role="group" aria-label="選一組球來猜"></div><button type="button" class="pm-go" id="pm-go">▶ 投這兩球</button></div>
+          <canvas id="pm-view" aria-label="從本壘後方看兩顆球同時投出，會在打者決定揮棒的那一刻暫停"></canvas>
+          <div class="pm-ask"><p id="pm-ask" aria-live="polite"></p><div id="pm-guess" hidden><button type="button" data-g="A">A 會掉</button><button type="button" data-g="B">B 會掉</button></div></div>
+          <dl class="pm-out" id="pm-out">
+            <div><dt>決定揮棒時，兩球差</dt><dd id="pm-gap0">？</dd></div>
+            <div><dt>進壘時，兩球差</dt><dd id="pm-gap1">？</dd></div>
+            <div><dt>到達時間差</dt><dd id="pm-late">？</dd></div>
+          </dl>
+          <p class="pm-why" id="pm-why"></p>
+        </div>
+        <div class="panel pm-mapbox">
+          <div class="panel-head"><h2>球種地圖</h2><span class="panel-tag">捕手看 · 右投 · 公分</span></div>
+          <svg id="pm-map" viewBox="-156 -154 312 266" role="group" aria-label="八種球相對於不轉的球，偏了多少"></svg>
+          <p class="hint">點兩種球，看它們怎麼分開。中心是完全不轉的球。</p>
+        </div>
+      </div>
+      <div class="pm-think">
+        <p>球種的名字是誰決定的？地圖上看得出滑球和橫掃球的界線嗎？</p>
+        <p>如果只能學兩種球，你會選地圖上離得遠的，還是靠得近的？</p>
+        <p>如果打者晚一點再決定，哪一組最先被看穿？</p>
+      </div>
+      <details class="pm-more"><summary>改變決定時間、看 28 組比較、資料來源</summary>
+        <label class="pm-swing">打者最晚什麼時候決定？<input id="pm-swing" type="range" min="0.1" max="0.25" step="0.005" value="0.175"><b id="pm-swing-out">進壘前 0.175 秒</b></label>
+        <div class="pm-tablewrap"><table id="pm-rank"></table></div>
+        <p class="hint">單位：公分、公分、毫秒，依決定揮棒時的差距由小到大。兩球都從同一點、同一個方向出手；真實投手每一球的出手點和角度都會不同，所以這是平均的比較，不是某位投手的球。</p>
+        <p class="hint">球速與位移：2026 年大聯盟例行賽平均（Baseball Savant），整理自 YouTube「スポーツ解剖学」影片〈変化球の見分け方は3つだけ？〉；橫掃球的上下、曲球的左右位移由影片中的地圖讀出，是約略值。球路由本頁的飛行模型計算。進壘前 0.175 秒是常見的估計值，每位打者不同，可以自己拉動看看。</p>
+      </details>
     </section>
 
     <div class="lab-layout" id="lab">
@@ -83,20 +117,19 @@
             <p class="panel-note"><i class="dot ghost"></i>不轉的球　<i class="dot real"></i>這顆球（放慢 4 倍播放）　＋＝好球帶中心</p>
           </section>
           <section class="panel">
-            <div class="panel-head"><h2>旋轉造成的位移</h2><span class="panel-tag">投手背後看 · 和 PitchLab 同方向</span></div>
+            <div class="panel-head"><h2>旋轉造成的位移</h2><span class="panel-tag">投手背後看 · 從出手算到本壘</span></div>
             <canvas id="move-canvas" class="move-canvas" aria-label="位移圖：橫軸為水平位移（右＝三壘側），縱軸為垂直位移"></canvas>
-            <p class="panel-note"><i class="dot real"></i>這顆球（畫出的球路）　<i class="dot preset"></i>其他球種（模型）　<i class="dot observed"></i>實測（PitchLab／大聯盟平均）　虛線圈＝只用轉速預測</p>
+            <p class="panel-note"><i class="dot real"></i>這顆球（畫出的球路）　<i class="dot preset"></i>其他球種（模型）　<i class="dot observed"></i>實測　虛線圈＝只用轉速預測</p>
           </section>
         </div>
       </section>
 
       <aside class="controls" aria-label="投球設定">
         <section class="panel" id="win-params">
-          <div class="panel-head"><h2>選一種球</h2>
+          <div class="panel-head"><h2>選一種球，找原因</h2>
             <div class="hand-toggle" role="group" aria-label="投手慣用手"><button type="button" data-hand="R" class="active">右投</button><button type="button" data-hand="L">左投</button></div>
           </div>
           <div id="presets" class="presets"></div>
-          <select id="video-preset" class="video-preset" aria-label="PitchLab 影片範例"></select>
 
           <div class="panel-head adjust-head"><h2>調整旋轉</h2><span id="custom-tag" class="panel-tag"></span></div>
           <div class="control">
@@ -122,14 +155,6 @@
             <input id="gyro" type="range" min="0" max="90" step="0.1" value="37" aria-label="陀螺角滑桿">
             <div class="auto-row"><span class="auto-tag">自動換算</span><span class="term-wrap" data-k="eff"></span><b id="eff-out"></b><span class="term-wrap" data-k="active"></span><b id="active-out"></b></div>
           </div>
-          <div class="measured-box">
-            <label class="measured-toggle"><input type="checkbox" id="use-measured"> 球路依 PitchLab 實測位移畫（選填）</label>
-            <div class="measured-row">
-              <span class="term-wrap" data-k="vb"></span><input id="meas-v" class="num" type="number" step="0.1" min="-80" max="80" inputmode="decimal" aria-label="實測垂直位移 cm"><span class="unit">cm</span>
-              <span class="term-wrap" data-k="hb"></span><input id="meas-h" class="num" type="number" step="0.1" min="-80" max="80" inputmode="decimal" aria-label="實測水平位移 cm"><span class="unit">cm</span>
-            </div>
-            <p class="hint" id="measured-hint">填入 PitchLab 的「垂直」「水平」並打勾，球路就照實測位移畫；不打勾則完全由轉速、轉軸、陀螺角預測。</p>
-          </div>
           <div class="control">
             <div class="control-head"><label for="seams">握法（縫線方位）</label></div>
             <select id="seams"><option value="four">四縫線：每轉一圈有 4 段縫線劃過空氣</option><option value="two">二縫線：每轉一圈 2 段縫線</option></select>
@@ -145,7 +170,7 @@
             <p class="hint"><a href="../baseball-cfd/index.html">想看縫線怎麼改變氣流 → 棒球縫線流場實驗室 ↗</a></p>
           </div>
           <details class="release-box">
-            <summary>出手點（影片沒有這個數據，可自己調）</summary>
+            <summary>出手點（可自己調）</summary>
             <div class="slot-chips" id="slot-chips"></div>
             <div class="control">
               <div class="control-head"><span class="term-wrap" data-k="relH"></span><span class="num-wrap"><input id="relH-num" class="num" type="number" min="0.5" max="2.3" step="0.01" inputmode="decimal" aria-label="出手高度（公尺）"><span class="unit">m</span></span></div>
@@ -160,6 +185,16 @@
               <input id="ext" type="range" min="0.8" max="2.4" step="0.01" aria-label="延伸距離滑桿">
             </div>
             <p class="hint" id="release-hint"></p>
+          </details>
+          <details class="release-box check-box">
+            <summary>模型準不準？和實測球比一比</summary>
+            <p class="hint">這 15 顆是用手機 App（PitchLab）實際量到的球，球速 70–96 km/h。拿來檢查模型：方向對嗎？差多少？</p>
+            <select id="video-preset" class="video-preset" aria-label="選一顆實測球"></select>
+            <div class="measured-row">
+              <span class="term-wrap" data-k="vb"></span><input id="meas-v" class="num" type="number" step="0.1" min="-80" max="80" inputmode="decimal" aria-label="實測垂直位移 cm"><span class="unit">cm</span>
+              <span class="term-wrap" data-k="hb"></span><input id="meas-h" class="num" type="number" step="0.1" min="-80" max="80" inputmode="decimal" aria-label="實測水平位移 cm"><span class="unit">cm</span>
+            </div>
+            <label class="measured-toggle"><input type="checkbox" id="use-measured"> 球路改照實測位移畫</label>
           </details>
           <div class="send-row"><span>放到下方球場比較：</span><button type="button" data-send="A">球 A</button><button type="button" data-send="B">球 B</button><button type="button" data-send="C">球 C</button></div>
         </section>
@@ -188,7 +223,7 @@
       <div class="explain-head">
         <p class="eyebrow">專案介紹 · 模擬說明</p>
         <h2 id="ag-title">轉軸看「幾點鐘」，陀螺角看「推不推得動」</h2>
-        <p>PitchLab 用兩個數字描述旋轉軸：<b>轉軸（幾點鐘）</b>告訴你球被推向哪個方向，<b>陀螺角</b>告訴你轉軸有多偏向前進方向——偏越多，推球的旋轉越少。拖曳下面的時鐘與滑桿，看看球面怎麼轉。</p>
+        <p>描述旋轉軸只要兩個數字：<b>轉軸（幾點鐘）</b>告訴你球被推向哪個方向，<b>陀螺角</b>告訴你轉軸有多偏向前進方向——偏越多，推球的旋轉越少。拖曳下面的時鐘與滑桿，看看球面怎麼轉。</p>
       </div>
       <div class="explain-grid">
         <article class="ex-card">
@@ -233,9 +268,9 @@
           </div>
         </article>
         <article class="ex-card wide">
-          <h3><span>4</span>PitchLab 畫面怎麼讀</h3>
+          <h3><span>4</span>測球 App 的數字怎麼讀</h3>
           <div class="ex-table" id="ex-table"></div>
-          <p class="ex-note">橘色是 PitchLab 直接量到、你要輸入的；藍色是由它們換算出來的；綠色是球路結果。這個實驗室用同一套公式算：<span class="formula-inline">啟用中 = 轉速 × cos(陀螺角)</span>。影片中每一球都符合，例如 1352 rpm、66.2° → 1352 × 0.403 ≈ 546 rpm。</p>
+          <p class="ex-note">橘色是 PitchLab 這類測球 App 直接量到的；藍色是由它們換算出來的；綠色是球路結果。這個實驗室用同一套公式算：<span class="formula-inline">啟用中 = 轉速 × cos(陀螺角)</span>。影片中每一球都符合，例如 1352 rpm、66.2° → 1352 × 0.403 ≈ 546 rpm。</p>
         </article>
       </div>
     </section>
@@ -244,8 +279,8 @@
     <section id="field" class="field-section" aria-labelledby="field-title">
       <div class="explain-head">
         <p class="eyebrow">VPython 3D 球場 · 三顆球同場比較</p>
-        <h2 id="field-title">把 PitchLab 的數字，投成三條球路</h2>
-        <p>每顆球照 PitchLab 輸入球速、轉速、轉軸、陀螺角；程式自動換算旋轉軸。預設每顆球用該球種真實投手（大聯盟約略平均）的出手仰角投出，左右對準本壘中央，看它被旋轉帶到哪裡；也可以改成手動出手角度（三顆共用），看同一個角度下，快球和慢球會落在哪裡、會不會砸地。</p>
+        <h2 id="field-title">換成打者的眼睛，還分得出來嗎？</h2>
+        <p>三顆球同時投出，都用該球種投手常見的出手角度。勾選「0.2 秒時暫停」，先猜哪顆是哪顆，再看它們分開。</p>
       </div>
       <div class="field-wrap" id="field-wrap">
         <div class="field-stage" id="field-stage">
@@ -267,14 +302,14 @@
           <label><input type="checkbox" id="f-ghost">不轉的對照球</label>
           <label><input type="checkbox" id="f-markers">距離標記</label>
           <label><input type="checkbox" id="f-pause02">0.2 秒時暫停</label>
-          <label><input type="checkbox" id="f-measured" checked>影片球照 PitchLab 實測位移畫</label>
+          <label><input type="checkbox" id="f-measured" checked>實測球照量到的位移畫</label>
           <label>投手 <select id="f-hand"><option value="R">右投</option><option value="L">左投</option></select></label>
           <label>瞄準 <select id="f-aim"><option value="real">真實投手出手仰角（依球種）</option><option value="spin">每顆都投進正中央</option><option value="manual">手動出手角度（三顆共用）</option></select></label>
           <span class="f-manual" id="f-manual" hidden><label>出手仰角 <input id="f-elev" class="num" type="number" min="-10" max="15" step="0.1" inputmode="decimal">°</label><label>偏角 <input id="f-azim" class="num" type="number" min="-8" max="8" step="0.1" inputmode="decimal">°</label></span>
         </div>
         <div class="f-cards" id="f-cards"></div>
         <div class="f-move panel" id="f-move-win">
-          <div class="panel-head"><h2>三顆球的位移（投手背後看）</h2><span class="panel-tag">實心＝模型　空心＝PitchLab 實測</span></div>
+          <div class="panel-head"><h2>三顆球的位移（投手背後看）</h2><span class="panel-tag">實心＝模型　空心＝實測</span></div>
           <canvas id="f-move" aria-label="三顆球的位移圖"></canvas>
         </div>
       </div>

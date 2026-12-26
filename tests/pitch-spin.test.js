@@ -75,3 +75,29 @@ test('statcast40 measureBasis aligns measured calibration to 40-ft breakCm', () 
   near(r.breakCm.z, 29.7, 0.2, '40-ft vertical break matches PitchLab measured v');
   near(-r.breakCm.x, 14.2, 0.2, '40-ft horizontal break matches PitchLab measured h');
 });
+
+test('league flights reproduce the published average movement', () => {
+  for (const [key, p] of Object.entries(P.PRESETS)) {
+    const m = P.leagueFlight(key).releaseMovementCm;
+    near(m.x, p.observed[0], 0.3, key + ' side'); near(m.z, p.observed[1], 0.3, key + ' up');
+  }
+});
+
+test('pitch pairs: look alike at the decision, split at the plate', () => {
+  const pair = (a, b) => P.comparePitches(...P.leaguePair(a, b), 0.175);
+  // independent figures quoted in the video from the same averages: 2, 4, 10, 16 cm at the decision; 25 cm at the plate
+  const sc = pair('sinker', 'changeup');
+  near(sc.decideGapM * 100, 2, 1.5); near(sc.plateGapM * 100, 25, 2);
+  near(pair('cutter', 'slider').decideGapM * 100, 4, 1.5);
+  near(pair('fourSeam', 'splitter').decideGapM * 100, 10, 1.5);
+  near(pair('fourSeam', 'curveball').decideGapM * 100, 16, 4);
+  const [a, b] = P.leaguePair('sinker', 'changeup');
+  near((a.plate[0] + b.plate[0]) / 2, 0, 0.01); near((a.plate[2] + b.plate[2]) / 2, 0.76, 0.01); // shared aim: the zone centre
+  assert.deepEqual(a.angles, b.angles);
+  assert.ok(sc.lateS > 0, 'the changeup arrives later');
+});
+
+test('the movement panel uses one basis: release to plate', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../apps/pitch-spin/app.js'), 'utf8');
+  assert.ok(!app.includes('statcast40') && !app.includes('.breakCm'));
+});

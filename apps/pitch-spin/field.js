@@ -9,15 +9,18 @@
   const st = { useMeasured: true, elev: 0, azim: 0, hand: 'R', aim: 'real', slow: 10, playing: false, t: 0, paused02: false };
   const COLORS = { A: [0.9, 0.28, 0.3], B: [0.18, 0.44, 0.86], C: [0.12, 0.62, 0.33] };
   const CSS = { A: '#e5484d', B: '#2f6fdb', C: '#1f9d55' };
-  const balls = [{ id: 'A', on: true, src: 1 }, { id: 'B', on: true, src: 2 }, { id: 'C', on: true, src: 4 }].map((b) => ({ ...b, relH: 1.78, relS: 0.55, ext: 1.74 }));
+  const balls = [{ id: 'A', on: true, src: 'sinker' }, { id: 'B', on: true, src: 'changeup' }, { id: 'C', on: true, src: 'fourSeam' }].map((b) => ({ ...b, relH: 1.78, relS: 0.55, ext: 1.74 }));
   function loadVideo(b, i) { const p = PL.VIDEO[i]; Object.assign(b, { src: i, kph: p.kph, rpm: p.rpm, tilt: PL.parseClock(p.clock), gyro: p.gyro, name: null, typeKey: PL.TYPE_KEY[p.type] || 'fourSeam' }); }
-  balls.forEach((b) => loadVideo(b, b.src));
+  const isVideo = (b) => typeof b.src === 'number';
+  function loadLeague(b, k) { const p = P.PRESETS[k]; Object.assign(b, { src: k, kph: p.speedKmh, rpm: p.rpm, tilt: st.hand === 'R' ? p.tilt : (12 - p.tilt) % 12, gyro: +PL.gyroFromEff(p.efficiency).toFixed(1), name: null, typeKey: k }); }
+  const measuredOf = (b) => { if (b.src === 'custom') return null; const [v, h] = isVideo(b) ? [PL.VIDEO[b.src].v, PL.VIDEO[b.src].h] : [P.PRESETS[b.src].observed[1], -P.PRESETS[b.src].observed[0]]; return { v, h: st.hand === 'R' ? h : -h }; };
+  balls.forEach((b) => loadLeague(b, b.src));
 
   function simulate(b) {
     const eff = PL.effFromGyro(b.gyro);
     const res = P.simulate({ hand: st.hand, speedKmh: b.kph, rpm: b.rpm, tilt: b.tilt, efficiency: eff, release: PL.releaseOf(st.hand, b.relH, b.relS, b.ext), target: { x: 0, z: 0.76 },
       aimMode: st.aim, pitchType: b.typeKey, elevationDeg: st.elev, azimuthDeg: st.azim,
-      measured: st.useMeasured && b.src !== 'custom' ? { v: PL.VIDEO[b.src].v, h: st.hand === 'R' ? PL.VIDEO[b.src].h : -PL.VIDEO[b.src].h } : undefined });
+      measured: (st.useMeasured && measuredOf(b)) || undefined });
     const wh = res.spinRate > 0 ? unit(res.omega) : unit(res.transverseAxis);
     return { eff, active: b.rpm * eff, rate: res.spinRate, omegaHat: wh, axisXYZ: [-wh[1], wh[2], -wh[0]], real: { path: res.path }, ghost: { path: res.ghostPath },
       time: res.flightTime, plate: res.plate, plateKmh: res.plateSpeedKmh, vb: res.releaseMovementCm.z, hb: -res.releaseMovementCm.x,
@@ -25,7 +28,7 @@
   }
 
   /* ---------- cards ---------- */
-  const options = PL.VIDEO.map((p, i) => `<option value="${i}">${p.label}</option>`).join('') + '<option value="custom">自訂（自己輸入／從上方送來）</option>';
+  const options = '<optgroup label="大聯盟平均">' + Object.entries(P.PRESETS).map(([k, p]) => `<option value="${k}">${p.name}　${p.speedKmh} km/h</option>`).join('') + '</optgroup><optgroup label="手機 App 實測（PitchLab）">' + PL.VIDEO.map((p, i) => `<option value="${i}">${p.label}</option>`).join('') + '</optgroup><option value="custom">自訂（自己輸入／從上方送來）</option>';
   const T = PL.term;
   for (const b of balls) {
     const el = document.createElement('article');
@@ -62,7 +65,7 @@
     b.el = el;
     const q = (s) => el.querySelector(s);
     b.q = q;
-    q('[data-k=src]').addEventListener('change', (e) => { if (e.target.value !== 'custom') loadVideo(b, Number(e.target.value)); else b.src = 'custom'; fill(b); recompute(true); });
+    q('[data-k=src]').addEventListener('change', (e) => { const v = e.target.value; if (v === 'custom') b.src = 'custom'; else if (P.PRESETS[v]) loadLeague(b, v); else loadVideo(b, Number(v)); fill(b); recompute(true); });
     q('[data-k=on]').addEventListener('change', (e) => { b.on = e.target.checked; recompute(true); });
     const custom = () => { b.src = 'custom'; b.name = null; q('[data-k=src]').value = 'custom'; };
     const num = (k, lo, hi) => q(`[data-k=${k}]`).addEventListener('input', (e) => {
@@ -104,11 +107,11 @@
     q('angle').innerHTML = `${T('elev', '出手仰角')} ${sg(r.angles.elevation)}°　${T('azim', '偏角')} ${sg(r.angles.azimuth)}°　${st.aim === 'real' ? `（${PL.TYPE_NAME[b.typeKey]}的真實仰角）` : ''}　→ <b class="call-${r.call}">${r.call === 'ground' ? `落地（離本壘 ${r.ground.toPlate.toFixed(1)} m）` : r.call === 'strike' ? '好球' : '壞球'}</b>`;
     const act = q('actual');
     if (b.src !== 'custom') {
-      const p = PL.VIDEO[b.src], obsH = st.hand === 'R' ? p.h : -p.h;
+      const p = measuredOf(b), obsH = p.h, src = isVideo(b) ? 'PitchLab 實測' : '大聯盟平均';
       act.hidden = false;
       act.innerHTML = r.measured
-        ? `球路照 PitchLab 實測${st.hand === 'L' ? '（左投鏡像）' : ''}：垂直 <b>${p.v}</b>、水平 <b>${obsH}</b> cm　·　只用轉速預測：${r.pred.vb.toFixed(1)}、${r.pred.hb.toFixed(1)} cm`
-        : `PitchLab 實測：垂直 <b>${p.v}</b>、水平 <b>${p.h}</b> cm${st.hand === 'L' ? '（右投實測）' : ''}`;
+        ? `球路照${src}${st.hand === 'L' ? '（左投鏡像）' : ''}：垂直 <b>${p.v}</b>、水平 <b>${obsH}</b> cm　·　只用轉速預測：${r.pred.vb.toFixed(1)}、${r.pred.hb.toFixed(1)} cm`
+        : `${src}：垂直 <b>${p.v}</b>、水平 <b>${obsH}</b> cm`;
     }
     else if (b.name) { act.hidden = false; act.textContent = `從上方 3D 球送來：${b.name}`; }
     else act.hidden = true;
@@ -134,7 +137,7 @@
       if (!b.on || !b.res) continue;
       const col = CSS[b.id], cl = (v) => Math.max(-Rr, Math.min(Rr, v));
       if (b.src !== 'custom') {
-        const p = PL.VIDEO[b.src], obsH = st.hand === 'R' ? p.h : -p.h;
+        const p = measuredOf(b), obsH = p.h;
         c.strokeStyle = col; c.lineWidth = 2.4; c.beginPath(); c.arc(X(cl(obsH)), Y(cl(p.v)), 8, 0, 2 * Math.PI); c.stroke();
         c.setLineDash([3, 3]); c.lineWidth = 1.2; c.beginPath(); c.moveTo(X(cl(obsH)), Y(cl(p.v))); c.lineTo(X(cl(b.res.hb)), Y(cl(b.res.vb))); c.stroke(); c.setLineDash([]);
       }

@@ -35,14 +35,14 @@
   // this lift model tends to over-predict the break of slower, high-spin pitches; seam-shifted wakes and other
   // effects not modelled here also make real pitches differ from the spin-based prediction.
   const PRESETS = {
-    fourSeam: { name: '四縫線速球', speedKmh: 152, rpm: 2300, tilt: 1.0, efficiency: 0.8, seams: 'four', observed: [-20, 41] },
-    sinker: { name: '伸卡球（二縫線）', speedKmh: 150, rpm: 2150, tilt: 2.0, efficiency: 0.7, seams: 'two', observed: [-38, 20] },
-    cutter: { name: '卡特球', speedKmh: 143, rpm: 2400, tilt: 11.75, efficiency: 0.25, seams: 'four', observed: [6, 20] },
-    slider: { name: '滑球', speedKmh: 138, rpm: 2450, tilt: 9.5, efficiency: 0.15, seams: 'two', observed: [13, 3] },
-    sweeper: { name: '橫掃球', speedKmh: 132, rpm: 2600, tilt: 9.0, efficiency: 0.4, seams: 'two', observed: [38, 3] },
-    curveball: { name: '曲球', speedKmh: 128, rpm: 2550, tilt: 7.25, efficiency: 0.36, seams: 'four', observed: [23, -25] },
-    changeup: { name: '變速球', speedKmh: 138, rpm: 1750, tilt: 2.25, efficiency: 0.68, seams: 'two', observed: [-36, 15] },
-    splitter: { name: '指叉球', speedKmh: 139, rpm: 1350, tilt: 2.5, efficiency: 0.52, seams: 'two', observed: [-25, 8] }
+    fourSeam: { name: '四縫線速球', speedKmh: 153, rpm: 2300, tilt: 1.0, efficiency: 0.75, seams: 'four', observed: [-20, 40] },
+    sinker: { name: '伸卡球（二縫線）', speedKmh: 151, rpm: 2150, tilt: 2.0, efficiency: 0.66, seams: 'two', observed: [-38, 19] },
+    cutter: { name: '卡特球', speedKmh: 145, rpm: 2400, tilt: 11.5, efficiency: 0.2, seams: 'four', observed: [5, 20] },
+    slider: { name: '滑球', speedKmh: 139, rpm: 2450, tilt: 9.75, efficiency: 0.1, seams: 'two', observed: [10, 4] },
+    sweeper: { name: '橫掃球', speedKmh: 133, rpm: 2594, tilt: 9.25, efficiency: 0.35, seams: 'two', observed: [35, 3] },
+    curveball: { name: '曲球', speedKmh: 129, rpm: 2605, tilt: 7.25, efficiency: 0.33, seams: 'four', observed: [23, -26] },
+    changeup: { name: '變速球', speedKmh: 138, rpm: 1750, tilt: 2.5, efficiency: 0.6, seams: 'two', observed: [-36, 11] },
+    splitter: { name: '指叉球', speedKmh: 139, rpm: 1368, tilt: 2.5, efficiency: 0.52, seams: 'two', observed: [-28, 8] }
   };
 
   // Typical big-league vertical release angles by pitch type (degrees, + = upward). Rough Statcast-era values:
@@ -301,7 +301,40 @@
     };
   }
 
+  // ---------- comparing two pitches (球種地圖) ----------
+  // One hand, one release point, one release direction: only speed and the measured league-average movement differ.
+  const LEAGUE_AIM = { elevationDeg: -1.5, azimuthDeg: -1.9 };
+  function leagueFlight(key, aim) {
+    const p = PRESETS[key];
+    return simulate({ ...p, aimMode: 'manual', ...LEAGUE_AIM, ...aim, measured: { v: p.observed[1], h: -p.observed[0] } });
+  }
+  // Both balls keep one shared release direction, chosen so the middle of the two reaches the centre of the zone.
+  function leaguePair(keyA, keyB) {
+    const aim = { ...LEAGUE_AIM }; let a, b;
+    for (let i = 0; i < 6; i++) {
+      a = leagueFlight(keyA, aim); b = leagueFlight(keyB, aim);
+      const dist = a.release[1] - PLATE_Y, x = (a.plate[0] + b.plate[0]) / 2, z = (a.plate[2] + b.plate[2]) / 2;
+      if (Math.hypot(x, z - 0.76) < 0.005) break;
+      aim.azimuthDeg += Math.atan2(x, dist) / DEG; aim.elevationDeg += Math.atan2(0.76 - z, dist) / DEG;
+    }
+    return [a, b];
+  }
+  function positionAt(path, t) {
+    if (t <= path[0].t) return path[0].p.slice();
+    const end = path[path.length - 1]; if (t >= end.t) return end.p.slice();
+    let i = 1; while (path[i].t < t) i++;
+    const a = path[i - 1], b = path[i], u = (t - a.t) / (b.t - a.t);
+    return [0, 1, 2].map((k) => a.p[k] + (b.p[k] - a.p[k]) * u);
+  }
+  // The batter commits `swingS` before the faster pitch arrives. Gaps are side-to-side and up-down only (what the batter sees).
+  function comparePitches(a, b, swingS) {
+    const decideS = Math.min(a.flightTime, b.flightTime) - (Number.isFinite(swingS) ? swingS : 0.175);
+    const pa = positionAt(a.path, decideS), pb = positionAt(b.path, decideS), gap = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]);
+    return { decideS, decideA: pa, decideB: pb, decideGapM: gap(pa, pb), plateGapM: gap(a.plate, b.plate), lateS: b.flightTime - a.flightTime };
+  }
+
   return {
+    leagueFlight, leaguePair, positionAt, comparePitches,
     BALL, AREA, G, PLATE_Y, STATCAST_Y, PRESETS, REAL_VRA,
     armAngleToRelease, liftCoefficient, normalize, movementDirection, spinVector, accel, fly, aim, simulate, velocityFromAngles, releaseAngles, zoneCall,
     vec: { add, sub, mul, dot, cross, norm, unit }
