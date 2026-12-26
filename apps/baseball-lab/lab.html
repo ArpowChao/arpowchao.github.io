@@ -277,6 +277,18 @@
     details.card > * + * { margin-top: 9px; }
     details.card > summary { cursor: pointer; font-size: 14px; font-weight: 800; color: var(--text); }
     .note, .gpu details { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+    [hidden] { display: none !important; }
+    #verdict:empty { display: none; }
+    #tune h2 { font-size: 14px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    body[data-mode="field"] .fields { grid-template-columns: 1fr; }
+    .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+    .stack { display: grid; gap: 9px; }
+    .forces { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .forces th, .forces td { padding: 5px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+    .forces th:first-child { text-align: left; }
+    .forces thead th { color: var(--muted); font-size: 12px; }
+    .forces + .note { margin-top: 6px; }
     .gpu > * + * { margin-top: 7px; }
     .gpu .btn { width: 100%; font-size: 13.5px; padding: 9px; }
     .gpu summary { cursor: pointer; }
@@ -428,6 +440,7 @@
       .pitcher-pip { top: auto; bottom: 10px; left: 10px; right: auto; width: 118px; padding: 6px; }
       .pitcher-pip canvas { width: 100px; height: 100px; }
       .pitcher-pip-foot { display: none; }
+      body[data-mode="field"] .hud-bottom { padding-left: 130px; }
       main { order: -1; min-height: 52vh; }
       aside { border-right: none; border-top: 1px solid var(--border); }
     }
@@ -450,8 +463,15 @@
         <p>綠色箭頭是球被推的方向。它和氣流偏的方向，有什麼關係？</p>
       </div>
       <div class="card ask only-path">
-        <p class="ask-main">同樣的出手，轉和不轉，差在哪裡？</p>
-        <p>藍綠線是有轉的球，灰線是不轉的球。</p>
+        <p class="ask-main">不轉的灰球瞄準正中間。加上旋轉，會跑到哪裡？</p>
+        <p>先看小視窗裡球怎麼轉，再猜一個方向，球就會投出去。</p>
+        <div class="preset-grid" id="guess">
+          <button type="button" class="btn" data-guess="up">偏高</button>
+          <button type="button" class="btn" data-guess="down">偏低</button>
+          <button type="button" class="btn" data-guess="third">往三壘側</button>
+          <button type="button" class="btn" data-guess="first">往一壘側</button>
+        </div>
+        <p id="verdict" class="ask-main" aria-live="polite"></p>
       </div>
 
       <div class="preset-grid">
@@ -462,21 +482,19 @@
         <button type="button" class="btn only-flow" data-cfd="smooth" style="grid-column: span 2;">沒有縫線的球</button>
       </div>
 
-      <div class="card only-path">
+      <div class="card only-path" id="pathResult" hidden>
         <div class="pl-grid">
-          <div class="pl-cell"><span id="lblVB">上下偏移</span><b id="outVB">+0.0 cm</b></div>
-          <div class="pl-cell"><span id="lblHB">左右偏移</span><b id="outHB">0.0 cm</b></div>
+          <div class="pl-cell"><span id="lblVB">上下偏移</span><b id="outVB">–</b></div>
+          <div class="pl-cell"><span id="lblHB">左右偏移</span><b id="outHB">–</b></div>
         </div>
         <canvas id="moveCanvas" width="340" height="175"></canvas>
         <p id="spinDescBox" class="note"></p>
       </div>
 
-      <details class="card" id="tune">
-        <summary>自己調</summary>
-        <select id="grip" aria-label="握法">
-          <option value="four">四縫線握法</option>
-          <option value="two">二縫線握法</option>
-          <option value="smooth">沒有縫線的球</option>
+      <div class="card" id="tune">
+        <h2>調整這一球</h2>
+        <select id="pitchlabSelect" aria-label="實測的球">
+          <option value="">帶入實測的球（PitchLab，右投）</option>
         </select>
         <div class="slider-row">
           <div class="slider-head">
@@ -501,7 +519,7 @@
         </div>
         <div class="slider-row">
           <div class="slider-head">
-            <span>像子彈那樣轉的角度</span>
+            <span>陀螺角（0 全部有用，90 像子彈）</span>
             <span class="val-inline"><input class="num-in" id="inGyro" type="number" min="0" max="90" step="0.5" value="0.0" />°</span>
           </div>
           <input id="gyro" type="range" min="0" max="90" step="0.5" value="0" />
@@ -509,15 +527,51 @@
         <div class="only-flow gpu">
           <button type="button" class="btn gold" id="localGpuBtn">用這組設定重算氣流</button>
           <p class="note">由老師電腦的 RTX 5070 Ti 計算，約 20 秒。<span id="gpuConnBadge">連線中…</span></p>
-          <details>
-            <summary>連不上時：手動輸入網址</summary>
-            <input type="url" id="gpuServerUrl" aria-label="計算伺服器網址" placeholder="http://127.0.0.1:8765" />
-          </details>
         </div>
-      </details>
+        <div class="fields">
+          <label class="field only-flow">切面角度
+            <select id="sliceAngleMode">
+              <option value="auto" selected>跟著視角</option>
+              <option value="0">0°（直立）</option>
+              <option value="30">30°</option>
+              <option value="60">60°</option>
+              <option value="90">90°（水平）</option>
+              <option value="120">120°</option>
+              <option value="150">150°</option>
+            </select>
+          </label>
+          <label class="field">播放速度
+            <select id="slowMoSelect">
+              <option value="1">真實速度</option>
+              <option value="0.2">放慢 5 倍</option>
+              <option value="0.05">放慢 20 倍</option>
+              <option value="0.025" selected>放慢 40 倍</option>
+              <option value="0">暫停</option>
+            </select>
+          </label>
+        </div>
+      </div>
 
-      <details class="card only-path">
-        <summary>投手與出手</summary>
+      <details class="card" id="more">
+        <summary>進階</summary>
+        <div class="only-flow">
+          <table class="forces">
+            <thead><tr><th scope="col">力的係數</th><th scope="col">這裡算的</th><th scope="col">真球大約</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">阻力</th><td id="outCD">–</td><td>0.3–0.4</td></tr>
+              <tr><th scope="row">旋轉的推力</th><td id="outCL">–</td><td id="realCL">–</td></tr>
+            </tbody>
+          </table>
+          <p class="note">格子還不夠細，所以阻力算得太大，滑球和伸卡的推力算得太小。推力的真球值來自實驗整理的公式。</p>
+        </div>
+        <label class="field">握法
+        <select id="grip">
+          <option value="four">四縫線握法</option>
+          <option value="two">二縫線握法</option>
+          <option value="smooth">沒有縫線的球</option>
+        </select>
+        </label>
+        <div class="only-path stack">
         <select id="hand" aria-label="左右投">
           <option value="R">右投手</option>
           <option value="L">左投手</option>
@@ -537,9 +591,9 @@
           <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
         </div>
         <select id="aimMode">
-          <option value="real" selected>自然的出手角度</option>
+          <option value="real">自然的出手角度</option>
           <option value="manual">自己調出手角度</option>
-          <option value="nospin">不轉時瞄準紅心（看旋轉讓它偏多少）</option>
+          <option value="nospin" selected>不轉時瞄準紅心（看旋轉讓它偏多少）</option>
           <option value="target">自動瞄準紅心</option>
         </select>
         <div class="inline-2" id="manualAngleRow" style="display: none;">
@@ -556,12 +610,16 @@
           <span>出手角度（上下 / 左右）</span>
           <b id="outReleaseAngle">-1.6° / -1.9°</b>
         </div>
-        <select id="pitchlabSelect" aria-label="實測的球">
-          <option value="">和實測的球比較（PitchLab，右投）</option>
-        </select>
+        </div>
+        <div class="only-flow gpu">
+          <details>
+            <summary>連不上時：手動輸入網址</summary>
+            <input type="url" id="gpuServerUrl" aria-label="計算伺服器網址" placeholder="http://127.0.0.1:8765" />
+          </details>
+        </div>
       </details>
 
-      <p class="note only-flow">氣流看樣子和偏的方向就好，不要讀力的大小。前一頁的影片是某一瞬間的煙，這五種球是一段時間的平均，所以比較平滑。</p>
+      <p class="note only-flow">前一頁的影片是某一瞬間的煙，這五種球是一段時間的平均，所以比較平滑。</p>
     </aside>
 
     <main>
@@ -582,7 +640,7 @@
           <button type="button" class="btn" data-cam="catcher">從捕手</button>
         </div>
 
-        <button type="button" class="btn primary only-path" id="replayPitchBtn">再投一次</button>
+        <button type="button" class="btn primary only-path" id="replayPitchBtn" hidden>再看一次</button>
       </div>
 
       <div class="pitcher-pip" id="pitcherSpinPip">
@@ -640,7 +698,7 @@
         hand: 'R',
         grip: 'four',
         armAngleDeg: 40,
-        aimMode: 'real',
+        aimMode: 'nospin',
         elevDeg: -1.6,
         azimDeg: -1.9,
         speedKph: 150.0,
@@ -837,8 +895,9 @@
       fieldRoot.add(homePlate);
 
       const trajGroup = new THREE.Group();
+      const spunGroup = new THREE.Group();   // 有轉的球：猜完才出現
       const armRigGroup = new THREE.Group();
-      fieldRoot.add(trajGroup, armRigGroup);
+      fieldRoot.add(trajGroup, spunGroup, armRigGroup);
 
       // 3D 球場中飛行的真實 108 雙針立體白棒球（會繞真實 3D 轉軸旋轉）
       const flyingBall = new THREE.Group();
@@ -887,6 +946,7 @@
       const flowKind = (snap) => (snap.source === 'precomputed' || snap.averagedSteps > 0 ? '一段時間的平均氣流' : '某一瞬間的氣流，會上下擺動');
       function selectBestPlane() {
         if (!planeRenderers.length) return;
+        const locked = planeRenderers.findIndex((p) => String(p.angleDeg) === $('sliceAngleMode').value);
         let bestIdx = 0;
         // 計算攝影機在 YZ 平面的方向，挑選法向量最正對鏡頭的切面
         const cy = camera.position.y - target.y;
@@ -900,6 +960,7 @@
           const d = Math.abs(Math.sin(th) * ny + Math.cos(th) * nz);
           if (d > bestDot) { bestDot = d; bestIdx = idx; }
         });
+        if (locked >= 0) bestIdx = locked;
         activePlaneIdx = bestIdx;
         planeRenderers.forEach((p, idx) => {
           const on = idx === bestIdx;
@@ -1034,6 +1095,11 @@
       function renderCfdSnapshot(snap) {
         if (!snap) return;
         state.snapshot = snap;
+        const got = snap.forces || {}, q = snap.params || state;
+        const spinRatio = 0.0366 * (q.rpm ?? state.rpm) * 2 * Math.PI / 60 * Math.cos((q.gyro ?? state.gyro) * DEG) / ((q.speedKph ?? state.speedKph) / 3.6);
+        $('outCD').textContent = Number.isFinite(got.CD) ? got.CD.toFixed(2) : '–';
+        $('outCL').textContent = Number.isFinite(got.CZ) ? Math.hypot(got.CY || 0, got.CZ).toFixed(2) : '–';
+        $('realCL').textContent = q.grip === 'smooth' ? '–' : P.liftCoefficient(spinRatio).toFixed(2);
 
         clearGroup(arrowGroup);
         const wu = snap.omegaUnit || [0, 1, 0];
@@ -1137,6 +1203,40 @@
       }
 
       // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
+      // 看球路的玩法：ready（等人猜）→ flying（球在飛）→ done（揭曉）
+      const GUESS = { up: '偏高', down: '偏低', third: '往三壘側', first: '往一壘側' };
+      function setThrow(stage) {
+        state.throwStage = stage;
+        const done = stage === 'done';
+        spunGroup.visible = done;
+        flyingBall.visible = stage !== 'ready';
+        pipArrowGroup.visible = done;
+        $('pathResult').hidden = !done;
+        $('replayPitchBtn').hidden = !done;
+        if (stage === 'ready') {
+          state.guess = '';
+          $('verdict').textContent = '';
+        }
+        document.querySelectorAll('[data-guess]').forEach((b) => b.classList.toggle('active', b.dataset.guess === state.guess));
+        if (done && state.guess) {
+          const m = state.pitchResult.releaseMovementCm;
+          const go = { up: m.z, down: -m.z, third: -m.x, first: m.x };
+          const top = Object.keys(go).reduce((a, b) => (go[b] > go[a] ? b : a));
+          const hit = go[state.guess] >= 3 && go[state.guess] >= go[top] / 2;
+          $('verdict').textContent = go[top] < 3 ? '幾乎沒偏，這種旋轉推不動球。' : `${hit ? '猜對了' : '沒猜到'}，主要是${GUESS[top]} ${go[top].toFixed(0)} 公分。`;
+        }
+        if (state.viewMode !== 'field') return;
+        const call = { strike: '好球', ground: '還沒到本壘就落地了' }[P.zoneCall(state.pitchResult)] || '壞球';
+        $('statusChip').textContent = done ? `綠球有轉，灰球不轉｜綠球是${call.replace('還沒到本壘就落地了', '提早落地的球')}` : '灰球不轉，先猜有轉的球會跑到哪裡';
+      }
+      document.querySelectorAll('[data-guess]').forEach((b) => b.addEventListener('click', () => {
+        state.guess = b.dataset.guess;
+        $('verdict').textContent = '';
+        if (state.timeScale === 0) { state.timeScale = 0.2; $('slowMoSelect').value = '0.2'; }
+        state.pitchAnimT = 0;
+        setThrow('flying');
+      }));
+
       function updatePitchSimulation() {
         const eff = Math.cos(state.gyro * DEG);
         // 依目前實際轉軸方向（後旋／前旋／側旋）動態決定基準發射球種，避免切轉軸後還卡在舊球種仰角
@@ -1202,14 +1302,15 @@
         const move = state.measured ? r.breakCm : r.releaseMovementCm;
         const vb = move.z;
         const hb = -move.x; // 投手視角：+ = 三壘側
-        $('outVB').textContent = `${vb >= 0 ? '+' : ''}${vb.toFixed(1)} cm`;
-        $('outHB').textContent = `${hb >= 0 ? '+' : ''}${hb.toFixed(1)} cm`;
+        $('outVB').textContent = `${vb >= 0 ? '高' : '低'} ${Math.abs(vb).toFixed(0)} 公分`;
+        $('outHB').textContent = `${hb >= 0 ? '三壘側' : '一壘側'} ${Math.abs(hb).toFixed(0)} 公分`;
 
         // 更新 3D 球場軌跡（有旋轉 vs 無旋轉）
         clearGroup(trajGroup);
+        clearGroup(spunGroup);
         const realPts = r.path.map((pt) => toField(pt.p));
         const ghostPts = r.ghostPath.map((pt) => toField(pt.p));
-        trajGroup.add(new THREE.Line(
+        spunGroup.add(new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(realPts),
           new THREE.LineBasicMaterial({ color: 0x2ee6c5 })
         ));
@@ -1251,6 +1352,7 @@
         $('pipRpmTag').textContent = `${Math.round(state.rpm)} rpm`;
         // 進壘點／地面落點精緻標記（縮小半透明，不遮擋捕手視角）
         function addImpactMarker(posArr, isGround, colorHex, isGhost = false) {
+          const into = isGhost ? trajGroup : spunGroup;
           const pos = toField(posArr);
           const op = isGhost ? 0.42 : 0.78;
           const dot = new THREE.Mesh(
@@ -1258,7 +1360,7 @@
             new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: op })
           );
           dot.position.copy(pos);
-          trajGroup.add(dot);
+          into.add(dot);
 
           const ring = new THREE.Mesh(
             new THREE.RingGeometry(0.032, 0.043, 24),
@@ -1269,7 +1371,7 @@
             ring.rotation.x = -Math.PI / 2;
             ring.position.y = 0.02;
           }
-          trajGroup.add(ring);
+          into.add(ring);
         }
 
         const realEnd = r.ground ? r.ground.p : r.plate;
@@ -1277,15 +1379,7 @@
         addImpactMarker(realEnd, Boolean(r.ground), r.ground ? 0xd9383a : 0x0b8f7a, false);
         addImpactMarker(ghostEnd, Boolean(r.ghostGround), 0x64748b, true);
 
-        if (state.viewMode === 'field') {
-          const call = P.zoneCall(r);
-          const callBadge = call === 'strike'
-            ? '<b style="color:#0b8f7a">好球</b>'
-            : call === 'ground'
-              ? `<b style="color:#d9383a">還沒到本壘就落地了</b>`
-              : '<b style="color:#c97a16">壞球</b>';
-          $('statusChip').innerHTML = `這一球：${callBadge}`;
-        }
+        setThrow('ready');
 
         // 繪製 2D PitchLab 40 呎位移圖（淺色乾淨白底）
         const cvs = $('moveCanvas');
@@ -1306,8 +1400,8 @@
         ctx.fillStyle = '#5b718a';
         ctx.font = '11px sans-serif';
         const isR = state.hand === 'R';
-        ctx.fillText(`← 一壘側`, 6, h - 6);
-        ctx.fillText(`三壘側 →`, w - 92, h - 6);
+        ctx.fillText(`← 三壘側`, 6, h - 6);
+        ctx.fillText(`一壘側 →`, w - 92, h - 6);
         ctx.fillText('↑ 掉得少', cx + 4, 14);
 
         // 即時白話旋轉物理描述
@@ -1321,13 +1415,13 @@
         $('spinDescBox').innerHTML = `和不轉的球比，${basisText}這一段${vDesc}，${hSide}。`;
 
         if (state.measured) {
-          const mx = cx + state.measured.h * sx, my = cy - state.measured.v * sy;
+          const mx = cx - state.measured.h * sx, my = cy - state.measured.v * sy;
           ctx.strokeStyle = '#d97706';
           ctx.lineWidth = 2.2;
           ctx.beginPath(); ctx.arc(mx, my, 6.5, 0, Math.PI * 2); ctx.stroke();
         }
 
-        const px = cx + Math.max(-R, Math.min(R, hb)) * sx;
+        const px = cx - Math.max(-R, Math.min(R, hb)) * sx; // 從捕手看：右邊是一壘側
         const py2 = cy - Math.max(-R, Math.min(R, vb)) * sy;
         ctx.strokeStyle = 'rgba(29, 111, 216, 0.55)';
         ctx.lineWidth = 2;
@@ -1518,11 +1612,14 @@
         $('pitcherSpinPip').style.display = state.viewMode === 'field' ? 'flex' : 'none';
         // 看氣流時放慢 40 倍，看得到縫線轉動；看球路時放慢 5 倍
         state.timeScale = state.viewMode === 'cfd' ? 0.025 : 0.2;
-        setCameraPreset(state.viewMode === 'cfd' ? 'side' : 'oblique');
+        $('slowMoSelect').value = String(state.timeScale);
+        setCameraPreset(state.viewMode === 'cfd' ? 'side' : 'catcher');
         if (state.viewMode === 'field') updatePitchSimulation();
       }));
 
       document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
+      $('sliceAngleMode').addEventListener('change', selectBestPlane);
+      $('slowMoSelect').addEventListener('change', () => { state.timeScale = Number($('slowMoSelect').value); });
       $('replayPitchBtn').addEventListener('click', () => { state.pitchAnimT = 0; });
       $('fsBtn').addEventListener('click', () => {
         if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1714,7 +1811,9 @@
         if (state.viewMode === 'field' && state.pitchResult) {
           const r = state.pitchResult;
           if (state.timeScale > 0) {
-            state.pitchAnimT = (state.pitchAnimT + simDt) % (r.flightTime + 0.12);
+            const next = state.pitchAnimT + simDt;
+            if (state.throwStage === 'flying' && next >= r.flightTime) setThrow('done');
+            state.pitchAnimT = next % (r.flightTime + 0.12);
           }
           const tCur = Math.min(r.flightTime, state.pitchAnimT);
           const pts = r.path;

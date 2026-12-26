@@ -80,3 +80,10 @@ test('the 3D lab keeps airflow and ball path apart and has a control for every i
   assert.match(html, /body\[data-mode="cfd"\] \.only-path, body\[data-mode="field"\] \.only-flow \{ display: none/);
   for (const [, id] of html.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
 });
+
+test('the ball-path view asks for a guess before it shows where the spinning ball goes', () => {
+  const html = read('baseball-lab/lab.html');
+  for (const way of ['up', 'down', 'third', 'first']) assert.ok(html.includes(`data-guess="${way}"`));
+  assert.match(html, /aimMode: 'nospin'/);
+  assert.match(html, /spunGroup\.visible = done/);
+});
