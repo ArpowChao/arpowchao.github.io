@@ -200,3 +200,48 @@ test('app.js and styles.css configure black night stadium sky, high-contrast non
   assert.doesNotMatch(appJs, /groundText\('界內 FAIR'\)/);
 });
 
+test('ballparks: wall distance and height follow the published marks in every direction', () => {
+  assert.equal(new Set(B.PARKS.map((p) => p.id)).size, B.PARKS.length, 'unique ids');
+  for (const region of ['台灣', '日本', '美國']) {
+    assert.ok(B.PARKS.filter((p) => p.region === region).length >= 3, `${region} has at least 3 parks`);
+  }
+  for (const park of B.PARKS) {
+    assert.equal(park.points[0][0], -45);
+    assert.equal(park.points[park.points.length - 1][0], 45);
+    for (const [deg, m] of park.points) near(B.wallAt(park, deg).distanceM, m, 0.02, `${park.id} ${deg}°`);
+    const marks = park.points.map((p) => p[1]);
+    for (let d = -45; d <= 45; d += 0.5) {
+      const w = B.wallAt(park, d);
+      assert.ok(w.distanceM <= Math.max(...marks) + 0.01 && w.distanceM >= Math.min(...marks) - 0.01, `${park.id} ${d}° ${w.distanceM}`);
+      assert.ok(w.heightM >= 1 && w.heightM <= 12, `${park.id} wall height`);
+    }
+  }
+  // Beyond the poles the nearest pole is used; unknown ids fall back to the 110 m teaching park.
+  const fenway = B.getPark('fenway');
+  assert.deepEqual(B.wallAt(fenway, -60), B.wallAt(fenway, -45));
+  assert.equal(B.getPark('nope').id, 'standard');
+  assert.deepEqual(B.wallAt(B.getPark('standard'), 17), { distanceM: 110, heightM: 2.5 });
+  near(B.wallAt(fenway, -30).heightM, 11.3, 0.05, 'Green Monster');
+});
+
+test('the same swing gives different results in different parks', () => {
+  const by = (cfg) => Object.fromEntries(B.compareParks(cfg).map((r) => [r.id, r]));
+  const cf = by({ speedKmh: 158, angleDeg: 28, sprayDeg: 0 });
+  assert.equal(cf.standard.outcome, 'HR');
+  assert.equal(cf.taipeidome.outcome, 'OUT');
+  near(cf.taipeidome.shortM, 8, 1.5, 'Taipei Dome centre field');
+
+  // Green Monster: reaches the wall but not its top → stops at the wall, no home run.
+  const monster = by({ speedKmh: 158, angleDeg: 28, sprayDeg: -15 }).fenway;
+  assert.equal(monster.outcome, 'WALL');
+  assert.ok(monster.heightAtWall < monster.wall.heightM);
+  const sim = B.simulateBattedBall({ speedKmh: 158, angleDeg: 28, sprayDeg: -15, wallDistanceM: monster.wall.distanceM, wallHeightM: monster.wall.heightM });
+  assert.ok(sim.wallHitTimeS > 0 && sim.wallHitTimeS < sim.hangTimeS);
+  assert.equal(sim.clearsWall, false);
+
+  // Wind never matters in a dome; thin air helps at Coors Field.
+  const windy = by({ speedKmh: 158, angleDeg: 28, sprayDeg: 0, windMs: 8 });
+  assert.equal(windy.tokyodome.carryM, cf.tokyodome.carryM);
+  assert.ok(windy.fenway.carryM > cf.fenway.carryM);
+  assert.ok(cf.coors.carryM > cf.dodger.carryM + 4);
+});

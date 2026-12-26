@@ -58,6 +58,113 @@
     wallHeightM: 2.5
   };
 
+  const FT = 0.3048;
+  const ft = (deg, feet) => [deg, +(feet * FT).toFixed(1)];
+
+  /**
+   * Selectable ballparks. Sources: docs/barrel-angle-model.md（球場切換與同球比較）.
+   *   points:  [sprayDeg, wall distance (m)] from the left-field pole (−45) to the right-field pole (+45).
+   *            Only the published marks are data; the wall between two marks is interpolated.
+   *   shape:   'curve' = smooth arc through the marks, 'poly' = straight wall segments between them.
+   *   heights: [fromSprayDeg, wall height (m)] steps; each height applies until the next step.
+   *   dome:    indoor park, so wind is always 0.
+   *   approx:  true when a wall height has no official figure or sources disagree.
+   */
+  const PARKS = [
+    { id: 'standard', region: '教學', name: '教學標準場', altitudeM: 0, shape: 'curve',
+      points: [[-45, 110], [0, 110], [45, 110]], heights: [[-45, 2.5]],
+      note: '每個方向都是 110 m，適合先比較仰角。' },
+
+    { id: 'taipeidome', region: '台灣', name: '臺北大巨蛋', altitudeM: 0, dome: true, shape: 'curve',
+      points: [ft(-45, 335), ft(0, 400), ft(45, 335)], heights: [[-45, 3.5]],
+      note: '室內球場沒有風，牆高約 3.5 m，全壘打偏少。' },
+    { id: 'chengcing', region: '台灣', name: '高雄澄清湖', altitudeM: 0, shape: 'curve',
+      points: [ft(-45, 328), ft(0, 400), ft(45, 328)], heights: [[-45, 3.5]], approx: true,
+      note: '兩翼 100 m、中外野 122 m。牆高資料不一致，這裡取約 3.5 m。' },
+    { id: 'taichung', region: '台灣', name: '臺中洲際', altitudeM: 0, shape: 'curve',
+      points: [ft(-45, 325), ft(-22.5, 379), ft(0, 400), ft(22.5, 379), ft(45, 325)], heights: [[-45, 2.5]], approx: true,
+      note: '牆比大巨蛋低約 1 m，同一球可能結果不同。' },
+
+    { id: 'koshien', region: '日本', name: '阪神甲子園', altitudeM: 0, shape: 'curve',
+      points: [[-45, 95], [-22.5, 118], [0, 118], [22.5, 118], [45, 95]], heights: [[-45, 3.0]], approx: true,
+      note: '兩翼只有 95 m，左右中間卻深達 118 m。' },
+    { id: 'tokyodome', region: '日本', name: '東京巨蛋', altitudeM: 0, dome: true, shape: 'curve',
+      points: [[-45, 100], [-22.5, 110], [0, 122], [22.5, 110], [45, 100]], heights: [[-45, 4.0]],
+      note: '左右中間只有 110 m，但牆高 4 m。室內沒有風。' },
+    { id: 'jingu', region: '日本', name: '明治神宮', altitudeM: 0, shape: 'curve',
+      points: [[-45, 97.5], [-22.5, 112.3], [0, 120], [22.5, 112.3], [45, 97.5]], heights: [[-45, 3.5]], approx: true,
+      note: '左右中間 112.3 m。牆高沒有查到官方數字，這裡取約 3.5 m。' },
+
+    { id: 'fenway', region: '美國', name: '波士頓芬威', altitudeM: 0, shape: 'poly',
+      points: [ft(-45, 310), ft(-8, 379), ft(0, 390), ft(11, 420), ft(20, 380), ft(45, 302)],
+      heights: [[-45, +(37 * FT).toFixed(1)], [-8, +(17 * FT).toFixed(1)], [11, +(5 * FT).toFixed(1)]],
+      note: '左外野很近，但有 11.3 m 高的「綠色怪物」。' },
+    { id: 'yankee', region: '美國', name: '紐約洋基', altitudeM: 0, shape: 'curve',
+      points: [ft(-45, 318), ft(-22.5, 399), ft(0, 408), ft(22.5, 385), ft(45, 314)], heights: [[-45, 2.6], [0, 2.4]],
+      note: '右外野邊線只有 95.7 m，左右中間不對稱。' },
+    { id: 'dodger', region: '美國', name: '洛杉磯道奇', altitudeM: 0, shape: 'curve',
+      points: [ft(-45, 330), ft(-22.5, 385), ft(0, 395), ft(22.5, 385), ft(45, 330)], heights: [[-45, 1.2], [-37, 2.4], [37, 1.2]], approx: true,
+      note: '左右對稱，邊線附近的牆只有約 1.2 m。' },
+    { id: 'oracle', region: '美國', name: '舊金山甲骨文', altitudeM: 0, shape: 'poly', waterFromDeg: 24,
+      points: [ft(-45, 339), ft(-25, 354), ft(-11, 399), ft(0, 391), ft(13, 415), ft(25, 365), ft(45, 309)],
+      heights: [[-45, 2.4], [-6, 3.0], [6, 2.4], [18, +(24 * FT).toFixed(1)]], approx: true,
+      note: '右外野近，但牆高 7.3 m，牆外就是海灣。' },
+    { id: 'coors', region: '美國', name: '丹佛庫爾斯', altitudeM: 1600, shape: 'curve',
+      points: [ft(-45, 347), ft(-22.5, 390), ft(0, 415), ft(22.5, 375), ft(45, 350)], heights: [[-45, 4.0], [-36, 2.4], [15, 5.0]], approx: true,
+      note: '海拔約 1600 m，空氣稀薄，球飛得更遠，所以牆也蓋得更遠。' }
+  ];
+
+  function getPark(id) {
+    return PARKS.find((p) => p.id === id) || PARKS[0];
+  }
+
+  // Monotone cubic (Fritsch–Carlson) slopes, so the wall never bulges past a published mark.
+  function curveSlopes(pts) {
+    const n = pts.length;
+    const h = [], d = [], m = new Array(n);
+    for (let i = 0; i < n - 1; i++) {
+      h.push(pts[i + 1][0] - pts[i][0]);
+      d.push((pts[i + 1][1] - pts[i][1]) / h[i]);
+    }
+    const end = (h0, h1, d0, d1) => {
+      const e = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+      if (e * d0 <= 0) return 0;
+      return d0 * d1 < 0 && Math.abs(e) > 3 * Math.abs(d0) ? 3 * d0 : e;
+    };
+    m[0] = end(h[0], h[1], d[0], d[1]);
+    m[n - 1] = end(h[n - 2], h[n - 3], d[n - 2], d[n - 3]);
+    for (let i = 1; i < n - 1; i++) {
+      if (d[i - 1] * d[i] <= 0) m[i] = 0;
+      else {
+        const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+        m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+      }
+    }
+    return m;
+  }
+
+  /** Outfield wall of a park in one direction. Directions beyond the poles use the nearest pole. */
+  function wallAt(park, sprayDeg) {
+    const a = Math.min(FIELD.foulLineDeg, Math.max(-FIELD.foulLineDeg, Number(sprayDeg) || 0));
+    const pts = park.points;
+    let i = 0;
+    while (i < pts.length - 2 && a > pts[i + 1][0]) i++;
+    const [a0, r0] = pts[i], [a1, r1] = pts[i + 1];
+    let distanceM;
+    if (park.shape === 'poly') {
+      distanceM = r0 * r1 * Math.sin((a1 - a0) * DEG) /
+        (r0 * Math.sin((a - a0) * DEG) + r1 * Math.sin((a1 - a) * DEG));
+    } else {
+      const m = curveSlopes(pts);
+      const h = a1 - a0, u = (a - a0) / h;
+      distanceM = (1 + 2 * u) * (1 - u) ** 2 * r0 + u * (1 - u) ** 2 * h * m[i] +
+        u * u * (3 - 2 * u) * r1 + u * u * (u - 1) * h * m[i + 1];
+    }
+    let heightM = park.heights[0][1];
+    for (const [from, hgt] of park.heights) if (a >= from) heightM = hgt;
+    return { distanceM: +distanceM.toFixed(2), heightM };
+  }
+
   /**
    * Fair / foul from the landing point. Simplified rule: a fly ball is judged where it first lands
    * (or where it crosses the fence). A ball landing exactly on the foul line is fair.
@@ -202,6 +309,7 @@
     let apexX = x;
     let apexTimeS = 0;
     let heightAtWall = null;
+    let timeAtWall = null;
 
     const path = [{
       t: 0,
@@ -255,6 +363,7 @@
       if (heightAtWall === null && x < cfg.wallDistanceM && nx >= cfg.wallDistanceM) {
         const fracWall = (cfg.wallDistanceM - x) / Math.max(1e-9, nx - x);
         heightAtWall = y + fracWall * (ny - y);
+        timeAtWall = t + fracWall * dt;
       }
 
       if (ny <= 0) {
@@ -301,6 +410,8 @@
     const judge = judgeFair(carryM, cfg.sprayDeg);
     const clearsWall = judge.fair && carryM >= cfg.wallDistanceM &&
       (heightAtWall === null || heightAtWall >= cfg.wallHeightM);
+    // A fair ball that reaches the wall below its top stops there; carryM is still the unobstructed carry.
+    const hitsWall = judge.fair && !clearsWall && heightAtWall !== null && heightAtWall > 0;
 
     // Outcome classification. Fair / foul is decided first, then the type of batted ball.
     let outcome = 'OUT';
@@ -325,6 +436,9 @@
     } else if (clearsWall) {
       outcome = 'HR';
       outcomeLabel = '全壘打 ホームラン';
+    } else if (hitsWall) {
+      outcome = 'WALL';
+      outcomeLabel = '打中全壘打牆 フェンス直撃';
     } else if (cfg.angleDeg >= 55 || (carryM < 52 && cfg.angleDeg >= 38)) {
       outcome = 'POPUP';
       outcomeLabel = '沖天炮高飛接殺 アウト';
@@ -346,6 +460,7 @@
       impactSpeedKmh,
       heightAtWall: heightAtWall !== null ? +heightAtWall.toFixed(2) : null,
       clearsWall,
+      wallHitTimeS: hitsWall ? +timeAtWall.toFixed(3) : null,
       isBarrel,
       isFair: judge.fair,
       landingX: judge.landingX,
@@ -377,6 +492,31 @@
       spinGainM: +(full.carryM - dragOnly.carryM).toFixed(1),
       netAeroLossM: +(vacuum.carryM - full.carryM).toFixed(1)
     };
+  }
+
+  /**
+   * The same swing in every park. Each park uses its own altitude, and domes have no wind.
+   */
+  function compareParks(rawCfg) {
+    const base = normalizeConfig(rawCfg);
+    return PARKS.map((park) => {
+      const wall = wallAt(park, base.sprayDeg);
+      const sim = simulateBattedBall({
+        ...base,
+        altitudeM: park.altitudeM,
+        windMs: park.dome ? 0 : base.windMs,
+        wallDistanceM: wall.distanceM,
+        wallHeightM: wall.heightM
+      });
+      return {
+        id: park.id,
+        wall,
+        carryM: sim.carryM,
+        heightAtWall: sim.heightAtWall,
+        outcome: sim.outcome,
+        shortM: +(wall.distanceM - sim.carryM).toFixed(1)
+      };
+    });
   }
 
   /**
@@ -535,6 +675,10 @@
     G,
     DEFAULTS,
     FIELD,
+    PARKS,
+    getPark,
+    wallAt,
+    compareParks,
     STORY_CHAPTERS,
     airDensity,
     liftCoefficient,

@@ -41,6 +41,29 @@
 - 最低初速門檻：$98\text{ mph}$（約 $158\text{ km/h}$），對應仰角範圍 $26^\circ\text{–}30^\circ$（僅 $4^\circ$ 寬）。
 - 隨初速提升線性擴張：$100\text{ mph}$（$161\text{ km/h}$）為 $24^\circ\text{–}33^\circ$（$9^\circ$ 寬）；$116+\text{ mph}$（$187\text{ km/h}$）擴張至 $8^\circ\text{–}50^\circ$（$42^\circ$ 寬）。
 
+## 球場切換與同球比較
+
+`barrel-physics.js` 的 `PARKS` 記錄各球場的全壘打牆。`wallAt(park, 方向角)` 回傳該方向的牆距與牆高，`compareParks()` 用同一個揮棒條件算出每座球場的結果。網址加上 `?park=fenway` 可直接開啟指定球場（id 見 `PARKS`）。
+
+- 只有公布的標示點是資料；點與點之間的牆面是內插（`curve` 為平滑弧線、`poly` 為直線段）。芬威與甲骨文中間標示點的方向角、牆高改變的位置是依球場形狀估計。
+- 球到牆時低於牆頂會判為 `WALL`（打中全壘打牆），畫面上的球停在牆面；`carryM` 仍是沒有牆時的飛行距離。
+- 巨蛋沒有風。庫爾斯球場使用海拔 1600 m，其餘球場以海平面計算。
+- 故事模式與「重設」固定使用 110 m 教學標準場。
+
+| 球場 | 左 / 左中 / 中 / 右中 / 右 | 牆高 | 來源 |
+|---|---|---|---|
+| 臺北大巨蛋 | 335 / – / 400 / – / 335 ft | 3.5 m | [維基百科](https://zh.wikipedia.org/zh-tw/臺北大巨蛋)、[麗台運動報](https://www.ltsports.com.tw/article/166952) |
+| 高雄澄清湖 | 328 / – / 400 / – / 328 ft | 約 3.5 m（來源不一致，另有 2.5 m 的說法） | [運動部場館資訊](https://iplay.sports.gov.tw/gyminfo/index/7764)、[麗台運動報](https://www.ltsports.com.tw/article/166952) |
+| 臺中洲際 | 325 / 379 / 400 / 379 / 325 ft | 約 2.5 m（報導：比大巨蛋低約 1 m） | [WBC 2023 預覽](https://baseballcontinuum.com/2023/02/13/2023-world-baseball-classic-pool-a-preview-taichung/)、[麗台運動報](https://www.ltsports.com.tw/article/166952) |
+| 阪神甲子園 | 95 / 118 / 118 / 118 / 95 m | 約 3.0 m | [球場資料](https://ja.wikid.org/阪神甲子園球場)、[SPAIA](https://spaia.jp/column/baseball/npb/18585) |
+| 東京巨蛋 | 100 / 110 / 122 / 110 / 100 m | 4 m | [東京巨蛋官網](https://www.tokyo-dome.co.jp/dome/about/) |
+| 明治神宮 | 97.5 / 112.3 / 120 / 112.3 / 97.5 m | 約 3.5 m（未查到官方數字） | [一球速報](https://baseball.omyutech.com/stadiumTop.action?stadiumId=2) |
+| 波士頓芬威 | 310 / 379 / 390 / 420（深中右）/ 380 / 302 ft | 37 / 17 / 5 ft | [紅襪隊官網](https://www.mlb.com/redsox/ballpark/facts-figures) |
+| 紐約洋基 | 318 / 399 / 408 / 385 / 314 ft | 8.5 → 8 ft | [MLB.com](https://www.mlb.com/news/yankee-stadium-guide-capacity-seating-chart-parking-and-more) |
+| 洛杉磯道奇 | 330 / 385 / 395 / 385 / 330 ft | 約 8 ft，邊線附近約 4 ft | [MLB.com](https://www.mlb.com/news/dodger-stadium-guide-capacity-seating-chart-parking-and-more)、[SI](https://www.si.com/mlb/2021/03/24/mlb-outfield-walls-ranked-fenway-park-yankee-stadium) |
+| 舊金山甲骨文 | 339 / 354 / 399 / 391 / 415 / 365 / 309 ft | 約 8–10 ft，右外野 24 ft | [Ballpark Digest](https://ballparkdigest.com/2019/12/13/giants-unveil-2020-oracle-park-dimensions/)、[SABR](https://sabr.org/bioproj/park/oracle-park-san-francisco/) |
+| 丹佛庫爾斯 | 347 / 390 / 415 / 375 / 350 ft | 約 13 / 8 / 16.5 ft（2016 年加高後；MLB 規則頁仍列 8 / 14 ft） | [MLB.com](https://www.mlb.com/news/coors-field-guide-capacity-seating-chart-parking-and-more)、[Clem's Baseball](https://andrewclem.com/Baseball/CoorsField.html) |
+
 ## 測試
 
-`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，以及海拔與順逆風影響。
+`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆與同球比較。
