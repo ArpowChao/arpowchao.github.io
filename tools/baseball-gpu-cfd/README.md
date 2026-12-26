@@ -26,21 +26,12 @@ python baseball_lbm_gpu.py --steps 400
 
 `web_ui.py` 接收[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)「詳細版」的要求，用 Docker 執行。從網頁送來的要求一律算 300×176×176、8000 步，約 20 秒。最後的氣流畫面和力都是第 2800 步之後的平均：平均得太短，滑球的側向力連方向都可能相反。
 
-### 詳細版的密碼
-
-在 `.env` 加一行 `DETAIL_PASSWORD=`，後面填自己訂的密碼（至少 8 個字），再重新啟動伺服器。
-
-- 沒有設定密碼時，從網頁送來的重算一律拒絕；網頁的一般版不受影響。
-- 同一個來源 10 分鐘內錯 8 次，會先擋住。
-- 在這台電腦上開本機控制台不用密碼。
-- 換密碼：改 `.env` 後重新啟動。不要把密碼寫進程式、網頁或 GitHub。
-
 ### 重新開機後怎麼啟動
 
 1. 打開 Docker Desktop，等到顯示 Engine running。
 2. 雙擊 `start_docker_5070ti.bat`。伺服器和 Cloudflare 通道會一起啟動。
 3. 等約 30 秒，讓新的通道網址自動登記。
-4. 打開[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)，打開「詳細版」，看到「已連線」後輸入密碼，按「開始精算」。啟動後的第一次約 30 秒，之後約 20 秒。
+4. 打開[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)，打開「詳細版」，看到「已連線」後按「開始精算」。啟動後的第一次約 30 秒，之後約 20 秒。
 
 上次如果沒有用 `stop_docker_5070ti.bat` 關閉，做完第 1 步，兩個服務通常會自己恢復；再做第 2 步也沒關係。
 

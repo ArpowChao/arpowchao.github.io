@@ -548,12 +548,11 @@
       </div>
 
       <details class="card only-flow" id="exact">
-        <summary>詳細版：照這組設定精算（要密碼）</summary>
-        <form class="gpu" id="exactForm">
-          <input type="password" id="gpuPassword" aria-label="密碼" placeholder="密碼" autocomplete="off" required />
-          <button type="submit" class="btn gold" id="localGpuBtn">開始精算</button>
-          <p class="note">由老師電腦的 RTX 5070 Ti 計算。<span id="gpuConnBadge">連線中…</span></p>
-        </form>
+        <summary>詳細版：照這組設定精算</summary>
+        <div class="gpu">
+          <button type="button" class="btn gold" id="localGpuBtn">開始精算</button>
+          <p class="note">由老師電腦的 RTX 5070 Ti 計算，約 20 秒。<span id="gpuConnBadge">連線中…</span></p>
+        </div>
         <details class="gpu">
           <summary>連不上時：手動輸入網址</summary>
           <input type="url" id="gpuServerUrl" aria-label="計算伺服器網址" placeholder="http://127.0.0.1:8765" />
@@ -570,7 +569,7 @@
               <tr><th scope="row">旋轉的推力</th><td id="outCL">–</td><td id="realCL">–</td></tr>
             </tbody>
           </table>
-          <p class="note">格子還不夠細，所以阻力算得太大，滑球和伸卡的推力算得太小。推力的真球值來自實驗整理的公式。</p>
+          <p class="note">推力的真球值來自實驗整理的公式。轉得很快的球，這裡會算得偏大。</p>
         </div>
         <label class="field">握法
         <select id="grip">
@@ -1486,7 +1485,7 @@
         cancelExact();
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
         const ball = (await flowList).find((q) => q.id === id);
-        Object.assign(state, { speedKph: ball.speedKph, rpm: ball.rpm, tilt: ball.tilt, gyro: ball.gyro, grip: ball.grip, measured: null });
+        Object.assign(state, { speedKph: ball.speedKph, rpm: ball.rpm, tilt: ball.tilt % 12, gyro: ball.gyro, grip: ball.grip, measured: null });
         plSel.value = '';
         syncInputsFromState();
         updatePitchSimulation();
@@ -1670,7 +1669,7 @@
       const GPU_URL_KEY = 'baseball_lab_gpu_url_v1';
       const GPU_REGISTRY_GAS = 'https://script.google.com/macros/s/AKfycbz-EGEMRVdgS567quNXt7HfycQ8iQ4tkfacHLxhZjmbAQKukQWrIUltTRGP-B-nixz_5A/exec';
       const urlParams = new URLSearchParams(window.location.search);
-      // 網址列只接受本機位址，免得別人做一條連結把密碼騙走
+      // 網址列只接受本機位址，免得別人用一條連結把計算導到別的伺服器
       const qGpu = ((urlParams.get('gpu') || '').trim().match(/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(?=\/*$)/) || [''])[0];
       const savedGpu = (() => { try { return (localStorage.getItem(GPU_URL_KEY) || '').trim(); } catch { return ''; } })();
       $('gpuServerUrl').value = qGpu || savedGpu || 'http://127.0.0.1:8765';
@@ -1703,8 +1702,7 @@
         try { localStorage.setItem(GPU_URL_KEY, v); } catch {}
       });
 
-      $('exactForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
+      $('localGpuBtn').addEventListener('click', async () => {
         let baseUrl = ($('gpuServerUrl').value.trim() || 'http://127.0.0.1:8765').replace(/\/+$/, '');
         const btn = $('localGpuBtn');
         clearInterval(activePollTimer);
@@ -1716,7 +1714,7 @@
           tilt: state.tilt,
           gyro: state.gyro,
           grip: state.grip,
-          password: $('gpuPassword').value
+          nx: 300, ny: 176, nz: 176, steps: 8000 // 和一般版同樣細的格子
         });
         async function postStart(url) {
           const res = await fetch(`${url}/api/start`, {
@@ -1733,7 +1731,7 @@
           try {
             startData = await postStart(baseUrl);
           } catch (firstErr) {
-            if (firstErr.answered) throw firstErr; // 伺服器有回答（例如密碼不對），不用換別台再試
+            if (firstErr.answered) throw firstErr; // 伺服器有回答（例如排隊已滿），不用換別台再試
             // 若舊隧道網址失效，自動向 GAS 拿最新網址重試；仍連不上則嘗試本機 127.0.0.1 備援
             btn.textContent = '連線中…';
             const fresh = await fetchLatestGpuUrl();

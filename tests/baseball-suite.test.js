@@ -91,15 +91,8 @@ test('the ball-path view asks for a guess before it shows where the spinning bal
   assert.match(html, /spunGroup\.visible = done/);
 });
 
-test('only the detailed version reaches the GPU, and only with the password the server keeps', () => {
+test('only the detailed version reaches the GPU', () => {
   const html = read('baseball-lab/lab.html');
-  const server = fs.readFileSync(path.join(__dirname, '../tools/baseball-gpu-cfd/web_ui.py'), 'utf8');
   assert.equal((html.match(/api\/start/g) || []).length, 1);
-  assert.ok(html.indexOf("$('exactForm').addEventListener('submit'") < html.indexOf('/api/start'));
-  assert.match(html, /password: \$\('gpuPassword'\)\.value/);
-  assert.doesNotMatch(html, /setItem\([^)]*[pP]assword/, 'the password must not be stored');
-  assert.match(server, /os\.environ\.get\("DETAIL_PASSWORD", ""\)/);
-  assert.match(server, /hmac\.compare_digest/);
-  const example = fs.readFileSync(path.join(__dirname, '../tools/baseball-gpu-cfd/.env.example'), 'utf8');
-  assert.match(example, /^DETAIL_PASSWORD=\s*$/m, 'the example must stay empty');
+  assert.ok(html.indexOf("$('localGpuBtn').addEventListener('click'") < html.indexOf('/api/start'));
 });

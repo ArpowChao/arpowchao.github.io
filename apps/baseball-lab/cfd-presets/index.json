@@ -1,11 +1,11 @@
 [
  {
   "id": "four_seam",
-  "name": "四縫線速球 (150 kph)",
-  "speedKph": 150.0,
+  "name": "四縫線速球（150 km/h）",
+  "speedKph": 150,
   "rpm": 2300,
-  "tilt": 0.0,
-  "gyro": 0.0,
+  "tilt": 12,
+  "gyro": 0,
   "grip": "four"
  },
  {
@@ -19,11 +19,11 @@
  },
  {
   "id": "slider",
-  "name": "滑球 (138 kph)",
-  "speedKph": 138.0,
+  "name": "滑球（138 km/h）",
+  "speedKph": 138,
   "rpm": 2450,
   "tilt": 9.5,
-  "gyro": 62.0,
+  "gyro": 62,
   "grip": "two"
  },
  {
