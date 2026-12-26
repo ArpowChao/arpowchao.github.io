@@ -484,9 +484,6 @@
 
       <div class="card" id="tune">
         <h2>調整這一球</h2>
-        <select id="pitchlabSelect" aria-label="實測的球">
-          <option value="">帶入實測的球（PitchLab，右投）</option>
-        </select>
         <div class="slider-row">
           <div class="slider-head">
             <span>球速</span>
@@ -664,26 +661,6 @@
       const P = window.PitchPhysics;
       const DEG = Math.PI / 180;
 
-      // PitchLab 影片實測的 8 顆球（取自 apps/pitch-spin/pitchlab.js）
-      const PITCHLAB_VIDEOS = [
-        ['伸卡球', 92.8, 1299, 0.75, 38.7, 29.7, 14.2, 'two', 'sinker'],
-        ['速球', 96.4, 1233, 0.5, 39.5, 27.1, 9.0, 'four', 'four_seam'],
-        ['曲球', 75.6, 1352, 10.5, 66.2, 17.5, -16.9, 'four', 'curveball'],
-        ['曲球', 80.0, 1364, 10.25, 73.7, 19.8, -22.8, 'four', 'curveball'],
-        ['滑球', 77.2, 1290, 9.5, 61.0, 8.9, -26.7, 'two', 'slider'],
-        ['滑球', 81.8, 1360, 9.75, 69.0, 13.0, -30.7, 'two', 'slider'],
-        ['變速球', 79.8, 911, 0.5, 30.8, 27.4, 7.7, 'two', 'sinker'],
-        ['卡特球', 91.9, 1345, 12.0, 26.5, 23.3, -0.7, 'four', 'four_seam']
-      ];
-
-      const plSel = $('pitchlabSelect');
-      PITCHLAB_VIDEOS.forEach((v, idx) => {
-        const opt = document.createElement('option');
-        opt.value = String(idx);
-        opt.textContent = `PitchLab #${idx + 1}｜${v[0]} ${v[1]} kph · ${v[2]} rpm · 陀螺 ${v[4]}°`;
-        plSel.appendChild(opt);
-      });
-
       const state = {
         viewMode: 'cfd', // 'cfd' | 'field'
         hand: 'R',
@@ -696,7 +673,6 @@
         rpm: 2300,
         tilt: 12.0,
         gyro: 0.0,
-        measured: null,
         snapshot: null,
         pitchResult: null,
         pitchAnimT: 0,
@@ -1195,7 +1171,7 @@
         selectBestPlane();
       }
 
-      // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
+      // ===== 球路與位移圖 =====
       function pathStatus() {
         if (state.viewMode !== 'field') return;
         const call = { strike: '好球', ground: '還沒到本壘就落地' }[P.zoneCall(state.pitchResult)] || '壞球';
@@ -1218,7 +1194,6 @@
           release: rel,
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
-          measureBasis: state.measured ? 'statcast40' : 'release',
           aimMode: state.aimMode
         });
         state.pitchResult = r;
@@ -1264,7 +1239,7 @@
           }
         }
 
-        const move = state.measured ? r.breakCm : r.releaseMovementCm;
+        const move = r.releaseMovementCm;
         const vb = move.z;
         const hb = -move.x; // 投手視角：+ = 三壘側
         $('outVB').textContent = `${vb >= 0 ? '高' : '低'} ${Math.abs(vb).toFixed(0)} 公分`;
@@ -1344,7 +1319,7 @@
 
         pathStatus();
 
-        // 繪製 2D PitchLab 40 呎位移圖（淺色乾淨白底）
+        // 位移圖
         const cvs = $('moveCanvas');
         const ctx = cvs.getContext('2d');
         const w = cvs.width, h = cvs.height, cx = w / 2, cy = h / 2, R = 60;
@@ -1374,15 +1349,7 @@
         const hSide = hb > 1.5 ? `往三壘側偏 <b>${hb.toFixed(0)} 公分</b>`
           : hb < -1.5 ? `往一壘側偏 <b>${Math.abs(hb).toFixed(0)} 公分</b>`
             : '左右幾乎不偏';
-        const basisText = state.measured ? '最後 12 公尺' : '出手到本壘';
-        $('spinDescBox').innerHTML = `和不轉的球比，${basisText}這一段${vDesc}，${hSide}。`;
-
-        if (state.measured) {
-          const mx = cx - state.measured.h * sx, my = cy - state.measured.v * sy;
-          ctx.strokeStyle = '#d97706';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath(); ctx.arc(mx, my, 6.5, 0, Math.PI * 2); ctx.stroke();
-        }
+        $('spinDescBox').innerHTML = `和不轉的球比，出手到本壘這一段${vDesc}，${hSide}。`;
 
         const px = cx - Math.max(-R, Math.min(R, hb)) * sx; // 從捕手看：右邊是一壘側
         const py2 = cy - Math.max(-R, Math.min(R, vb)) * sy;
@@ -1445,8 +1412,7 @@
         cancelExact();
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
         const ball = (await flowList).find((q) => q.id === id);
-        Object.assign(state, { speedKph: ball.speedKph, rpm: ball.rpm, tilt: ball.tilt % 12, gyro: ball.gyro, grip: ball.grip, measured: null });
-        plSel.value = '';
+        Object.assign(state, { speedKph: ball.speedKph, rpm: ball.rpm, tilt: ball.tilt % 12, gyro: ball.gyro, grip: ball.grip });
         syncInputsFromState();
         updatePitchSimulation();
         await showFlow(id, false);
@@ -1481,24 +1447,8 @@
       // ===== 事件綁定 =====
       document.querySelectorAll('[data-cfd]').forEach((b) => {
         b.addEventListener('click', () => {
-          plSel.value = '';
           loadCfdPreset(b.dataset.cfd);
         });
-      });
-
-      plSel.addEventListener('change', () => {
-        if (plSel.value === '') { state.measured = null; updatePitchSimulation(); return; }
-        const v = PITCHLAB_VIDEOS[Number(plSel.value)];
-        state.speedKph = v[1];
-        state.rpm = v[2];
-        state.tilt = state.hand === 'R' ? v[3] : (12 - v[3]) % 12;
-        state.gyro = v[4];
-        state.measured = { v: v[5], h: state.hand === 'R' ? v[6] : -v[6] };
-        state.grip = v[7];
-        syncInputsFromState();
-        updatePitchSimulation();
-        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
-        matchFlow();
       });
 
       ['hand', 'grip', 'aimMode'].forEach((id) => $(id).addEventListener('change', () => {
@@ -1558,7 +1508,6 @@
         if (tl !== null) state.tilt = tl;
         const gy = Number($('inGyro').value);
         if (Number.isFinite(gy) && gy >= 0 && gy <= 90) state.gyro = gy;
-        state.measured = null; plSel.value = '';
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         if (reformatInputs) {
           syncInputsFromState();
@@ -1594,7 +1543,6 @@
         state.rpm = Number($('rpm').value);
         state.tilt = Number($('tilt').value);
         state.gyro = Number($('gyro').value);
-        state.measured = null; plSel.value = '';
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         syncInputsFromState();
         syncWindTunnelSpinVisual();

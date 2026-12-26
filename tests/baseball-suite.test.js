@@ -88,7 +88,7 @@ test('the ball-path view throws the chosen pitch at the strike zone right away',
   const html = read('baseball-lab/lab.html');
   assert.match(html, /aimMode: 'target'/);
   assert.match(html, /<option value="target" selected>/);
-  assert.doesNotMatch(html, /data-guess|nospin/);
+  assert.doesNotMatch(html, /data-guess|nospin|pitchlab|state\.measured/i);
 });
 
 test('only the detailed version reaches the GPU', () => {
