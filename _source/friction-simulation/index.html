@@ -1,40 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Interactive Friction Simulation</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              'brand-primary': '#007BFF',
-              'brand-secondary': '#6C757D',
-              'brand-light': '#F8F9FA',
-              'brand-dark': '#343A40',
-              'accent-green': '#28A745',
-              'accent-red': '#DC3545',
-              'accent-yellow': '#FFC107',
-            },
-          },
-        },
-      }
-    </script>
-  <script type="importmap">
-{
-  "imports": {
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "recharts": "https://aistudiocdn.com/recharts@^3.3.0"
-  }
-}
-</script>
-</head>
+    <link rel="stylesheet" href="./tailwind.css" />
+  </head>
   <body class="bg-brand-light">
+    <a href="../index.html" style="display:inline-block;margin:16px 0 0 16px;padding:8px 14px;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);color:#343A40;text-decoration:none;font-weight:700">← Physics Lab</a>
     <div id="root"></div>
     <script type="module" src="./index.tsx"></script>
   </body>
