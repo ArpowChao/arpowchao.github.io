@@ -17,7 +17,7 @@
 
   <script src="../pitch-spin/lib/three.min.js" defer></script>
   <script src="../baseball/aero.js?v=1" defer></script>
-  <script src="barrel-physics.js?v=2" defer></script>
+  <script src="barrel-physics.js?v=3" defer></script>
   <script src="park-photos.js" defer></script>
   <script src="stadium-kit.js" defer></script>
   <script src="park-models.js" defer></script>
@@ -53,8 +53,8 @@
       </div>
       <div id="chapter-list" class="chapter-list" role="tablist" aria-label="故事分鏡">
         <button type="button" class="chapter-pill active" data-chapter="0">① 開場慢動作 ×1/8</button>
-        <button type="button" class="chapter-pill" data-chapter="1">② 10° 太低 (83m 安打)</button>
-        <button type="button" class="chapter-pill" data-chapter="2">③ 45° 太高 (103m 接殺)</button>
+        <button type="button" class="chapter-pill" data-chapter="1">② 10° 太低 (82m 安打)</button>
+        <button type="button" class="chapter-pill" data-chapter="2">③ 45° 太高 (104m 接殺)</button>
         <button type="button" class="chapter-pill" data-chapter="3">④ 28° 全壘打 (114m)</button>
         <button type="button" class="chapter-pill highlight-pill" data-chapter="4">⑤ 60°–90° 沖天炮倒退界外</button>
         <button type="button" class="chapter-pill" data-chapter="5">⑥ 0°–90° 齊發 (4° Barrel)</button>
@@ -101,7 +101,7 @@
               </div>
             </div>
             <h2 id="hud-title" class="hud-title">28度：飛進 114m 外野看台的全壘打！</h2>
-            <p id="hud-subtitle" class="hud-subtitle">兼顧水平穿透力與後旋升力，滯空 5.0 秒直接越過 110m 全壘打牆（位於 MLB Barrel 甜蜜區）</p>
+            <p id="hud-subtitle" class="hud-subtitle">兼顧水平穿透力與後旋升力，滯空 4.9 秒直接越過 110m 全壘打牆（位於 MLB Barrel 甜蜜區）</p>
           </div>
         </div>
 
@@ -226,7 +226,7 @@
           <div class="presets" id="preset-buttons">
             <button type="button" data-preset="deg10">
               <strong>10° 平飛安打</strong>
-              <small>158 km/h · 83m (比真空遠)</small>
+              <small>158 km/h · 82m (比真空遠)</small>
             </button>
             <button type="button" data-preset="deg28" class="active">
               <strong>28° 黃金全壘打</strong>
@@ -234,15 +234,15 @@
             </button>
             <button type="button" data-preset="deg45">
               <strong>45° 高飛接殺</strong>
-              <small>158 km/h · 103m (滯空6.3s)</small>
+              <small>158 km/h · 104m (滯空6.3s)</small>
             </button>
             <button type="button" data-preset="deg68">
               <strong>68° 內野沖天炮</strong>
-              <small>158 km/h · 51m (超高滯空)</small>
+              <small>158 km/h · 52m (超高滯空)</small>
             </button>
             <button type="button" data-preset="deg88">
               <strong>88° 後旋倒退界外</strong>
-              <small>158 km/h · −17m (本壘後方)</small>
+              <small>158 km/h · −16m (本壘後方)</small>
             </button>
             <button type="button" data-preset="foulPole">
               <strong>48° 標竿外側界外轟</strong>
@@ -254,7 +254,7 @@
             </button>
             <button type="button" data-preset="coors">
               <strong>洛磯山高原球場</strong>
-              <small>海拔 1600m · 空氣稀薄 18%</small>
+              <small>海拔 1600m · 空氣稀薄約 15%</small>
             </button>
           </div>
         </section>
@@ -503,21 +503,21 @@
             <i class="swatch green"></i>
             <span>
               <strong>1. 為什麼 28° 打得比 45° 遠？（甜蜜區 Barrel 僅 4 度）</strong><br>
-              在 45° 高仰角下，球在空中停留超過 6.3 秒，空氣阻力持續消耗水平動量，使球在末端幾乎「垂直掉落」（從真空的 197 m 縮水到 103 m）。反之，26°～30° 兼具足夠的水平初速與後旋向上的馬格努斯升力（$+v_x$ 分量最大），讓球剛好越過 110 m 全壘打牆。
+              在 45° 高仰角下，球在空中停留約 6.3 秒，空氣阻力持續消耗水平動量，使球在末端幾乎「垂直掉落」（從真空的 197 m 縮水到 104 m）。反之，26°～30° 兼具足夠的水平初速與後旋向上的馬格努斯升力（$+v_x$ 分量最大），讓球剛好越過 110 m 全壘打牆。
             </span>
           </p>
           <p>
             <i class="swatch blue"></i>
             <span>
               <strong>2. 為什麼 10° 平飛球「有空氣阻力＋後旋」反而比「真空」飛更遠？</strong><br>
-              在 10° 低仰角時，真空拋體僅 1.68 秒就落地（72.4 m）；但真實棒球的後旋產生約 0.4–0.5 倍重力的向上升力，將滯空時間延長到 2.63 秒，使飛行距離達到 83 m，超越真空射程！
+              在 10° 低仰角時，真空拋體僅 1.68 秒就落地（72.4 m）；但真實棒球的後旋產生約 0.4–0.5 倍重力的向上升力，將滯空時間延長到 2.59 秒，使飛行距離達到 82 m，超越真空射程！
             </span>
           </p>
           <p>
             <i class="swatch red"></i>
             <span>
               <strong>3. 60°～90° 沖天炮與界內／界外：為什麼 85°～90° 的球會飛到本壘板後方成為界外球？</strong><br>
-              棒球場以本壘板頂點往一、三壘延伸的兩條 90° 夾角邊線（$\pm 45^\circ$）區分<strong>界內（Fair）</strong>與<strong>界外（Foul）</strong>。當仰角達到 60°～90° 時，上升階段 $v_y \gg v_x$，後旋馬格努斯力 $\hat{\omega}\times\vec{v} = (-v_y, v_x)$ 的<strong>水平分量指向捕手後方</strong>！因為上升球速（44 m/s）遠大於下降終端速度（約 28 m/s），上升段向後的衝量勝出，使 85° 的球落在本壘後方 7 m（界外區，捕手可接殺），而 90° 的球更會倒退 23 m 直接飛過 18.3 m 本壘後方擋網！
+              棒球場以本壘板頂點往一、三壘延伸的兩條 90° 夾角邊線（$\pm 45^\circ$）區分<strong>界內（Fair）</strong>與<strong>界外（Foul）</strong>。當仰角達到 60°～90° 時，上升階段 $v_y \gg v_x$，後旋馬格努斯力 $\hat{\omega}\times\vec{v} = (-v_y, v_x)$ 的<strong>水平分量指向捕手後方</strong>！因為上升球速（44 m/s）遠大於下降終端速度（約 28 m/s），上升段向後的衝量勝出，使 85° 的球落在本壘後方 6 m（界外區，捕手可接殺），而 90° 的球更會倒退 22 m 直接飛過 18.3 m 本壘後方擋網！
             </span>
           </p>
         </div>

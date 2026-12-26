@@ -304,3 +304,13 @@ test('stadium models: the stand outline follows each measured wall and stays out
     }
   }
 });
+
+test('the distances written on the page are the ones the model gives', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '../apps/barrel-angle/index.html'), 'utf8');
+  for (const [id, angleDeg] of [['deg10', 10], ['deg28', 28], ['deg45', 45], ['deg68', 68], ['deg88', 88]]) {
+    const shown = html.match(new RegExp(`data-preset="${id}"[\\s\\S]*?km/h · (−?\\d+)m`))[1].replace('−', '-');
+    assert.equal(Number(shown), Math.round(B.simulateBattedBall({ speedKmh: 158, angleDeg, rpm: 1260 }).carryM), id);
+  }
+  assert.match(html, new RegExp(`空氣稀薄約 ${Math.round((1 - B.airDensity(1600) / B.airDensity(0)) * 20) * 5}%`));
+});
