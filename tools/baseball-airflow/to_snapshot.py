@@ -1,19 +1,15 @@
 # mean velocity field -> snapshot json used by the 3D page (lengths in ball radii)
 # python3 to_snapshot.py <name> <folder with p_<name>.mean and forces.txt> <cfd-presets folder>
 import numpy as np,sys,json,re
+from balls import BALLS
 from scipy.ndimage import map_coordinates
 name,src,outdir=sys.argv[1:4]
-BALLS={ # name shown, km/h, rpm, clock, gyro angle, grip
- 'four_seam':('四縫線速球（150 km/h）',150,2300,12,0,'four'),'sinker':('伸卡球（150 km/h）',150,2150,2,25,'two'),
- 'slider':('滑球（138 km/h）',138,2450,9.5,62,'two'),'curveball':('曲球（128 km/h）',128,2550,6.5,25,'four'),
- 'smooth':('沒有縫線的球（150 km/h）',150,2300,12,0,'smooth'),'spin_none':('不轉的球',150,0,12,0,'four'),
- 'spin_slow':('轉得慢的球（150 km/h、每分鐘 1100 轉）',150,1100,12,0,'four'),'spin_fast':('轉得快的球（110 km/h、每分鐘 2800 轉）',110,2800,12,0,'four')}
-label,kph,rpm,tilt,gyro,grip=BALLS[name]
+label,kph,rpm,gyro,grip=BALLS[name];tilt=12
 th,gy=np.radians(tilt*30),np.radians(gyro)
 omega=[float(np.sin(gy)),float(np.cos(th)*np.cos(gy)),float(-np.sin(th)*np.cos(gy))]
 f=open(f'{src}/p_{name}.mean','rb');NX,NY,NZ,_=np.fromfile(f,np.int32,4);cx,cy,cz,R,u0=np.fromfile(f,np.float32,5)
 U=[np.fromfile(f,np.float32,int(NX)*NY*NZ).reshape(NX,NY,NZ) for _ in range(3)]
-mirror=gyro==0 and tilt==12
+mirror=gyro==0
 if mirror: # pure backspin (or none): over many turns left and right are equivalent, so average them
     U=[.5*(U[0]+U[0][:,::-1]),.5*(U[1]-U[1][:,::-1]),.5*(U[2]+U[2][:,::-1])]
 if rpm==0: # no spin: up and down are equivalent too
@@ -48,6 +44,6 @@ json.dump(snap,open(f'{outdir}/{name}.json','w'),ensure_ascii=False,separators=(
 # list the page reads to find the closest flow
 try: have=json.load(open(f'{outdir}/index.json'))
 except FileNotFoundError: have=[]
-have=[b for b in have if b['id']!=name]+[ball];have.sort(key=lambda b:list(BALLS).index(b['id']))
+have=[b for b in have if b['id']!=name and b['id'] in BALLS]+[ball];have.sort(key=lambda b:list(BALLS).index(b['id']))
 json.dump(have,open(f'{outdir}/index.json','w'),ensure_ascii=False,indent=1)
 print(name,F,[len(o['streamlines']) for o in out])

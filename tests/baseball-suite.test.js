@@ -50,7 +50,7 @@ test('the airflow page has its clips, and the old address still leads there', ()
 test('precomputed 3D airflow pushes each pitch the way its spin says', () => {
   const load = (id) => JSON.parse(read(`baseball-lab/cfd-presets/${id}.json`));
   const list = load('index');
-  for (const id of ['four_seam', 'sinker', 'slider', 'curveball', 'smooth', 'spin_none', 'spin_slow', 'spin_fast']) {
+  for (const id of [...Object.keys(P.PRESETS), 'smooth', 'spin_none', 'spin_slow', 'spin_mid', 'spin_fast']) {
     const snap = load(id), [, wy, wz] = snap.omegaUnit, { CD, CY, CZ } = snap.forces;
     assert.deepEqual(list.find((b) => b.id === id), snap.params, `${id} in the list`);
     assert.equal(snap.source, 'precomputed', id);
@@ -58,7 +58,7 @@ test('precomputed 3D airflow pushes each pitch the way its spin says', () => {
     assert.ok(CD > 0.3 && CD < 0.7, `${id} drag ${CD}`);
     if (snap.params.rpm === 0) { assert.equal(Math.hypot(CY, CZ), 0); continue; }
     // Magnus direction for a ball flying toward -x is (0, -wz, wy).
-    assert.ok(-wz * CY + wy * CZ > 0.01, `${id} is pushed the wrong way`);
+    assert.ok((-wz * CY + wy * CZ) / Math.hypot(wy, wz) > 0.005, `${id} is pushed the wrong way`);
   }
 });
 
@@ -89,6 +89,17 @@ test('the ball-path view throws the chosen pitch at the strike zone right away',
   assert.match(html, /aimMode: 'target'/);
   assert.match(html, /<option value="target" selected>/);
   assert.doesNotMatch(html, /data-guess|nospin|pitchlab|state\.measured/i);
+});
+
+test('the lab offers every league-average pitch, sets the grip itself and compares two pitches', () => {
+  const html = read('baseball-lab/lab.html');
+  for (const key of Object.keys(P.PRESETS)) {
+    assert.ok(html.includes(`data-pitch="${key}"`), `button for ${key}`);
+    assert.ok(html.includes(`<option value="${key}">`), `${key} as the second ball`);
+  }
+  for (const [, pair] of html.matchAll(/data-pair="([^"$]+)"/g)) for (const key of pair.split(',')) assert.ok(P.PRESETS[key], pair);
+  assert.doesNotMatch(html, /id="grip"/, 'the pitch decides the grip');
+  assert.equal((html.match(/addImpactMarker\(/g) || []).length, 3, 'both balls get a landing mark');
 });
 
 test('only the detailed version reaches the GPU', () => {

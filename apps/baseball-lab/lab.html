@@ -271,7 +271,10 @@
     body[data-mode="cfd"] .only-path, body[data-mode="field"] .only-flow { display: none !important; }
     .ask p { font-size: 13.5px; line-height: 1.55; color: var(--text); }
     .ask .ask-main { font-size: 17px; font-weight: 800; line-height: 1.45; }
-    .preset-grid .btn { font-size: 14px; padding: 9px; }
+    .preset-grid { grid-template-columns: repeat(3, 1fr); }
+    .preset-grid .btn { font-size: 14px; padding: 9px 4px; }
+    .pair-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .pair-grid .btn { font-size: 13px; padding: 8px 4px; }
     .pl-grid { grid-template-columns: 1fr 1fr; }
     details.card { display: block; }
     details.card > * + * { margin-top: 9px; }
@@ -461,22 +464,47 @@
         <p>綠色箭頭是球被推的方向。它和氣流偏的方向，有什麼關係？</p>
       </div>
       <div class="card ask only-path">
-        <p class="ask-main">一樣投進好球帶，球路哪裡不一樣？</p>
-        <p>綠線是你設定的球。灰線是同樣丟出去，但球不轉。</p>
+        <p class="ask-main">同樣的出手方向，兩顆球差在哪裡？</p>
+        <div class="pair-grid" id="pairs">
+          <button type="button" class="btn" data-pair="fourSeam,changeup">四縫線 × 變速</button>
+          <button type="button" class="btn" data-pair="fourSeam,curveball">四縫線 × 曲球</button>
+          <button type="button" class="btn" data-pair="sinker,cutter">伸卡 × 卡特</button>
+          <button type="button" class="btn" data-pair="sinker,sweeper">伸卡 × 橫掃</button>
+          <button type="button" class="btn" data-pair="slider,sweeper">滑球 × 橫掃</button>
+          <button type="button" class="btn" data-pair="changeup,splitter">變速 × 指叉</button>
+        </div>
       </div>
 
-      <div class="preset-grid">
-        <button type="button" class="btn active" data-cfd="four_seam">四縫線</button>
-        <button type="button" class="btn" data-cfd="curveball">曲球</button>
-        <button type="button" class="btn" data-cfd="sinker">伸卡</button>
-        <button type="button" class="btn" data-cfd="slider">滑球</button>
-        <button type="button" class="btn only-flow" data-cfd="smooth" style="grid-column: span 2;">沒有縫線的球</button>
+      <div class="preset-grid" id="pitches">
+        <button type="button" class="btn active" data-pitch="fourSeam">四縫線</button>
+        <button type="button" class="btn" data-pitch="sinker">伸卡</button>
+        <button type="button" class="btn" data-pitch="cutter">卡特</button>
+        <button type="button" class="btn" data-pitch="slider">滑球</button>
+        <button type="button" class="btn" data-pitch="sweeper">橫掃</button>
+        <button type="button" class="btn" data-pitch="curveball">曲球</button>
+        <button type="button" class="btn" data-pitch="changeup">變速</button>
+        <button type="button" class="btn" data-pitch="splitter">指叉</button>
+        <button type="button" class="btn only-flow" data-pitch="knuckleball">蝴蝶球</button>
+        <button type="button" class="btn only-flow" data-pitch="smooth" style="grid-column: 1 / -1;">沒有縫線的球</button>
       </div>
+      <label class="field only-path">和誰比（橘色）
+        <select id="versus">
+          <option value="">不轉的球（灰色）</option>
+          <option value="fourSeam">四縫線</option>
+          <option value="sinker">伸卡</option>
+          <option value="cutter">卡特</option>
+          <option value="slider">滑球</option>
+          <option value="sweeper">橫掃</option>
+          <option value="curveball">曲球</option>
+          <option value="changeup">變速</option>
+          <option value="splitter">指叉</option>
+        </select>
+      </label>
 
       <div class="card only-path" id="pathResult">
         <div class="pl-grid">
-          <div class="pl-cell"><span id="lblVB">上下偏移</span><b id="outVB">–</b></div>
-          <div class="pl-cell"><span id="lblHB">左右偏移</span><b id="outHB">–</b></div>
+          <div class="pl-cell"><span id="lblVB">上下</span><b id="outVB">–</b></div>
+          <div class="pl-cell"><span id="lblHB">左右</span><b id="outHB">–</b></div>
         </div>
         <canvas id="moveCanvas" width="340" height="175"></canvas>
         <p id="spinDescBox" class="note"></p>
@@ -560,13 +588,6 @@
           </table>
           <p class="note">推力的真球值來自實驗整理的公式。轉得很快的球，這裡會算得偏大。</p>
         </div>
-        <label class="field">握法
-        <select id="grip">
-          <option value="four">四縫線握法</option>
-          <option value="two">二縫線握法</option>
-          <option value="smooth">沒有縫線的球</option>
-        </select>
-        </label>
         <div class="only-path stack">
         <select id="hand" aria-label="左右投">
           <option value="R">右投手</option>
@@ -661,7 +682,18 @@
       const P = window.PitchPhysics;
       const DEG = Math.PI / 180;
 
+      // 典型的右投球種，和「投球怎麼彎」用同一份大聯盟平均
+      const PITCHES = Object.fromEntries(Object.entries(P.PRESETS).map(([key, q]) => [key, {
+        name: q.name.replace(/（.*/, ''), speedKph: q.speedKmh, rpm: q.rpm, tilt: q.tilt,
+        gyro: +(Math.acos(q.efficiency) / DEG).toFixed(1), grip: q.seams
+      }]));
+      PITCHES.knuckleball = { name: '蝴蝶球', speedKph: 110, rpm: 60, tilt: 0, gyro: 0, grip: 'four' }; // 幾乎不轉
+      PITCHES.smooth = { name: '沒有縫線的球', speedKph: 150, rpm: 2300, tilt: 0, gyro: 0, grip: 'smooth' };
+      const handTilt = (tilt) => (state.hand === 'L' ? (12 - tilt) % 12 : tilt); // 左投左右相反
+
       const state = {
+        pitch: 'fourSeam',
+        versus: '',
         viewMode: 'cfd', // 'cfd' | 'field'
         hand: 'R',
         grip: 'four',
@@ -875,6 +907,12 @@
       let fieldSeamMesh = buildSeamLine('four');
       flyingBall.add(fieldSeamMesh);
       fieldRoot.add(flyingBall);
+      const otherBall = new THREE.Mesh(
+        new THREE.SphereGeometry(0.082, 24, 16),
+        new THREE.MeshStandardMaterial({ color: 0xe8913a, roughness: 0.5 })
+      );
+      otherBall.visible = false;
+      fieldRoot.add(otherBall);
       let fieldOmegaAxis = new THREE.Vector3(1, 0, 0);
       let fieldSpinRadPerSec = 0;
 
@@ -918,7 +956,7 @@
       }
       function flowStatus() {
         if (state.viewMode !== 'cfd' || !state.snapshot) return;
-        const name = (state.snapshot.name || '精算的氣流').replace(/ \((\d+) kph\)/, '（$1 km/h）');
+        const name = (!state.flowMatched && state.snapshot.source === 'precomputed' ? `${ballName()}（${state.speedKph} km/h）` : state.snapshot.name || '精算的氣流').replace(/ \((\d+) kph\)/, '（$1 km/h）');
         $('statusChip').textContent = state.flowMatched ? `最接近的一組：${name}｜一段時間的平均氣流` : `${name}｜${flowKind(state.snapshot)}`;
       }
       function selectBestPlane() {
@@ -1172,10 +1210,29 @@
       }
 
       // ===== 球路與位移圖 =====
+      const ballName = () => (state.pitch ? PITCHES[state.pitch].name : '你調的球');
       function pathStatus() {
         if (state.viewMode !== 'field') return;
-        const call = { strike: '好球', ground: '還沒到本壘就落地' }[P.zoneCall(state.pitchResult)] || '壞球';
-        $('statusChip').textContent = `${state.speedKph} km/h、每分鐘 ${Math.round(state.rpm)} 轉｜${call}`;
+        const r = state.pitchResult, o = state.otherResult;
+        const call = { strike: '好球', ground: '還沒到本壘就落地' }[P.zoneCall(r)] || '壞球';
+        $('statusChip').textContent = o
+          ? `綠：${ballName()} ${state.speedKph} km/h｜橘：${PITCHES[state.versus].name} ${PITCHES[state.versus].speedKph} km/h`
+          : `${ballName()} ${state.speedKph} km/h、每分鐘 ${Math.round(state.rpm)} 轉｜${call}`;
+      }
+
+      // 兩顆球用同一個出手點和出手方向；方向取在「兩顆的中間剛好通過好球帶中心」
+      function throwPair(own, other) {
+        const aim = { elevationDeg: -1.5, azimuthDeg: state.hand === 'L' ? 1.9 : -1.9 };
+        let a, b;
+        for (let i = 0; i < 8; i++) {
+          a = P.simulate({ ...own, ...aim, aimMode: 'manual' });
+          b = P.simulate({ ...other, ...aim, aimMode: 'manual' });
+          const dist = a.release[1] - P.PLATE_Y, x = (a.plate[0] + b.plate[0]) / 2, z = (a.plate[2] + b.plate[2]) / 2;
+          if (Math.hypot(x, z - 0.76) < 0.005) break;
+          aim.azimuthDeg += Math.atan2(x, dist) / DEG;
+          aim.elevationDeg += Math.atan2(0.76 - z, dist) / DEG;
+        }
+        return [a, b];
       }
 
       function updatePitchSimulation() {
@@ -1184,7 +1241,7 @@
         const vSpinCos = Math.cos(state.tilt * 30 * DEG);
         const autoPitchType = vSpinCos < -0.25 ? 'curveball' : (vSpinCos > 0.25 ? 'fourSeam' : 'slider');
         const rel = P.armAngleToRelease(state.armAngleDeg, state.hand);
-        const r = P.simulate({
+        const own = {
           hand: state.hand,
           speedKmh: state.speedKph,
           rpm: state.rpm,
@@ -1195,8 +1252,17 @@
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
           aimMode: state.aimMode
-        });
+        };
+        let r, other = null;
+        if (state.versus) {
+          const q = PITCHES[state.versus];
+          const rival = { ...own, speedKmh: q.speedKph, rpm: q.rpm, tilt: handTilt(q.tilt), efficiency: Math.cos(q.gyro * DEG) };
+          if (state.aimMode === 'target') [r, other] = throwPair(own, rival);
+          else { r = P.simulate(own); other = P.simulate({ ...rival, aimMode: 'manual', elevationDeg: r.angles.elevation, azimuthDeg: r.angles.azimuth }); }
+        } else r = P.simulate(own);
         state.pitchResult = r;
+        state.otherResult = other;
+        otherBall.visible = Boolean(other);
         state.pitchAnimT = 0;
 
         // 更新 Statcast 出手臂角顯示與 3D 投手丘手臂骨架（肩膀 → 出手點 + 0° 水平參考線）
@@ -1242,20 +1308,23 @@
         const move = r.releaseMovementCm;
         const vb = move.z;
         const hb = -move.x; // 投手視角：+ = 三壘側
-        $('outVB').textContent = `${vb >= 0 ? '高' : '低'} ${Math.abs(vb).toFixed(0)} 公分`;
-        $('outHB').textContent = `${hb >= 0 ? '三壘側' : '一壘側'} ${Math.abs(hb).toFixed(0)} 公分`;
+        const upDown = (v) => (Math.abs(v) < 0.5 ? '一樣高' : `${v > 0 ? '高' : '低'} ${Math.abs(v).toFixed(0)} 公分`);
+        const side = (v) => (Math.abs(v) < 0.5 ? '不偏' : `${v > 0 ? '三壘側' : '一壘側'} ${Math.abs(v).toFixed(0)} 公分`);
+        const gap = other ? [(r.plate[2] - other.plate[2]) * 100, -(r.plate[0] - other.plate[0]) * 100] : [vb, hb];
+        $('outVB').textContent = upDown(gap[0]);
+        $('outHB').textContent = side(gap[1]);
 
         // 更新 3D 球場軌跡（有旋轉 vs 無旋轉）
         clearGroup(trajGroup);
         const realPts = r.path.map((pt) => toField(pt.p));
-        const ghostPts = r.ghostPath.map((pt) => toField(pt.p));
+        const ghostPts = (other ? other.path : r.ghostPath).map((pt) => toField(pt.p));
         trajGroup.add(new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(realPts),
           new THREE.LineBasicMaterial({ color: 0x2ee6c5 })
         ));
         trajGroup.add(new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(ghostPts),
-          new THREE.LineBasicMaterial({ color: 0x6b8299, transparent: true, opacity: 0.65 })
+          new THREE.LineBasicMaterial(other ? { color: 0xe8913a } : { color: 0x6b8299, transparent: true, opacity: 0.65 })
         ));
         // 同步更新 3D 球場飛行棒球的縫線樣式與真實 3D 旋轉軸
         if (r.omega) {
@@ -1313,9 +1382,10 @@
         }
 
         const realEnd = r.ground ? r.ground.p : r.plate;
-        const ghostEnd = r.ghostGround ? r.ghostGround.p : r.ghostPlate;
-        addImpactMarker(realEnd, Boolean(r.ground), r.ground ? 0xd9383a : 0x0b8f7a, false);
-        addImpactMarker(ghostEnd, Boolean(r.ghostGround), 0x64748b, true);
+        addImpactMarker(realEnd, Boolean(r.ground), 0x0b8f7a);
+        const second = other ? (other.ground || { p: other.plate }) : (r.ghostGround || { p: r.ghostPlate });
+        const secondGround = Boolean(other ? other.ground : r.ghostGround);
+        addImpactMarker(second.p, secondGround, other ? 0xe8913a : 0x64748b, !other);
 
         pathStatus();
 
@@ -1342,22 +1412,21 @@
         ctx.fillText(`一壘側 →`, w - 92, h - 6);
         ctx.fillText('↑ 掉得少', cx + 4, 14);
 
-        // 即時白話旋轉物理描述
-        const vDesc = vb > 3 ? `少掉 <b>${vb.toFixed(0)} 公分</b>`
-          : vb < -3 ? `多掉 <b>${Math.abs(vb).toFixed(0)} 公分</b>`
-            : '上下差不多';
-        const hSide = hb > 1.5 ? `往三壘側偏 <b>${hb.toFixed(0)} 公分</b>`
-          : hb < -1.5 ? `往一壘側偏 <b>${Math.abs(hb).toFixed(0)} 公分</b>`
-            : '左右幾乎不偏';
-        $('spinDescBox').innerHTML = `和不轉的球比，出手到本壘這一段${vDesc}，${hSide}。`;
+        if (other) {
+          const late = Math.round((other.flightTime - r.flightTime) * 1000);
+          const when = Math.abs(late) < 5 ? '幾乎同時到' : `橘球${late > 0 ? '晚' : '早'} ${Math.abs(late)} 毫秒到`;
+          $('spinDescBox').textContent = `上面是到本壘時，綠球比橘球高多少、偏多少；${when}。圖上的點是各自比不轉的球偏多少。`;
+        } else $('spinDescBox').textContent = '和同樣丟出去、但不轉的球比，從出手算到本壘。';
 
-        const px = cx - Math.max(-R, Math.min(R, hb)) * sx; // 從捕手看：右邊是一壘側
-        const py2 = cy - Math.max(-R, Math.min(R, vb)) * sy;
-        ctx.strokeStyle = 'rgba(29, 111, 216, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py2); ctx.stroke();
-        ctx.fillStyle = '#1d6fd8';
-        ctx.beginPath(); ctx.arc(px, py2, 6, 0, Math.PI * 2); ctx.fill();
+        const dot = (v, u, color) => {
+          const x = cx - Math.max(-R, Math.min(R, u)) * sx, y = cy - Math.max(-R, Math.min(R, v)) * sy; // 從捕手看：右邊是一壘側
+          ctx.strokeStyle = color; ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+          ctx.globalAlpha = 1; ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+        };
+        if (other) dot(other.releaseMovementCm.z, -other.releaseMovementCm.x, '#d97b1f');
+        dot(vb, hb, '#0b8f7a');
       }
 
       // 一般版：全部預先算好，不用連到任何電腦
@@ -1391,7 +1460,7 @@
         try {
           const snap = await loadFlow(id);
           if (ask !== flowAsk) return;
-          state.flowMatched = matched;
+          state.flowMatched = matched && flowDistance(snap.params, state) > 0.03;
           if (state.snapshot !== snap) renderCfdSnapshot(snap);
           turnFlow(matched ? (state.tilt - snap.params.tilt) * 30 * DEG : 0);
           if (matched) syncWindTunnelSpinVisual();
@@ -1408,14 +1477,21 @@
         const best = list.reduce((a, b) => (flowDistance(b, state) < flowDistance(a, state) ? b : a));
         await showFlow(best.id, true);
       }
-      async function loadCfdPreset(id) {
-        cancelExact();
-        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
-        const ball = (await flowList).find((q) => q.id === id);
-        Object.assign(state, { speedKph: ball.speedKph, rpm: ball.rpm, tilt: ball.tilt % 12, gyro: ball.gyro, grip: ball.grip });
+      function markPitch(key) {
+        state.pitch = key;
+        document.querySelectorAll('[data-pitch]').forEach((b) => b.classList.toggle('active', b.dataset.pitch === key));
+        markPair();
+      }
+      function markPair() {
+        document.querySelectorAll('[data-pair]').forEach((b) => b.classList.toggle('active', Boolean(state.versus) && b.dataset.pair === `${state.pitch},${state.versus}`));
+      }
+      function loadPitch(key) {
+        const q = PITCHES[key];
+        Object.assign(state, { speedKph: q.speedKph, rpm: q.rpm, tilt: handTilt(q.tilt), gyro: q.gyro, grip: q.grip });
+        markPitch(key);
         syncInputsFromState();
         updatePitchSimulation();
-        await showFlow(id, false);
+        return matchFlow();
       }
 
       function parseClockInput(raw) {
@@ -1433,7 +1509,6 @@
 
       function syncInputsFromState() {
         $('hand').value = state.hand;
-        $('grip').value = state.grip;
         $('speed').value = Math.max(65, Math.min(170, state.speedKph));
         $('rpm').value = Math.max(0, Math.min(3200, state.rpm));
         $('tilt').value = state.tilt;
@@ -1445,24 +1520,26 @@
       }
 
       // ===== 事件綁定 =====
-      document.querySelectorAll('[data-cfd]').forEach((b) => {
-        b.addEventListener('click', () => {
-          loadCfdPreset(b.dataset.cfd);
-        });
-      });
+      document.querySelectorAll('[data-pitch]').forEach((b) => b.addEventListener('click', () => loadPitch(b.dataset.pitch)));
+      document.querySelectorAll('[data-pair]').forEach((b) => b.addEventListener('click', () => {
+        const [a, c] = b.dataset.pair.split(',');
+        state.versus = c; $('versus').value = c;
+        loadPitch(a);
+      }));
+      $('versus').addEventListener('change', () => { state.versus = $('versus').value; markPair(); updatePitchSimulation(); });
 
-      ['hand', 'grip', 'aimMode'].forEach((id) => $(id).addEventListener('change', () => {
+      $('hand').addEventListener('change', () => {
         state.hand = $('hand').value;
-        state.grip = $('grip').value;
+        state.tilt = (12 - state.tilt) % 12;
+        syncInputsFromState();
+        matchFlow();
+        updatePitchSimulation();
+      });
+      $('aimMode').addEventListener('change', () => {
         state.aimMode = $('aimMode').value;
         $('manualAngleRow').style.display = state.aimMode === 'manual' ? 'grid' : 'none';
-        if (id === 'grip') {
-          document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
-          matchFlow();
-        }
-        refreshWindTunnelSeam(state.grip);
         updatePitchSimulation();
-      }));
+      });
 
       // MLB Baseball Savant 出手臂角對應速球自然轉軸（右投時鐘；左投自動鏡像）
       const ARM_SLOT_TILT_RHP = { 65: 0.5, 40: 1.25, 12: 2.25, 0: 2.75, '-60': 5.0 };
@@ -1508,7 +1585,7 @@
         if (tl !== null) state.tilt = tl;
         const gy = Number($('inGyro').value);
         if (Number.isFinite(gy) && gy >= 0 && gy <= 90) state.gyro = gy;
-        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
+        markPitch('');
         if (reformatInputs) {
           syncInputsFromState();
         } else {
@@ -1543,7 +1620,7 @@
         state.rpm = Number($('rpm').value);
         state.tilt = Number($('tilt').value);
         state.gyro = Number($('gyro').value);
-        document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
+        markPitch('');
         syncInputsFromState();
         syncWindTunnelSpinVisual();
         matchFlow();
@@ -1561,7 +1638,9 @@
         state.timeScale = state.viewMode === 'cfd' ? 0.025 : 0.2;
         $('slowMoSelect').value = String(state.timeScale);
         setCameraPreset(state.viewMode === 'cfd' ? 'side' : 'catcher');
-        if (state.viewMode === 'field') updatePitchSimulation();
+        if (state.viewMode !== 'field') { flowStatus(); return; }
+        if (state.pitch === 'smooth' || state.pitch === 'knuckleball') loadPitch('fourSeam'); // 這兩種的球路公式不適用
+        else updatePitchSimulation();
       }));
 
       document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
@@ -1657,8 +1736,9 @@
 
           if (startData.cached && startData.snapshot) {
             startData.snapshot.name = `精算完成（${state.speedKph} km/h）`;
+            state.flowMatched = false;
             renderCfdSnapshot(startData.snapshot);
-            state.flowMatched = false; setCfdSyncState('live');
+            setCfdSyncState('live');
             btn.disabled = false;
             btn.textContent = '開始精算';
             return;
@@ -1686,8 +1766,9 @@
                 clearInterval(activePollTimer);
                 if (job.snapshot) {
                   job.snapshot.name = `精算完成（${state.speedKph} km/h）`;
+                  state.flowMatched = false;
                   renderCfdSnapshot(job.snapshot);
-                  state.flowMatched = false; setCfdSyncState('live');
+                  setCfdSyncState('live');
                 }
                 btn.disabled = false;
                 btn.textContent = '開始精算';
@@ -1760,7 +1841,7 @@
           const r = state.pitchResult;
           if (state.timeScale > 0) {
             const next = state.pitchAnimT + simDt;
-            state.pitchAnimT = next % (r.flightTime + 0.25);
+            state.pitchAnimT = next % (Math.max(r.flightTime, state.otherResult?.flightTime || 0) + 0.25);
           }
           const tCur = Math.min(r.flightTime, state.pitchAnimT);
           const pts = r.path;
@@ -1773,6 +1854,7 @@
             }
           }
           flyingBall.position.copy(toField(pCur));
+          if (state.otherResult) otherBall.position.copy(toField(P.positionAt(state.otherResult.path, state.pitchAnimT)));
           if (state.timeScale > 0 && fieldSpinRadPerSec > 1e-4) {
             flyingBall.rotateOnWorldAxis(fieldOmegaAxis, fieldSpinRadPerSec * simDt);
             // 子母視窗用視覺清晰慢速同步旋轉（避免 1× 時快到看不清縫線）
@@ -1788,9 +1870,7 @@
 
       // 初始化（預設進入 3D 風洞，慢動作倍率設為 1/40× 方便看縫線旋轉）
       state.timeScale = 0.025;
-      syncInputsFromState();
-      updatePitchSimulation();
-      loadCfdPreset('four_seam');
+      loadPitch('fourSeam');
       requestAnimationFrame(animate);
     })();
   </script>
