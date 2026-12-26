@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BASEBALL LAB｜3D 氣流風洞 × PitchLab 投球旋轉統一實驗室</title>
+  <title>3D 棒球氣流與球路 | 棒球物理</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -268,6 +268,20 @@
     }
     #viewport:active { cursor: grabbing; }
 
+    body[data-mode="cfd"] .only-path, body[data-mode="field"] .only-flow { display: none !important; }
+    .ask p { font-size: 13.5px; line-height: 1.55; color: var(--text); }
+    .ask .ask-main { font-size: 17px; font-weight: 800; line-height: 1.45; }
+    .preset-grid .btn { font-size: 14px; padding: 9px; }
+    .pl-grid { grid-template-columns: 1fr 1fr; }
+    details.card { display: block; }
+    details.card > * + * { margin-top: 9px; }
+    details.card > summary { cursor: pointer; font-size: 14px; font-weight: 800; color: var(--text); }
+    .note, .gpu details { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+    .gpu > * + * { margin-top: 7px; }
+    .gpu .btn { width: 100%; font-size: 13.5px; padding: 9px; }
+    .gpu summary { cursor: pointer; }
+    .gpu input { width: 100%; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; font: inherit; color: var(--text); background: #f7faff; }
+    #replayPitchBtn { pointer-events: auto; }
     .flight-hint {
       position: absolute; left: 20px; top: 50%; padding: 6px 12px; border-radius: 8px;
       background: rgba(255, 255, 255, 0.9); color: #1c2733; font-size: 14px; font-weight: 700; pointer-events: none;
@@ -409,158 +423,145 @@
         grid-template-rows: 52vh auto;
         height: auto;
       }
-      /* 手機上只留視角按鈕，不要蓋住球 */
-      #cfdLayerGroup, #speedControlGroup > select, #speedControlGroup:has(#replayPitchBtn[style*="none"]) { display: none !important; }
       #camButtons .btn { padding: 4px 7px; font-size: 12px; }
       .flight-hint { left: 8px; top: auto; bottom: 112px; font-size: 12px; }
+      .pitcher-pip { top: auto; bottom: 10px; left: 10px; right: auto; width: 118px; padding: 6px; }
+      .pitcher-pip canvas { width: 100px; height: 100px; }
+      .pitcher-pip-foot { display: none; }
       main { order: -1; min-height: 52vh; }
       aside { border-right: none; border-top: 1px solid var(--border); }
     }
   </style>
 </head>
-<body>
+<body data-mode="cfd">
   <div class="app-shell">
     <aside>
       <div class="brand-bar">
         <a href="index.html" class="back-link">← 空氣怎麼推球？</a>
-        <button type="button" class="btn" id="fsBtn" title="全螢幕">⛶ 全螢幕</button>
+        <button type="button" class="btn" id="fsBtn" title="全螢幕">全螢幕</button>
       </div>
 
       <div>
-        <h1>⚾ 3D 棒球氣流 × 旋轉統一實驗室</h1>
-        <p class="subtitle">從各個角度看算出來的 3D 氣流，再看球怎麼進壘。氣流看樣子和偏向，力的大小以球路模型為準。前一頁的影片是某一瞬間的煙，這裡預先算好的五組是一段時間的平均，所以比較平滑。</p>
+        <h1>3D 棒球氣流與球路</h1>
       </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>🌪️ 預先算好的 3D 氣流</span>
-          <span id="cfdBadge" style="color: var(--cyan); font-family: var(--font-mono);">READY</span>
-        </div>
-        <div class="preset-grid">
-          <button type="button" class="btn active" data-cfd="four_seam">四縫線速球 150</button>
-          <button type="button" class="btn" data-cfd="sinker">二縫線伸卡 150</button>
-          <button type="button" class="btn" data-cfd="curveball">大曲球 128</button>
-          <button type="button" class="btn" data-cfd="slider">滑球 138</button>
-          <button type="button" class="btn" data-cfd="smooth" style="grid-column: span 2;">光滑球對照（無縫線 150 kph）</button>
-        </div>
-        <label class="chk" style="justify-content: space-between; width: 100%; padding: 4px 2px 0; font-size: 12px; color: var(--text);">
-          <span>🎯 啟用 PitchLab 實測模式（40 呎基準＋影片）</span>
-          <input type="checkbox" id="chkPitchLab" checked />
-        </label>
-        <select id="pitchlabSelect">
-          <option value="">＋ 載入 PitchLab 影片實測球路（右投）…</option>
-        </select>
+      <div class="card ask only-flow">
+        <p class="ask-main">四縫線和曲球，後面的氣流各往哪裡偏？</p>
+        <p>綠色箭頭是球被推的方向。它和氣流偏的方向，有什麼關係？</p>
+      </div>
+      <div class="card ask only-path">
+        <p class="ask-main">同樣的出手，轉和不轉，差在哪裡？</p>
+        <p>藍綠線是有轉的球，灰線是不轉的球。</p>
       </div>
 
-      <div class="card">
-        <div class="card-title"><span>🎛️ 投球物理參數（即時更新 3D 軌跡）</span></div>
-        <div class="inline-2">
-          <select id="hand">
-            <option value="R">右投手 (RHP)</option>
-            <option value="L">左投手 (LHP)</option>
-          </select>
-          <select id="grip">
-            <option value="four">四縫線握法</option>
-            <option value="two">二縫線握法</option>
-            <option value="smooth">無縫線光滑球</option>
-          </select>
+      <div class="preset-grid">
+        <button type="button" class="btn active" data-cfd="four_seam">四縫線</button>
+        <button type="button" class="btn" data-cfd="curveball">曲球</button>
+        <button type="button" class="btn" data-cfd="sinker">伸卡</button>
+        <button type="button" class="btn" data-cfd="slider">滑球</button>
+        <button type="button" class="btn only-flow" data-cfd="smooth" style="grid-column: span 2;">沒有縫線的球</button>
+      </div>
+
+      <div class="card only-path">
+        <div class="pl-grid">
+          <div class="pl-cell"><span id="lblVB">上下偏移</span><b id="outVB">+0.0 cm</b></div>
+          <div class="pl-cell"><span id="lblHB">左右偏移</span><b id="outHB">0.0 cm</b></div>
         </div>
-        <select id="armSlotPreset" title="MLB Baseball Savant 投手手臂姿勢預設（同時連動自然轉軸）">
-          <option value="65">🦾 投手姿勢：高壓上肩 (+65° · 自然轉軸 12:30)</option>
-          <option value="40" selected>🦾 投手姿勢：MLB 平均 3/4 (+40° · 1:15)</option>
-          <option value="12">🦾 投手姿勢：低 3/4 (+12° · 如 Chris Sale)</option>
-          <option value="0">🦾 投手姿勢：水平側投 (0° · Sidearm)</option>
-          <option value="-60">🦾 投手姿勢：極端下勾 (-60° · 如 Tyler Rogers)</option>
+        <canvas id="moveCanvas" width="340" height="175"></canvas>
+        <p id="spinDescBox" class="note"></p>
+      </div>
+
+      <details class="card" id="tune">
+        <summary>自己調</summary>
+        <select id="grip" aria-label="握法">
+          <option value="four">四縫線握法</option>
+          <option value="two">二縫線握法</option>
+          <option value="smooth">沒有縫線的球</option>
         </select>
         <div class="slider-row">
           <div class="slider-head">
-            <span>Statcast 手臂角度</span>
-            <span class="val-inline"><input class="num-in" id="inArmAngle" type="number" min="-65" max="80" step="1" value="40" />° · <b id="vArmAngle">高 1.80m</b></span>
-          </div>
-          <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
-        </div>
-        <select id="aimMode" title="發射瞄準方式">
-          <option value="real" selected>🏟️ 自然進壘仰角（依球速與出手高低修正）</option>
-          <option value="manual">✋ 手動調整發射仰角／偏角</option>
-          <option value="nospin">🎯 無旋轉直線瞄準紅心（看旋轉拉偏）</option>
-          <option value="target">🤖 AI 控球紅中（自動修角度進紅心）</option>
-        </select>
-        <div class="inline-2" id="manualAngleRow" style="display: none;">
-          <div class="slider-row">
-            <div class="slider-head"><span>發射仰角</span><b id="vElev">-1.6°</b></div>
-            <input id="elev" type="range" min="-6" max="10" step="0.1" value="-1.6" />
-          </div>
-          <div class="slider-row">
-            <div class="slider-head"><span>發射偏角</span><b id="vAzim">-1.9°</b></div>
-            <input id="azim" type="range" min="-5" max="5" step="0.1" value="-1.9" />
-          </div>
-        </div>
-        <div class="slider-head" style="padding-top: 2px;">
-          <span>球體發射角度（仰角 / 偏角）</span>
-          <b id="outReleaseAngle">-1.6° / -1.9°</b>
-        </div>
-        <div class="slider-row">
-          <div class="slider-head">
-            <span>球速 (km/h)</span>
-            <span class="val-inline"><input class="num-in" id="inSpeed" type="number" min="60" max="175" step="0.1" value="150.0" /> kph</span>
+            <span>球速</span>
+            <span class="val-inline"><input class="num-in" id="inSpeed" type="number" min="60" max="175" step="0.1" value="150.0" /> km/h</span>
           </div>
           <input id="speed" type="range" min="65" max="170" step="0.5" value="150" />
         </div>
         <div class="slider-row">
           <div class="slider-head">
-            <span>總轉速 (rpm)</span>
-            <span class="val-inline"><input class="num-in" id="inRpm" type="number" min="0" max="3500" step="10" value="2300" /> rpm</span>
+            <span>轉速</span>
+            <span class="val-inline"><input class="num-in" id="inRpm" type="number" min="0" max="3500" step="10" value="2300" /> 轉/分</span>
           </div>
           <input id="rpm" type="range" min="0" max="3200" step="10" value="2300" />
         </div>
         <div class="slider-row">
           <div class="slider-head">
-            <span>轉軸時鐘（可打 12:30）</span>
+            <span>旋轉方向（時鐘：12 下旋，6 上旋）</span>
             <span class="val-inline"><input class="num-in" id="inTilt" type="text" value="12:00" title="可輸入時鐘格式如 12:30、6:15 或小數如 1.5" /></span>
           </div>
           <input id="tilt" type="range" min="0" max="12" step="0.25" value="12" />
         </div>
         <div class="slider-row">
           <div class="slider-head">
-            <span>陀螺角（效率）</span>
-            <span class="val-inline"><input class="num-in" id="inGyro" type="number" min="0" max="90" step="0.5" value="0.0" />° <b id="vGyro">(100%)</b></span>
+            <span>像子彈那樣轉的角度</span>
+            <span class="val-inline"><input class="num-in" id="inGyro" type="number" min="0" max="90" step="0.5" value="0.0" />°</span>
           </div>
           <input id="gyro" type="range" min="0" max="90" step="0.5" value="0" />
         </div>
-      </div>
+        <div class="only-flow gpu">
+          <button type="button" class="btn gold" id="localGpuBtn">用這組設定重算氣流</button>
+          <p class="note">由老師電腦的 RTX 5070 Ti 計算，約 20 秒。<span id="gpuConnBadge">連線中…</span></p>
+          <details>
+            <summary>連不上時：手動輸入網址</summary>
+            <input type="url" id="gpuServerUrl" aria-label="計算伺服器網址" placeholder="http://127.0.0.1:8765" />
+          </details>
+        </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">
-          <span id="moveCardTitle">📊 PitchLab 40 呎基準位移</span>
-          <span id="flightBadge" style="color: var(--muted); font-family: var(--font-mono);">0.40s</span>
+      <details class="card only-path">
+        <summary>投手與出手</summary>
+        <select id="hand" aria-label="左右投">
+          <option value="R">右投手</option>
+          <option value="L">左投手</option>
+        </select>
+        <select id="armSlotPreset">
+          <option value="65">高壓上肩（65°）</option>
+          <option value="40" selected>一般 3/4 側（40°）</option>
+          <option value="12">低 3/4 側（12°）</option>
+          <option value="0">側投（0°）</option>
+          <option value="-60">下勾（−60°）</option>
+        </select>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>手臂角度</span>
+            <span class="val-inline"><input class="num-in" id="inArmAngle" type="number" min="-65" max="80" step="1" value="40" />° · <b id="vArmAngle">高 1.80m</b></span>
+          </div>
+          <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
         </div>
-        <div style="font-size: 11px; color: var(--muted); margin-top: -4px;">軌跡物理：Sawicki (2003) 高速風洞解析模型｜3D 氣流：LBM-LES 數值計算</div>
-        <div class="pl-grid">
-          <div class="pl-cell"><span id="lblVB">垂直位移 (40ft)</span><b id="outVB">+0.0 cm</b></div>
-          <div class="pl-cell"><span id="lblHB">水平位移 (40ft)</span><b id="outHB">0.0 cm</b></div>
-          <div class="pl-cell gold"><span>有效轉速</span><b id="outActive">2300</b></div>
-          <div class="pl-cell"><span>3D CFD 阻力 CD</span><b id="outCD">--</b></div>
-          <div class="pl-cell"><span>3D CFD 側力 CY</span><b id="outCY">--</b></div>
-          <div class="pl-cell"><span>3D CFD 升力 CZ</span><b id="outCZ">--</b></div>
+        <select id="aimMode">
+          <option value="real" selected>自然的出手角度</option>
+          <option value="manual">自己調出手角度</option>
+          <option value="nospin">不轉時瞄準紅心（看旋轉讓它偏多少）</option>
+          <option value="target">自動瞄準紅心</option>
+        </select>
+        <div class="inline-2" id="manualAngleRow" style="display: none;">
+          <div class="slider-row">
+            <div class="slider-head"><span>上下角度</span><b id="vElev">-1.6°</b></div>
+            <input id="elev" type="range" min="-6" max="10" step="0.1" value="-1.6" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>左右角度</span><b id="vAzim">-1.9°</b></div>
+            <input id="azim" type="range" min="-5" max="5" step="0.1" value="-1.9" />
+          </div>
         </div>
-        <canvas id="moveCanvas" width="340" height="175"></canvas>
-        <div id="spinDescBox" class="gpu-note" style="background: #f4f8fc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color: var(--text); font-size: 12px; line-height: 1.55;"></div>
-      </div>
+        <div class="slider-head" style="padding-top: 2px;">
+          <span>出手角度（上下 / 左右）</span>
+          <b id="outReleaseAngle">-1.6° / -1.9°</b>
+        </div>
+        <select id="pitchlabSelect" aria-label="實測的球">
+          <option value="">和實測的球比較（PitchLab，右投）</option>
+        </select>
+      </details>
 
-      <div class="card">
-        <div class="card-title">
-          <span>⚡ RTX 5070 Ti 即時算力中心</span>
-          <span id="gpuConnBadge" style="font-size: 11px; color: var(--muted); font-family: var(--font-mono);">自動連線中…</span>
-        </div>
-        <p class="gpu-note">
-          支援 <b>多人排隊計算＋相同參數快取 0 秒秒回</b>，調好上方參數直接按下方按鈕即可即時重算 3D 氣流。即時重算用 300×176×176 細網格，通常約 20 秒；請看氣流的樣子，阻力數字約為真實棒球的兩倍。
-        </p>
-        <button type="button" class="btn gold" id="localGpuBtn">⚡ 送進 RTX 5070 Ti 排隊演算</button>
-        <details style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">
-          <summary style="cursor: pointer; user-select: none;">進階：手動指定算力網址</summary>
-          <input type="url" id="gpuServerUrl" placeholder="http://127.0.0.1:8765 或遠端網址" style="width: 100%; margin-top: 6px; background: #f7faff; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 11.5px;" />
-        </details>
-      </div>
+      <p class="note only-flow">氣流看樣子和偏的方向就好，不要讀力的大小。前一頁的影片是某一瞬間的煙，這五種球是一段時間的平均，所以比較平滑。</p>
     </aside>
 
     <main>
@@ -569,48 +570,24 @@
 
       <div class="hud-top">
         <div class="hud-pill-group mode-switch">
-          <button type="button" class="btn active" data-viewmode="cfd">🌪️ 3D 氣流風洞</button>
-          <button type="button" class="btn" data-viewmode="field">⚾ 3D 球場進壘軌跡</button>
+          <button type="button" class="btn active" data-viewmode="cfd">看氣流</button>
+          <button type="button" class="btn" data-viewmode="field">看球路</button>
         </div>
 
         <div class="hud-pill-group" id="camButtons">
-          <button type="button" class="btn" data-cam="oblique">3D 斜視</button>
-          <button type="button" class="btn" data-cam="side">側面（一壘側看）</button>
-          <button type="button" class="btn" data-cam="top">俯視</button>
-          <button type="button" class="btn" data-cam="pitcher">投手 / 尾流</button>
-          <button type="button" class="btn" data-cam="catcher">捕手 / 迎風</button>
+          <button type="button" class="btn" data-cam="oblique">斜看</button>
+          <button type="button" class="btn" data-cam="side">側面</button>
+          <button type="button" class="btn" data-cam="top">從上面</button>
+          <button type="button" class="btn" data-cam="pitcher">從投手</button>
+          <button type="button" class="btn" data-cam="catcher">從捕手</button>
         </div>
 
-        <div class="hud-pill-group" id="cfdLayerGroup">
-          <select id="sliceAngleMode" style="width: auto; padding: 4px 7px; font-size: 12px;" title="切面角度模式">
-            <option value="auto" selected>切面：自動跟隨視角</option>
-            <option value="0">鎖定 0°（垂直切面）</option>
-            <option value="30">鎖定 30°（斜切面）</option>
-            <option value="60">鎖定 60°（斜切面）</option>
-            <option value="90">鎖定 90°（水平俯視）</option>
-            <option value="120">鎖定 120°（斜切面）</option>
-            <option value="150">鎖定 150°（斜切面）</option>
-          </select>
-          <label class="chk"><input type="checkbox" id="chkStream" checked /> 切面流線</label>
-          <label class="chk"><input type="checkbox" id="chkSlice" checked /> 速度切面</label>
-          <label class="chk"><input type="checkbox" id="chkVortex" /> 渦旋雲</label>
-        </div>
-
-        <div class="hud-pill-group" id="speedControlGroup">
-          <select id="slowMoSelect" style="width: auto; padding: 4px 7px; font-size: 12px;" title="動畫播放倍率">
-            <option value="1">1× 真實速度</option>
-            <option value="0.2" selected>1/5× 慢動作</option>
-            <option value="0.05">1/20× 慢動作</option>
-            <option value="0.025">1/40× 超慢看縫線</option>
-            <option value="0">⏸ 暫停</option>
-          </select>
-          <button type="button" class="btn primary" id="replayPitchBtn" style="display: none; padding: 5px 10px; font-size: 12px;">▶ 重播</button>
-        </div>
+        <button type="button" class="btn primary only-path" id="replayPitchBtn">再投一次</button>
       </div>
 
       <div class="pitcher-pip" id="pitcherSpinPip">
         <div class="pitcher-pip-head">
-          <span>⚾ 投手視角旋轉</span>
+          <span>從投手看球怎麼轉</span>
           <span id="pipClockTag" style="color: var(--blue); font-family: var(--font-mono);">12:00</span>
         </div>
         <canvas id="pipCanvas" width="156" height="156"></canvas>
@@ -622,9 +599,9 @@
       </div>
 
       <div class="hud-bottom" style="gap: 8px; flex-wrap: wrap;">
-        <div class="sync-pill preset" id="cfdSyncPill">🔵 3D 流場：預先算好的球種</div>
+        <div class="sync-pill preset only-flow" id="cfdSyncPill">預先算好的氣流</div>
         <div class="status-chip" id="statusChip">
-          正在載入預先算好的 3D 氣流…
+          載入中…
         </div>
       </div>
     </main>
@@ -637,7 +614,7 @@
       const P = window.PitchPhysics;
       const DEG = Math.PI / 180;
 
-      // PitchLab 15 顆影片實測資料（與 apps/pitch-spin/pitchlab.js 同步）
+      // PitchLab 影片實測的 8 顆球（取自 apps/pitch-spin/pitchlab.js）
       const PITCHLAB_VIDEOS = [
         ['伸卡球', 92.8, 1299, 0.75, 38.7, 29.7, 14.2, 'two', 'sinker'],
         ['速球', 96.4, 1233, 0.5, 39.5, 27.1, 9.0, 'four', 'four_seam'],
@@ -662,7 +639,6 @@
         cfdPreset: 'four_seam',
         hand: 'R',
         grip: 'four',
-        usePitchLab: true,
         armAngleDeg: 40,
         aimMode: 'real',
         elevDeg: -1.6,
@@ -816,11 +792,9 @@
 
       const streamGroup = new THREE.Group();
       const flowDotGroup = new THREE.Group();
-      const vortexGroup = new THREE.Group();
-      vortexGroup.visible = false;
       const sliceGroup = new THREE.Group();
       const arrowGroup = new THREE.Group();
-      cfdRoot.add(streamGroup, flowDotGroup, vortexGroup, sliceGroup, arrowGroup);
+      cfdRoot.add(streamGroup, flowDotGroup, sliceGroup, arrowGroup);
       let planeRenderers = []; // 儲存 6 個軸向切面 { angleDeg, streamObj, sliceObj, tracks, dotMesh }
       let activePlaneIdx = 0;
 
@@ -913,38 +887,28 @@
       const flowKind = (snap) => (snap.source === 'precomputed' || snap.averagedSteps > 0 ? '一段時間的平均氣流' : '某一瞬間的氣流，會上下擺動');
       function selectBestPlane() {
         if (!planeRenderers.length) return;
-        const mode = $('sliceAngleMode').value;
         let bestIdx = 0;
-        if (mode !== 'auto') {
-          const want = Number(mode);
-          bestIdx = planeRenderers.findIndex((p) => p.angleDeg === want);
-          if (bestIdx < 0) bestIdx = 0;
-        } else {
-          // 計算攝影機在 YZ 平面的方向，挑選法向量最正對鏡頭的切面
-          const cy = camera.position.y - target.y;
-          const cz = camera.position.z - target.z;
-          const len = Math.hypot(cy, cz) || 1;
-          const ny = cy / len, nz = cz / len;
-          let bestDot = -1;
-          planeRenderers.forEach((p, idx) => {
-            const th = p.angleDeg * DEG;
-            // 切面法向量在 Three.js 為 (0, sin θ, cos θ)
-            const d = Math.abs(Math.sin(th) * ny + Math.cos(th) * nz);
-            if (d > bestDot) { bestDot = d; bestIdx = idx; }
-          });
-        }
+        // 計算攝影機在 YZ 平面的方向，挑選法向量最正對鏡頭的切面
+        const cy = camera.position.y - target.y;
+        const cz = camera.position.z - target.z;
+        const len = Math.hypot(cy, cz) || 1;
+        const ny = cy / len, nz = cz / len;
+        let bestDot = -1;
+        planeRenderers.forEach((p, idx) => {
+          const th = p.angleDeg * DEG;
+          // 切面法向量在 Three.js 為 (0, sin θ, cos θ)
+          const d = Math.abs(Math.sin(th) * ny + Math.cos(th) * nz);
+          if (d > bestDot) { bestDot = d; bestIdx = idx; }
+        });
         activePlaneIdx = bestIdx;
-        const showStream = $('chkStream').checked;
-        const showSlice = $('chkSlice').checked;
         planeRenderers.forEach((p, idx) => {
           const on = idx === bestIdx;
-          p.streamObj.visible = on && showStream;
-          p.dotMesh.visible = on && showStream;
-          p.sliceObj.visible = on && showSlice;
+          p.streamObj.visible = on;
+          p.dotMesh.visible = on;
+          p.sliceObj.visible = on;
         });
         if (state.viewMode === 'cfd' && state.snapshot) {
-          const deg = planeRenderers[bestIdx].angleDeg;
-          $('statusChip').innerHTML = `🌪️ <b>${state.snapshot.name || '3D GPU CFD'}</b>｜${flowKind(state.snapshot)}｜<b>${deg}° 切面</b>（轉動視角會換切面）`;
+          $('statusChip').textContent = `${(state.snapshot.name || '重算的氣流').replace(/ \((\d+) kph\)/, '（$1 km/h）')}｜${flowKind(state.snapshot)}`;
         }
       }
 
@@ -1025,13 +989,13 @@
 
       function setCfdSyncState(mode, extra) {
         const el = $('cfdSyncPill');
-        el.className = `sync-pill ${mode}`;
+        el.className = `sync-pill only-flow ${mode}`;
         if (mode === 'live') {
-          el.textContent = `🟢 3D 流場：5070 Ti 即時實算${extra ? '（' + extra + '）' : '（與參數同步）'}`;
+          el.textContent = '重算的氣流';
         } else if (mode === 'preset') {
-          el.textContent = `🔵 3D 流場：預先算好的球種${extra ? '（' + extra + '）' : ''}`;
+          el.textContent = '預先算好的氣流';
         } else {
-          el.textContent = '🟡 參數已改：3D 氣流尚未重算（軌跡與轉軸已即時更新）';
+          el.textContent = '設定改了，氣流還沒重算';
         }
       }
 
@@ -1063,17 +1027,13 @@
           arrowGroup.add(new THREE.ArrowHelper(mDir, new THREE.Vector3(0, 0, 0), 1.3 + mMag * 1.4, 0x0b8f7a, 0.36, 0.22));
         }
         if (state.viewMode === 'cfd') {
-          $('statusChip').innerHTML = `🎛️ <b>轉軸 ${clockText(state.tilt)} / 陀螺角 ${state.gyro.toFixed(0)}°</b>：球體旋轉軸與箭頭已即時同步（點左下角 <b>⚡ 送進 RTX 5070 Ti</b> 可重算新 3D 氣流）`;
+          $('statusChip').textContent = '球的旋轉已更新。氣流要按「用這組設定重算氣流」才會變。';
         }
       }
 
       function renderCfdSnapshot(snap) {
         if (!snap) return;
         state.snapshot = snap;
-        $('outCD').textContent = (snap.forces?.CD ?? 0).toFixed(3);
-        $('outCY').textContent = (snap.forces?.CY ?? 0).toFixed(3);
-        $('outCZ').textContent = (snap.forces?.CZ ?? 0).toFixed(3);
-        $('cfdBadge').textContent = `${snap.grid ? snap.grid.join('×') : '3D'}${snap.source === 'precomputed' ? '' : ' GPU'}`;
 
         clearGroup(arrowGroup);
         const wu = snap.omegaUnit || [0, 1, 0];
@@ -1172,23 +1132,6 @@
         }
 
         // 2. 柔霧 3D 渦旋尾流雲（淺色背景使用 NormalBlending）
-        clearGroup(vortexGroup);
-        const vc = (snap.vortexCloud || []).filter((pt) => pt[0] > 0.4);
-        if (vc.length) {
-          const pos = [], col = [];
-          for (const pt of vc) {
-            const p = toCfd(pt[0], pt[1], pt[2]);
-            pos.push(p.x, p.y, p.z);
-            const c = new THREE.Color().setHSL(0.58 - pt[3] * 0.45, 0.8, 0.45);
-            col.push(c.r, c.g, c.b);
-          }
-          const geom = new THREE.BufferGeometry();
-          geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          vortexGroup.add(new THREE.Points(geom, new THREE.PointsMaterial({
-            size: 0.42, map: glowTex, vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false
-          })));
-        }
 
         selectBestPlane();
       }
@@ -1210,7 +1153,7 @@
           release: rel,
           elevationDeg: state.elevDeg,
           azimuthDeg: state.azimDeg,
-          measureBasis: state.usePitchLab ? 'statcast40' : 'release',
+          measureBasis: state.measured ? 'statcast40' : 'release',
           aimMode: state.aimMode
         });
         state.pitchResult = r;
@@ -1256,13 +1199,11 @@
           }
         }
 
-        const move = state.usePitchLab ? r.breakCm : r.releaseMovementCm;
+        const move = state.measured ? r.breakCm : r.releaseMovementCm;
         const vb = move.z;
         const hb = -move.x; // 投手視角：+ = 三壘側
         $('outVB').textContent = `${vb >= 0 ? '+' : ''}${vb.toFixed(1)} cm`;
         $('outHB').textContent = `${hb >= 0 ? '+' : ''}${hb.toFixed(1)} cm`;
-        $('outActive').textContent = `${Math.round(state.rpm * eff)}`;
-        $('flightBadge').textContent = `${r.flightTime.toFixed(3)}s · ${r.plateSpeedKmh.toFixed(0)} kph`;
 
         // 更新 3D 球場軌跡（有旋轉 vs 無旋轉）
         clearGroup(trajGroup);
@@ -1339,11 +1280,11 @@
         if (state.viewMode === 'field') {
           const call = P.zoneCall(r);
           const callBadge = call === 'strike'
-            ? '<b style="color:#0b8f7a">✅ 好球 (Strike)</b>'
+            ? '<b style="color:#0b8f7a">好球</b>'
             : call === 'ground'
-              ? `<b style="color:#d9383a">💥 提前落地（本壘前 ${r.ground.toPlate.toFixed(2)} m，球速慢請提高仰角或切控球模式）</b>`
-              : '<b style="color:#c97a16">⚪ 壞球 (Ball)</b>';
-          $('statusChip').innerHTML = `⚾ <b>3D 球場進壘軌跡</b>｜判定：${callBadge}｜青線＝旋轉球，灰線＝無旋轉對照`;
+              ? `<b style="color:#d9383a">還沒到本壘就落地了</b>`
+              : '<b style="color:#c97a16">壞球</b>';
+          $('statusChip').innerHTML = `這一球：${callBadge}`;
         }
 
         // 繪製 2D PitchLab 40 呎位移圖（淺色乾淨白底）
@@ -1365,27 +1306,21 @@
         ctx.fillStyle = '#5b718a';
         ctx.font = '11px sans-serif';
         const isR = state.hand === 'R';
-        ctx.fillText(`← 一壘側(${isR ? '手套' : '手臂'})`, 6, h - 6);
-        ctx.fillText(`三壘側(${isR ? '手臂' : '手套'}) →`, w - 92, h - 6);
+        ctx.fillText(`← 一壘側`, 6, h - 6);
+        ctx.fillText(`三壘側 →`, w - 92, h - 6);
         ctx.fillText('↑ 掉得少', cx + 4, 14);
 
         // 即時白話旋轉物理描述
-        const activeRpm = Math.round(state.rpm * eff);
-        const effPct = Math.round(eff * 100);
-        const gyroPct = Math.round(Math.sin(state.gyro * DEG) * 100);
-        const vDesc = vb > 3 ? `向上托起、比不轉的球少掉 <b>${vb.toFixed(1)} cm</b>（後旋主導）`
-          : vb < -3 ? `加速往下墜、多掉 <b>${Math.abs(vb).toFixed(1)} cm</b>（前旋主導）`
-            : `上下位移很小（${vb >= 0 ? '+' : ''}${vb.toFixed(1)} cm）`;
-        const hSide = hb > 1.5 ? `往三壘側（${isR ? '手臂側' : '手套側'}）跑 <b>${hb.toFixed(1)} cm</b>`
-          : hb < -1.5 ? `往一壘側（${isR ? '手套側' : '手臂側'}）跑 <b>${Math.abs(hb).toFixed(1)} cm</b>`
-            : '左右幾乎無偏移';
-        const gyroNote = state.gyro >= 45
-          ? `陀螺角達 <b>${state.gyro.toFixed(0)}°</b>，約 ${gyroPct}% 是不推球的子彈螺旋旋，僅 <b>${activeRpm} rpm</b>（${effPct}%）產生馬格努斯力。`
-          : `有效轉速 <b>${activeRpm} rpm</b>（效率 ${effPct}%），大部分旋轉都轉成推球偏移的馬格努斯力。`;
-        const basisText = state.usePitchLab ? '最後 40 呎' : '出手到本壘全程';
-        $('spinDescBox').innerHTML = `💡 <b>${isR ? '右投' : '左投'} · 轉軸 ${clockText(state.tilt)}</b>：${gyroNote}<br>球路在${basisText}會${vDesc}，水平${hSide}。`;
+        const vDesc = vb > 3 ? `少掉 <b>${vb.toFixed(0)} 公分</b>`
+          : vb < -3 ? `多掉 <b>${Math.abs(vb).toFixed(0)} 公分</b>`
+            : '上下差不多';
+        const hSide = hb > 1.5 ? `往三壘側偏 <b>${hb.toFixed(0)} 公分</b>`
+          : hb < -1.5 ? `往一壘側偏 <b>${Math.abs(hb).toFixed(0)} 公分</b>`
+            : '左右幾乎不偏';
+        const basisText = state.measured ? '最後 12 公尺' : '出手到本壘';
+        $('spinDescBox').innerHTML = `和不轉的球比，${basisText}這一段${vDesc}，${hSide}。`;
 
-        if (state.usePitchLab && state.measured) {
+        if (state.measured) {
           const mx = cx + state.measured.h * sx, my = cy - state.measured.v * sy;
           ctx.strokeStyle = '#d97706';
           ctx.lineWidth = 2.2;
@@ -1404,7 +1339,6 @@
       async function loadCfdPreset(id, syncControls = true) {
         state.cfdPreset = id;
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.toggle('active', b.dataset.cfd === id));
-        $('cfdBadge').textContent = 'LOADING...';
         try {
           const res = await fetch(`cfd-presets/${id}.json`, { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1415,14 +1349,13 @@
             state.tilt = snap.params.tilt;
             state.gyro = snap.params.gyro;
             state.grip = snap.params.grip;
-            state.measured = null;
+            state.measured = null; plSel.value = '';
             syncInputsFromState();
             updatePitchSimulation();
           }
           renderCfdSnapshot(snap);
           setCfdSyncState(syncControls ? 'preset' : 'stale', syncControls ? (snap.params?.name || id) : '');
         } catch (err) {
-          $('cfdBadge').textContent = 'ERR';
           $('statusChip').textContent = `⚠️ 讀取預計算流場失敗：${err.message}`;
         }
       }
@@ -1451,8 +1384,6 @@
         $('inRpm').value = Math.round(state.rpm);
         $('inTilt').value = clockText(state.tilt);
         $('inGyro').value = state.gyro.toFixed(1);
-        const eff = Math.round(Math.cos(state.gyro * DEG) * 100);
-        $('vGyro').textContent = `(${eff}%)`;
       }
 
       // ===== 事件綁定 =====
@@ -1463,21 +1394,8 @@
         });
       });
 
-      $('chkPitchLab').addEventListener('change', (e) => {
-        state.usePitchLab = e.target.checked;
-        plSel.style.display = state.usePitchLab ? '' : 'none';
-        if (!state.usePitchLab) {
-          plSel.value = '';
-          state.measured = null;
-        }
-        $('moveCardTitle').textContent = state.usePitchLab ? '📊 PitchLab 40 呎基準位移' : '📊 物理全程位移（出手 → 本壘）';
-        $('lblVB').textContent = state.usePitchLab ? '垂直位移 (40ft)' : '垂直位移 (全程)';
-        $('lblHB').textContent = state.usePitchLab ? '水平位移 (40ft)' : '水平位移 (全程)';
-        updatePitchSimulation();
-      });
-
       plSel.addEventListener('change', () => {
-        if (plSel.value === '') return;
+        if (plSel.value === '') { state.measured = null; updatePitchSimulation(); return; }
         const v = PITCHLAB_VIDEOS[Number(plSel.value)];
         state.speedKph = v[1];
         state.rpm = v[2];
@@ -1547,7 +1465,7 @@
         if (tl !== null) state.tilt = tl;
         const gy = Number($('inGyro').value);
         if (Number.isFinite(gy) && gy >= 0 && gy <= 90) state.gyro = gy;
-        state.measured = null;
+        state.measured = null; plSel.value = '';
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         if (reformatInputs) {
           syncInputsFromState();
@@ -1556,7 +1474,6 @@
           $('rpm').value = Math.max(0, Math.min(3200, state.rpm));
           $('tilt').value = state.tilt;
           $('gyro').value = state.gyro;
-          $('vGyro').textContent = `(${Math.round(Math.cos(state.gyro * DEG) * 100)}%)`;
         }
         syncWindTunnelSpinVisual();
         setCfdSyncState('stale');
@@ -1584,7 +1501,7 @@
         state.rpm = Number($('rpm').value);
         state.tilt = Number($('tilt').value);
         state.gyro = Number($('gyro').value);
-        state.measured = null;
+        state.measured = null; plSel.value = '';
         document.querySelectorAll('[data-cfd]').forEach((b) => b.classList.remove('active'));
         syncInputsFromState();
         syncWindTunnelSpinVisual();
@@ -1597,33 +1514,15 @@
         document.querySelectorAll('[data-viewmode]').forEach((x) => x.classList.toggle('active', x === b));
         cfdRoot.visible = state.viewMode === 'cfd';
         fieldRoot.visible = state.viewMode === 'field';
-        $('cfdLayerGroup').style.display = state.viewMode === 'cfd' ? 'flex' : 'none';
-        $('replayPitchBtn').style.display = state.viewMode === 'field' ? 'inline-flex' : 'none';
+        document.body.dataset.mode = state.viewMode;
         $('pitcherSpinPip').style.display = state.viewMode === 'field' ? 'flex' : 'none';
-        // 切進風洞預設自動用 1/40× 方便看縫線轉動；切進球場預設用 1/5× 看弧線與轉動
-        if (state.viewMode === 'cfd' && state.timeScale > 0.1) {
-          state.timeScale = 0.025;
-          $('slowMoSelect').value = '0.025';
-        } else if (state.viewMode === 'field' && state.timeScale === 0.025) {
-          state.timeScale = 0.2;
-          $('slowMoSelect').value = '0.2';
-        }
+        // 看氣流時放慢 40 倍，看得到縫線轉動；看球路時放慢 5 倍
+        state.timeScale = state.viewMode === 'cfd' ? 0.025 : 0.2;
         setCameraPreset(state.viewMode === 'cfd' ? 'side' : 'oblique');
-        if (state.viewMode === 'field') {
-          $('statusChip').innerHTML = '⚾ <b>3D 球場進壘軌跡</b>：青線＝有旋轉真實球路，灰線＝無旋轉對照，金框＝本壘好球帶';
-        } else if (state.snapshot) {
-          $('statusChip').innerHTML = `🌪️ <b>${state.snapshot.name || '3D GPU CFD'}</b>｜黃箭頭＝旋轉軸，青箭頭＝馬格努斯力`;
-        }
+        if (state.viewMode === 'field') updatePitchSimulation();
       }));
 
       document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
-      $('sliceAngleMode').addEventListener('change', () => selectBestPlane());
-      $('chkStream').addEventListener('change', () => selectBestPlane());
-      $('chkVortex').addEventListener('change', (e) => { vortexGroup.visible = e.target.checked; });
-      $('chkSlice').addEventListener('change', () => selectBestPlane());
-      $('slowMoSelect').addEventListener('change', () => {
-        state.timeScale = Number($('slowMoSelect').value);
-      });
       $('replayPitchBtn').addEventListener('click', () => { state.pitchAnimT = 0; });
       $('fsBtn').addEventListener('click', () => {
         if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1648,17 +1547,17 @@
           if (u && /^https:\/\//i.test(u)) {
             $('gpuServerUrl').value = u;
             try { localStorage.setItem(GPU_URL_KEY, u); } catch {}
-            $('gpuConnBadge').textContent = '🟢 已自動連線';
+            $('gpuConnBadge').textContent = '已連線。';
             $('gpuConnBadge').style.color = '#0b8f7a';
             return u;
           }
         } catch {}
-        $('gpuConnBadge').textContent = '⚪ 本機／離線';
+        $('gpuConnBadge').textContent = '目前沒連上。';
         return '';
       }
       if (!qGpu) { fetchLatestGpuUrl(); }
       else {
-        $('gpuConnBadge').textContent = '🟢 自訂網址';
+        $('gpuConnBadge').textContent = '已連線。';
         $('gpuConnBadge').style.color = '#0b8f7a';
       }
 
@@ -1673,7 +1572,7 @@
         const btn = $('localGpuBtn');
         clearInterval(activePollTimer);
         btn.disabled = true;
-        btn.textContent = '⏳ 排隊送出中…';
+        btn.textContent = '送出中…';
         const reqBody = JSON.stringify({
           speedKph: state.speedKph,
           rpm: state.rpm,
@@ -1698,7 +1597,7 @@
             startData = await postStart(baseUrl);
           } catch (firstErr) {
             // 若舊隧道網址失效，自動向 GAS 拿最新網址重試；仍連不上則嘗試本機 127.0.0.1 備援
-            btn.textContent = '🔄 自動更新最新 5070 Ti 網址…';
+            btn.textContent = '連線中…';
             const fresh = await fetchLatestGpuUrl();
             if (fresh && fresh !== baseUrl) {
               baseUrl = fresh;
@@ -1713,12 +1612,11 @@
           }
 
           if (startData.cached && startData.snapshot) {
-            startData.snapshot.name = `5070 Ti 快取秒回 (${state.speedKph} kph)`;
+            startData.snapshot.name = `重算完成（${state.speedKph} km/h）`;
             renderCfdSnapshot(startData.snapshot);
             setCfdSyncState('live', '快取秒回 · 與參數同步');
-            $('cfdBadge').textContent = '⚡ 快取 0s';
             btn.disabled = false;
-            btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+            btn.textContent = '用這組設定重算氣流';
             return;
           }
 
@@ -1730,43 +1628,41 @@
               if (!job.ok) throw new Error(job.error || '任務查詢失敗');
               if (job.status === 'queued') {
                 const eta = job.queuePosition * 20;
-                btn.textContent = `⏳ 排隊第 ${job.queuePosition} 位（約 ${eta}s）`;
-                $('cfdBadge').textContent = `排隊 #${job.queuePosition}`;
-                $('statusChip').innerHTML = `⏳ 已加入 <b>${job.gpu || 'RTX 5070 Ti'}</b> 排隊佇列：前面還有 <b>${job.queuePosition}</b> 筆（預計約 ${eta} 秒）`;
+                btn.textContent = `排隊第 ${job.queuePosition} 位`;
+                $('statusChip').innerHTML = `排隊中，前面還有 <b>${job.queuePosition}</b> 個，約 ${eta} 秒`;
               } else if (job.status === 'running') {
-                btn.textContent = `🔥 5070 Ti 演算中 ${job.step}/${job.totalSteps}`;
-                $('cfdBadge').textContent = `${job.step}/${job.totalSteps} (${job.mlups} MLUPS)`;
+                btn.textContent = `計算中 ${job.step}/${job.totalSteps}`;
                 if (job.snapshot && job.snapshot.step !== lastStep) {
                   lastStep = job.snapshot.step;
-                  job.snapshot.name = `5070 Ti 即時演算 (${state.speedKph} kph)`;
+                  job.snapshot.name = `重算中（${state.speedKph} km/h）`;
                   renderCfdSnapshot(job.snapshot);
                 }
               } else if (job.status === 'done') {
                 clearInterval(activePollTimer);
                 if (job.snapshot) {
-                  job.snapshot.name = `5070 Ti 實算完成 (${state.speedKph} kph)`;
+                  job.snapshot.name = `重算完成（${state.speedKph} km/h）`;
                   renderCfdSnapshot(job.snapshot);
                   setCfdSyncState('live', `${job.elapsedSec}s · 與參數同步`);
                 }
-                $('cfdBadge').textContent = `✅ ${job.elapsedSec}s`;
                 btn.disabled = false;
-                btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+                btn.textContent = '用這組設定重算氣流';
               } else {
                 clearInterval(activePollTimer);
                 btn.disabled = false;
-                btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
-                $('statusChip').textContent = `⚠️ 演算中斷：${job.error || job.status}`;
+                btn.textContent = '用這組設定重算氣流';
+                $('statusChip').textContent = `計算中斷：${job.error || job.status}`;
               }
             } catch (err) {
               clearInterval(activePollTimer);
               btn.disabled = false;
-              btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
+              btn.textContent = '用這組設定重算氣流';
             }
           }, 1000);
         } catch (err) {
           btn.disabled = false;
-          btn.textContent = '⚡ 送進 RTX 5070 Ti 排隊演算';
-          $('statusChip').innerHTML = `⚠️ 無法連線 GPU 伺服器（<code>${baseUrl}</code>）：${err.message}`;
+          btn.textContent = '用這組設定重算氣流';
+          $('statusChip').textContent = '連不上老師電腦的 5070 Ti。上面五種球不受影響，可以照常看。';
+          console.warn('GPU server', baseUrl, err);
         }
       });
 
@@ -1846,7 +1742,6 @@
 
       // 初始化（預設進入 3D 風洞，慢動作倍率設為 1/40× 方便看縫線旋轉）
       state.timeScale = 0.025;
-      $('slowMoSelect').value = '0.025';
       syncInputsFromState();
       updatePitchSimulation();
       loadCfdPreset('four_seam', true);

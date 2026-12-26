@@ -22,14 +22,14 @@ python baseball_lbm_gpu.py --steps 400
 
 ## 網頁用的伺服器
 
-`web_ui.py` 接收[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)「送進 RTX 5070 Ti」的要求，用 Docker 執行。從網頁送來的要求一律算 300×176×176、8000 步，約 20 秒。最後的氣流畫面和力都是第 2800 步之後的平均：平均得太短，滑球的側向力連方向都可能相反。
+`web_ui.py` 接收[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)「用這組設定重算氣流」的要求，用 Docker 執行。從網頁送來的要求一律算 300×176×176、8000 步，約 20 秒。最後的氣流畫面和力都是第 2800 步之後的平均：平均得太短，滑球的側向力連方向都可能相反。
 
 ### 重新開機後怎麼啟動
 
 1. 打開 Docker Desktop，等到顯示 Engine running。
 2. 雙擊 `start_docker_5070ti.bat`。伺服器和 Cloudflare 通道會一起啟動。
 3. 等約 30 秒，讓新的通道網址自動登記。
-4. 打開[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)，看到「🟢 已自動連線」後按「送進 RTX 5070 Ti」。啟動後的第一次約 30 秒，之後約 20 秒。
+4. 打開[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)，打開「自己調」，看到「已連線」後按「用這組設定重算氣流」。啟動後的第一次約 30 秒，之後約 20 秒。
 
 上次如果沒有用 `stop_docker_5070ti.bat` 關閉，做完第 1 步，兩個服務通常會自己恢復；再做第 2 步也沒關係。
 

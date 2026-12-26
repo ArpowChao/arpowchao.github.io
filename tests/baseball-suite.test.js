@@ -73,3 +73,10 @@ test('the GPU server averages the flow and the page says which kind it shows', (
   assert.match(server, /fast\.mean_velocity_field\(\) if step == steps/);
   assert.match(read('baseball-lab/lab.html'), /snap\.averagedSteps > 0/);
 });
+
+test('the 3D lab keeps airflow and ball path apart and has a control for every id it uses', () => {
+  const html = read('baseball-lab/lab.html');
+  assert.match(html, /<body data-mode="cfd">/);
+  assert.match(html, /body\[data-mode="cfd"\] \.only-path, body\[data-mode="field"\] \.only-flow \{ display: none/);
+  for (const [, id] of html.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
+});
