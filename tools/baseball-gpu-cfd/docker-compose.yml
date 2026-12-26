@@ -1,0 +1,30 @@
+services:
+  cfd-gpu:
+    build: .
+    container_name: baseball-5070ti-cfd
+    ports:
+      - "10604:8765"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8765
+      - NO_BROWSER=1
+      - CLOUDFLARED_METRICS_URL=http://cloudflared:2000/quicktunnel
+    env_file:
+      - path: .env
+        required: false
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: baseball-5070ti-tunnel
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://cfd-gpu:8765
+    depends_on:
+      - cfd-gpu
+    restart: unless-stopped

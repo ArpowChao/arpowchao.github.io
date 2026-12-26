@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RTX 5070 Ti 3D 棒球 CFD 互動實驗室</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #070d14;
+      --panel: #0d1826;
+      --border: #1e354d;
+      --cyan: #2ee6c5;
+      --gold: #ffd166;
+      --text: #eef6fc;
+      --muted: #8aa4bf;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', 'Noto Sans TC', sans-serif;
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      overflow: hidden;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 18px; font-weight: 800; color: var(--cyan); }
+    .gpu-badge {
+      font-size: 12px;
+      color: var(--gold);
+      background: rgba(255, 209, 102, 0.12);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: ui-monospace, monospace;
+    }
+    .card {
+      background: rgba(6, 12, 20, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .card h2 { font-size: 13px; color: var(--muted); letter-spacing: 0.06em; }
+    .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .preset-btn, .btn {
+      border: 1px solid var(--border);
+      background: #132538;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .preset-btn:hover, .btn:hover { border-color: var(--cyan); background: #19314a; }
+    .btn.primary {
+      background: linear-gradient(180deg, #2ee6c5, #18b99d);
+      color: #031915;
+      border-color: #77f8e1;
+      font-size: 14px;
+      padding: 10px;
+    }
+    .btn.danger { border-color: #ff6b6b; color: #ff9c9c; }
+    .row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .row b { color: var(--cyan); font-family: ui-monospace, monospace; }
+    input[type="range"], select {
+      width: 100%;
+      accent-color: var(--cyan);
+      background: #08121d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .metric {
+      background: #08111b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+    }
+    .metric span { display: block; font-size: 11px; color: var(--muted); }
+    .metric b { font-size: 16px; font-family: ui-monospace, monospace; color: var(--cyan); }
+    .progress-bar {
+      height: 8px;
+      background: #08121d;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2ee6c5, #ffd166);
+      transition: width 0.2s;
+    }
+    main {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #viewport { width: 100%; height: 100%; cursor: grab; }
+    #viewport:active { cursor: grabbing; }
+    .hud-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hud-group {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      background: rgba(9, 18, 29, 0.85);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      border-radius: 10px;
+      backdrop-filter: blur(6px);
+    }
+    .status-banner {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(9, 18, 29, 0.88);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; padding: 0 6px; }
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>⚡ 3D 棒球 GPU CFD 實驗室</h1>
+    <div class="gpu-badge" id="gpuBadge">連線本機 RTX 5070 Ti 中...</div>
+
+    <div class="card">
+      <h2>快速球種預設</h2>
+      <div class="presets">
+        <button class="preset-btn" data-preset="ff">四縫線速球 150</button>
+        <button class="preset-btn" data-preset="sinker">PitchLab 伸卡 92.8</button>
+        <button class="preset-btn" data-preset="curve">大曲球 128</button>
+        <button class="preset-btn" data-preset="smooth">光滑球對照</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>投球與網格參數</h2>
+      <div>
+        <div class="row"><span>球速 (km/h)</span><b id="vSpeed">150.0</b></div>
+        <input id="speed" type="range" min="65" max="170" step="0.5" value="150" />
+      </div>
+      <div>
+        <div class="row"><span>轉速 (rpm)</span><b id="vRpm">2300</b></div>
+        <input id="rpm" type="range" min="0" max="3200" step="20" value="2300" />
+      </div>
+      <div>
+        <div class="row"><span>轉軸時鐘 (12=後旋, 3=側旋)</span><b id="vTilt">12.00</b></div>
+        <input id="tilt" type="range" min="0" max="12" step="0.25" value="12" />
+      </div>
+      <div>
+        <div class="row"><span>陀螺角 (度)</span><b id="vGyro">0.0°</b></div>
+        <input id="gyro" type="range" min="0" max="90" step="1" value="0" />
+      </div>
+      <div class="row">
+        <span>縫線握法</span>
+        <select id="grip" style="width: 140px;">
+          <option value="four">四縫線</option>
+          <option value="two">二縫線</option>
+          <option value="smooth">光滑球（無縫線）</option>
+        </select>
+      </div>
+      <div class="row">
+        <span>3D 網格解析度</span>
+        <select id="gridRes" style="width: 155px;">
+          <option value="144,72,72">144×72×72（極速 ~10s）</option>
+          <option value="192,96,96" selected>192×96×96（標準 ~35s）</option>
+          <option value="256,128,128">256×128×128（高解析 ~95s）</option>
+        </select>
+      </div>
+      <div>
+        <div class="row"><span>演化步數</span><b id="vSteps">1800</b></div>
+        <input id="steps" type="range" min="800" max="3600" step="200" value="1800" />
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 4px;">
+        <button class="btn primary" id="startBtn">🚀 啟動 5070 Ti 演算</button>
+        <button class="btn danger" id="stopBtn">⏹</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>即時 GPU 受力係數</h2>
+      <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+      <div class="row"><span id="stepText">待機中</span><b id="mlupsText">0 MLUPS</b></div>
+      <div class="metrics">
+        <div class="metric"><span>阻力 CD</span><b id="mCD">0.000</b></div>
+        <div class="metric"><span>側力 CY</span><b id="mCY">0.000</b></div>
+        <div class="metric"><span>升力 CZ</span><b id="mCZ">0.000</b></div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="viewport"></div>
+    <div class="hud-top">
+      <div class="hud-group">
+        <button class="btn" data-cam="oblique">3D 斜視</button>
+        <button class="btn" data-cam="side">側面（看上下偏折）</button>
+        <button class="btn" data-cam="top">俯視（看左右偏折）</button>
+        <button class="btn" data-cam="rear">尾流後視</button>
+      </div>
+      <div class="hud-group">
+        <label class="chk"><input type="checkbox" id="chkStream" checked /> 3D 流線</label>
+        <label class="chk"><input type="checkbox" id="chkVortex" checked /> 3D 渦旋雲</label>
+        <label class="chk"><input type="checkbox" id="chkSlice" checked /> 速度切面</label>
+      </div>
+    </div>
+    <div class="status-banner" id="statusBanner">
+      滑鼠左鍵拖曳旋轉 3D 視角 · 滾輪縮放 · 點左側「🚀 啟動 5070 Ti 演算」邊算邊看真實 3D 流場
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const PRESETS = {
+        ff: { speed: 150, rpm: 2300, tilt: 12, gyro: 0, grip: 'four' },
+        sinker: { speed: 92.8, rpm: 1299, tilt: 0.75, gyro: 38.7, grip: 'two' },
+        curve: { speed: 128, rpm: 2550, tilt: 6.5, gyro: 25, grip: 'four' },
+        smooth: { speed: 150, rpm: 2300, tilt: 12, gyro: 0, grip: 'smooth' }
+      };
+
+      // ===== Three.js 3D 場景 =====
+      const host = $('viewport');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060c13);
+
+      const camera = new THREE.PerspectiveCamera(44, host.clientWidth / host.clientHeight, 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(host.clientWidth, host.clientHeight);
+      host.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(6, 10, 8);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x2ee6c5, 0.6);
+      rimLight.position.set(-8, -4, -6);
+      scene.add(rimLight);
+
+      // 輔助參考格線（位於底部）
+      const grid = new THREE.GridHelper(20, 20, 0x1e354d, 0x102030);
+      grid.position.set(3, -3.5, 0);
+      scene.add(grid);
+
+      // 座標轉換：LBM (x來流, y側面, z朝上) -> Three.js (x向右, y朝上, z朝前)
+      const toT = (x, y, z) => new THREE.Vector3(x, z, y);
+
+      // 棒球本體＋立體縫線群組
+      const ballGroup = new THREE.Group();
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 40, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.55, metalness: 0.05 })
+      );
+      ballGroup.add(sphereMesh);
+
+      function buildSeamLine(grip) {
+        const pts = [];
+        for (let i = 0; i <= 240; i++) {
+          const t = (2 * Math.PI * i) / 240;
+          const c = Math.cos(t), s = Math.sin(t);
+          const z2 = Math.max(0, 1 - Math.abs(c) ** 6 - Math.abs(s) ** 6);
+          let sx = Math.sign(c) * Math.abs(c) ** 3;
+          let sy = Math.sign(s) * Math.abs(s) ** 3;
+          let sz = Math.sign(Math.sin(2 * t)) * Math.sqrt(z2);
+          if (grip === 'two') [sx, sy, sz] = [sz, sx, sy];
+          pts.push(toT(sx * 1.015, sy * 1.015, sz * 1.015));
+        }
+        return new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: 0xd9383a, linewidth: 2 })
+        );
+      }
+      let seamMesh = buildSeamLine('four');
+      ballGroup.add(seamMesh);
+      scene.add(ballGroup);
+
+      // 動態 3D 流場群組
+      const streamGroup = new THREE.Group();
+      const vortexGroup = new THREE.Group();
+      const sliceGroup = new THREE.Group();
+      const arrowGroup = new THREE.Group();
+      scene.add(streamGroup, vortexGroup, sliceGroup, arrowGroup);
+
+      // 簡易軌道攝影機控制
+      const target = new THREE.Vector3(2.2, 0, 0);
+      const sph = new THREE.Spherical(13.5, Math.PI * 0.42, 0.55);
+      function updateCam() {
+        camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(sph));
+        camera.lookAt(target);
+      }
+      updateCam();
+
+      let drag = null;
+      renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
+      window.addEventListener('pointerup', () => { drag = null; });
+      window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        sph.theta -= (e.clientX - drag.x) * 0.007;
+        sph.phi = Math.max(0.08, Math.min(Math.PI - 0.08, sph.phi - (e.clientY - drag.y) * 0.007));
+        drag = { x: e.clientX, y: e.clientY };
+        updateCam();
+      });
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        sph.radius = Math.max(4, Math.min(35, sph.radius * (e.deltaY > 0 ? 1.08 : 0.92)));
+        updateCam();
+      }, { passive: false });
+
+      document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.cam;
+        if (k === 'oblique') { sph.theta = 0.55; sph.phi = Math.PI * 0.42; sph.radius = 13.5; }
+        else if (k === 'side') { sph.theta = 0; sph.phi = Math.PI * 0.5; sph.radius = 14; }
+        else if (k === 'top') { sph.theta = 0; sph.phi = 0.09; sph.radius = 15; }
+        else if (k === 'rear') { sph.theta = Math.PI * 0.5; sph.phi = Math.PI * 0.46; sph.radius = 12; }
+        updateCam();
+      }));
+
+      // 速度映射色盤（藍 -> 青 -> 綠 -> 黃 -> 紅）
+      function speedColor(v) {
+        const t = Math.max(0, Math.min(1, v / 1.45));
+        const c = new THREE.Color();
+        c.setHSL(0.62 - t * 0.62, 0.95, 0.54);
+        return c;
+      }
+
+      function clearGroup(g) {
+        while (g.children.length) {
+          const obj = g.children.pop();
+          obj.geometry?.dispose();
+          if (obj.material) {
+            obj.material.map?.dispose();
+            obj.material.dispose();
+          }
+        }
+      }
+
+      let omegaVecThree = new THREE.Vector3(0, 0, 1);
+      function renderSnapshot(snap) {
+        if (!snap) return;
+        // 更新縫線樣式
+        ballGroup.remove(seamMesh);
+        seamMesh.geometry.dispose();
+        seamMesh = buildSeamLine(snap.grip);
+        seamMesh.visible = snap.grip !== 'smooth';
+        ballGroup.add(seamMesh);
+
+        // 更新旋轉軸與受力向量箭頭
+        clearGroup(arrowGroup);
+        const wu = snap.omegaUnit || [0, 1, 0];
+        omegaVecThree = toT(wu[0], wu[1], wu[2]).normalize();
+        arrowGroup.add(new THREE.ArrowHelper(omegaVecThree, new THREE.Vector3(0, 0, 0), 2.2, 0xffd166, 0.35, 0.2));
+
+        const f = snap.forces || { CD: 0, CY: 0, CZ: 0 };
+        const liftVec = toT(0, f.CY, f.CZ);
+        if (liftVec.length() > 0.02) {
+          arrowGroup.add(new THREE.ArrowHelper(liftVec.clone().normalize(), new THREE.Vector3(0, 0, 0), 1.3 + Math.min(2.5, liftVec.length() * 3), 0x2ee6c5, 0.38, 0.22));
+        }
+
+        // 1. 3D 流線
+        clearGroup(streamGroup);
+        for (const line of snap.streamlines || []) {
+          const positions = [];
+          const colors = [];
+          for (let i = 0; i < line.pts.length; i++) {
+            const p = toT(line.pts[i][0], line.pts[i][1], line.pts[i][2]);
+            positions.push(p.x, p.y, p.z);
+            const col = speedColor(line.sp[i]);
+            colors.push(col.r, col.g, col.b);
+          }
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+          streamGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.88 })));
+        }
+
+        // 2. 3D 渦旋核心點雲
+        clearGroup(vortexGroup);
+        const vc = snap.vortexCloud || [];
+        if (vc.length) {
+          const pos = [], col = [];
+          for (const pt of vc) {
+            const p = toT(pt[0], pt[1], pt[2]);
+            pos.push(p.x, p.y, p.z);
+            const c = new THREE.Color().setHSL(0.08 - pt[3] * 0.08, 1.0, 0.52 + pt[3] * 0.2);
+            col.push(c.r, c.g, c.b);
+          }
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          vortexGroup.add(new THREE.Points(geom, new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.55 })));
+        }
+
+        // 3. 中央 XZ 速度場透明切面
+        clearGroup(sliceGroup);
+        if (snap.sliceXZ) {
+          const vals = snap.sliceXZ.values;
+          const w = vals.length, h = vals[0].length;
+          const cvs = document.createElement('canvas');
+          cvs.width = w; cvs.height = h;
+          const ctx = cvs.getContext('2d');
+          const img = ctx.createImageData(w, h);
+          for (let ix = 0; ix < w; ix++) {
+            for (let iz = 0; iz < h; iz++) {
+              const v = vals[ix][iz];
+              const idx = ((h - 1 - iz) * w + ix) * 4;
+              if (v < 0) {
+                img.data[idx + 3] = 0;
+              } else {
+                const c = speedColor(v);
+                img.data[idx] = Math.round(c.r * 255);
+                img.data[idx + 1] = Math.round(c.g * 255);
+                img.data[idx + 2] = Math.round(c.b * 255);
+                img.data[idx + 3] = 95;
+              }
+            }
+          }
+          ctx.putImageData(img, 0, 0);
+          const tex = new THREE.CanvasTexture(cvs);
+          const xr = snap.sliceXZ.xRange, zr = snap.sliceXZ.zRange;
+          const plane = new THREE.Mesh(
+            new THREE.PlaneGeometry(xr[1] - xr[0], zr[1] - zr[0]),
+            new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+          );
+          plane.position.set((xr[0] + xr[1]) / 2, (zr[0] + zr[1]) / 2, 0);
+          sliceGroup.add(plane);
+        }
+      }
+
+      // 圖層開關
+      $('chkStream').addEventListener('change', (e) => { streamGroup.visible = e.target.checked; });
+      $('chkVortex').addEventListener('change', (e) => { vortexGroup.visible = e.target.checked; });
+      $('chkSlice').addEventListener('change', (e) => { sliceGroup.visible = e.target.checked; });
+
+      // 控制項連動
+      const bindRange = (id, outId, fmt) => {
+        const el = $(id), out = $(outId);
+        const upd = () => { out.textContent = fmt(Number(el.value)); };
+        el.addEventListener('input', upd);
+        upd();
+      };
+      bindRange('speed', 'vSpeed', (v) => v.toFixed(1));
+      bindRange('rpm', 'vRpm', (v) => Math.round(v));
+      bindRange('tilt', 'vTilt', (v) => v.toFixed(2));
+      bindRange('gyro', 'vGyro', (v) => `${v.toFixed(0)}°`);
+      bindRange('steps', 'vSteps', (v) => Math.round(v));
+
+      document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+        const p = PRESETS[b.dataset.preset];
+        $('speed').value = p.speed; $('rpm').value = p.rpm; $('tilt').value = p.tilt; $('gyro').value = p.gyro; $('grip').value = p.grip;
+        ['speed', 'rpm', 'tilt', 'gyro'].forEach((id) => $(id).dispatchEvent(new Event('input')));
+      }));
+
+      $('startBtn').addEventListener('click', async () => {
+        const [nx, ny, nz] = $('gridRes').value.split(',').map(Number);
+        await fetch('/api/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            speedKph: Number($('speed').value),
+            rpm: Number($('rpm').value),
+            tilt: Number($('tilt').value),
+            gyro: Number($('gyro').value),
+            grip: $('grip').value,
+            nx, ny, nz,
+            steps: Number($('steps').value)
+          })
+        });
+        lastSnapStep = -1;
+      });
+
+      $('stopBtn').addEventListener('click', () => fetch('/api/stop', { method: 'POST' }));
+
+      let lastSnapStep = -1;
+      async function poll() {
+        try {
+          const st = await (await fetch('/api/status')).json();
+          $('gpuBadge').textContent = `GPU：${st.gpu}`;
+          const pct = st.totalSteps > 0 ? Math.min(100, (st.step / st.totalSteps) * 100) : 0;
+          $('progFill').style.width = `${pct}%`;
+          $('stepText').textContent = st.status === 'running'
+            ? `演算中 ${st.step} / ${st.totalSteps} (${st.elapsedSec}s)`
+            : st.status === 'done'
+              ? `✅ 完成 ${st.totalSteps} 步 (${st.elapsedSec}s)`
+              : st.status === 'error'
+                ? `❌ 錯誤：${st.error}`
+                : '待機中';
+          $('mlupsText').textContent = `${st.mlups} MLUPS`;
+          $('mCD').textContent = (st.forces?.CD ?? 0).toFixed(3);
+          $('mCY').textContent = (st.forces?.CY ?? 0).toFixed(3);
+          $('mCZ').textContent = (st.forces?.CZ ?? 0).toFixed(3);
+
+          if (st.hasSnapshot && st.snapshotStep !== lastSnapStep) {
+            lastSnapStep = st.snapshotStep;
+            const sn = await (await fetch('/api/snapshot')).json();
+            if (sn.ok && sn.snapshot) {
+              renderSnapshot(sn.snapshot);
+              $('statusBanner').textContent = `已更新第 ${sn.snapshot.step} 步 3D 流場（黃箭頭＝旋轉軸，青箭頭＝3D 馬格努斯力）`;
+            }
+          }
+        } catch {}
+      }
+      setInterval(poll, 1000);
+      poll();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = host.clientWidth / host.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(host.clientWidth, host.clientHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        ballGroup.rotateOnWorldAxis(omegaVecThree, 0.03);
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+  </script>
+</body>
+</html>
