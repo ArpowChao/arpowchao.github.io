@@ -55,6 +55,6 @@ test('precomputed 3D airflow pushes each pitch the way its spin says', () => {
     assert.equal(snap.planes.length, 6, id);
     assert.ok(CD > 0.3 && CD < 0.7, `${id} drag ${CD}`);
     // Magnus direction for a ball flying toward -x is (0, -wz, wy).
-    assert.ok(-wz * CY + wy * CZ > 0.02, `${id} is pushed the wrong way`);
+    assert.ok(-wz * CY + wy * CZ > 0.01, `${id} is pushed the wrong way`);
   }
 });

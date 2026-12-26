@@ -43,6 +43,6 @@ top=np.percentile(w[m],99.5)
 vc=[[round(float(x.flat[i]),2),round(float(y.flat[i]),2),round(float(z.flat[i]),2),round(float(min(1,w.flat[i]/top)),2)] for i in c]
 line=[l for l in open('q4.out') if l.startswith('p_'+name+' ')][-1];F=dict(re.findall(r'(C[DYZ]) (-?[\d.]+)',line))
 if mirror: F['CY']=0
-snap=dict(id=old['id'],name=old['name'],source='precomputed',solver='D3Q19 LBM, recursive regularised, Smagorinsky 0.05',reynolds=10000,cellsPerDiameter=40,averagedDiameters=6,grid=[int(NX),int(NY),int(NZ)],params=old['params'],grip=old['grip'],sEff=old['sEff'],omegaUnit=old['omegaUnit'],forces={k:round(float(v),3) for k,v in F.items()},planes=out,vortexCloud=vc)
+snap=dict(id=old['id'],name=old['name'],source='precomputed',solver='D3Q19 LBM, recursive regularised, Smagorinsky 0.06',reynolds=10000,cellsPerDiameter=40,averagedDiameters=24,grid=[int(NX),int(NY),int(NZ)],params=old['params'],grip=old['grip'],sEff=old['sEff'],omegaUnit=old['omegaUnit'],forces={k:round(float(v),3) for k,v in F.items()},planes=out,vortexCloud=vc)
 json.dump(snap,open(f'{outdir}/{name}.json','w'),ensure_ascii=False,separators=(',',':'))
 print(name,F,'old',old['forces'],old['omegaUnit'],[len(o['streamlines']) for o in out])
