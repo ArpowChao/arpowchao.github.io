@@ -2,7 +2,7 @@
  * Coordinates (catcher's view, metres): x → catcher's right (1B side), y → from home plate toward the mound, z ↑.
  * Forces: gravity, quadratic drag (C_D), Magnus lift from the spin component perpendicular to the velocity:
  *   C_L = 1 / (2.32 + 0.4 / S),  S = r·|ω⊥| / v    (Sawicki, Hubbard & Stronge, Am. J. Phys. 71, 1152, 2003)
- * By default (`follow` = true), the transverse spin direction tracks the clock tilt along the bent trajectory to match PitchLab reports; pass `axisMode: 'fixed'` to keep ω fixed in space. Seam-shifted wake is optional/illustrative.
+ * By default (`follow` = true), the transverse spin direction tracks the clock tilt along the bent trajectory to match how trackers report it; pass `axisMode: 'fixed'` to keep ω fixed in space. Seam-shifted wake is optional/illustrative.
  * Spin direction uses the Statcast/Savant "tilt": the clock-face direction of spin-induced movement seen from
  * behind the pitcher (12:00 = straight up / pure backspin, 3:00 = toward the pitcher's right = 3B side).
  */
@@ -87,7 +87,7 @@
       release: raw.release || defaultRel,
       target: raw.target || { x: 0, z: 0.76 },
       // 'follow' (default): the spin-induced push keeps pointing at the clock direction as the path bends — the way
-      // PitchLab/Statcast-style data are reported (垂直:水平 always matches 轉軸). 'fixed': the spin axis stays fixed in
+      // Statcast-style data are reported (垂直:水平 always matches 轉軸). 'fixed': the spin axis stays fixed in
       // space, so gyro spin slowly turns into side/back spin as the ball drops.
       follow: raw.axisMode !== 'fixed',
       liftScale: num(raw.liftScale, 0, 10, 1),
@@ -208,7 +208,7 @@
     return Math.abs(p[0]) <= zx && p[2] >= 0.46 - BALL.radius && p[2] <= 1.07 + BALL.radius ? 'strike' : 'ball';
   }
 
-  // raw.measured = { v, h } (cm, pitcher's view, release → plate): measured spin-induced break, e.g. from PitchLab.
+  // raw.measured = { v, h } (cm, pitcher's view, release → plate): measured spin-induced break, e.g. a league average.
   // The push is then pointed at the measured direction and scaled so the drawn path has exactly that break;
   // the spin-only prediction is still returned as predictedMovementCm.
   function simulate(raw) {

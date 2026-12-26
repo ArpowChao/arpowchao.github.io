@@ -88,7 +88,7 @@ projects:
     description: "空氣怎麼推球、投球怎麼彎、打擊飛多遠，三個模擬串成一條線。先猜：把旋轉拿掉，或搬到高山球場，球路會怎麼變？再進 SPIN 投球旋轉、BARREL 全壘打仰角（11 座 3D 球場）和棒球氣流實驗室找原因。"
     url: "/apps/baseball/index.html"
     category: "力學"
-    tags: ["Physics", "Baseball", "Magnus", "Air Drag", "3D", "Statcast", "PitchLab", "VPython"]
+    tags: ["Physics", "Baseball", "Magnus", "Air Drag", "3D", "Statcast", "VPython"]
   - title: "4-Bit 十進位轉二進位計算速度挑戰"
     image: "/assets/img/apps/binary-speed-challenge-banner.jpg"
     description: "模擬台中科博館「半導體的世界」展區互動挑戰！每一位元皆須明確按下 1 或 0（支援手機觸控與鍵盤 QWER/ASDF、1/0），搭配可愛矽晶小電精靈衝刺賽道、動態加速電音、粒子特效與 Google Flow 冠軍專屬影片，串接 GAS 進行萬芳高中、竹崎高中、竹北實中、三民高中四校即時排名，自動記錄同一位同學第幾次挑戰與最高分。"

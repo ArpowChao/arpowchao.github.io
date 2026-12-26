@@ -1,27 +1,8 @@
-/* PitchLab helpers shared by the SPIN page: video data, clock text, glossary popover,
+/* Helpers shared by the SPIN page: clock text, glossary popover,
  * and the full-screen mode with small floating windows. */
 (function () {
   'use strict';
   const DEG = Math.PI / 180;
-
-  // PitchLab readings from the uploaded video (right-handed pitcher). v / h = 垂直 / 水平 (cm, pitcher's view, + = 3B side).
-  const VIDEO = [
-    ['伸卡球', 92.8, 1299, '12:45', 38.7, 29.7, 14.2],
-    ['速球', 96.4, 1233, '12:30', 39.5, 27.1, 9.0],
-    ['曲球', 75.6, 1352, '10:30', 66.2, 17.5, -16.9],
-    ['曲球', 80.0, 1364, '10:15', 73.7, 19.8, -22.8],
-    ['滑球', 77.2, 1290, '9:30', 61.0, 8.9, -26.7],
-    ['滑球', 81.8, 1360, '9:45', 69.0, 13.0, -30.7],
-    ['滑球', 76.0, 1366, '10:15', 70.7, 12.8, -15.4],
-    ['滑球', 74.9, 1303, '10:00', 67.6, 15.8, -28.4],
-    ['滑球', 76.6, 1298, '10:45', 71.2, 25.1, -18.6],
-    ['曲球', 69.3, 1274, '10:15', 61.3, 14.5, -21.0],
-    ['滑球', 78.1, 1361, '10:00', 72.3, 8.8, -14.8],
-    ['滑球', 75.0, 1295, '10:45', 68.0, 27.2, -19.4],
-    ['變速球', 79.8, 911, '12:30', 30.8, 27.4, 7.7],
-    ['卡特球', 78.7, 965, '12:45', 45.3, 30.6, 10.4]
-  ].map(([type, kph, rpm, clock, gyro, v, h], i) => ({ label: `影片第 ${i + 1} 球｜${type} ${kph} kph`, short: `#${i + 1} ${type}`, type, kph, rpm, clock, gyro, v, h }));
-  VIDEO.push({ label: '簡報範例｜卡特球 91.9 kph', short: '簡報 卡特球', type: '卡特球', kph: 91.9, rpm: 1345, clock: '12:00', gyro: 26.5, v: 23.3, h: -0.7 });
 
   function parseClock(s) {
     const m = String(s).trim().replace('：', ':').match(/^(\d{1,2})(?::(\d{1,2}))?$/);
@@ -37,8 +18,6 @@
     return `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
   }
   const effFromGyro = (g) => Math.cos(g * DEG);
-  // PitchLab pitch names → pitch-type keys used for the typical release angle
-  const TYPE_KEY = { '速球': 'fourSeam', '伸卡球': 'sinker', '卡特球': 'cutter', '滑球': 'slider', '曲球': 'curveball', '變速球': 'changeup', '指叉球': 'splitter' };
   const TYPE_NAME = { fourSeam: '四縫線速球', sinker: '伸卡球', cutter: '卡特球', slider: '滑球', sweeper: '橫掃球', curveball: '曲球', changeup: '變速球', splitter: '指叉球' };
   // arm slots: release height / side (toward the throwing arm) / extension, metres
   const SLOTS = [
@@ -59,7 +38,7 @@
     gyro: { t: '陀螺角', en: 'Gyro Degree', b: '轉軸偏向「前進方向」幾度。0°＝轉軸橫躺、全部旋轉都在推球；90°＝像子彈、美式足球螺旋前進，旋轉推不動球。', eg: '滑球常有 60–75° 的陀螺角：轉很快，但推球的力不大。' },
     active: { t: '啟用中（有效轉速）', en: 'Active Spin', b: '總轉速中，真正能產生馬格努斯力（把球推偏）的那一部分。', eg: '啟用中 = 轉速 × 效率。' },
     eff: { t: '效率', en: 'Spin Efficiency', b: '有效轉速占總轉速的比例，由陀螺角決定：效率 = cos(陀螺角)。', eg: '0° → 100%；45° → 71%；60° → 50%；90° → 0%。不是直線關係！' },
-    vb: { t: '垂直位移', en: 'Vertical Break', b: '和一顆完全不轉的球比，旋轉讓球高了（＋）或低了（−）幾公分。正值不是球往上飛，而是比不轉的球掉得少。', eg: '本頁一律從出手點算到本壘，才能和大聯盟平均比較。PitchLab 沒有說明從哪裡開始量，所以和它的數字比較時，看方向比看大小可靠。' },
+    vb: { t: '垂直位移', en: 'Vertical Break', b: '和一顆完全不轉的球比，旋轉讓球高了（＋）或低了（−）幾公分。正值不是球往上飛，而是比不轉的球掉得少。', eg: '本頁一律從出手點算到本壘，才能和大聯盟平均比較。' },
     hb: { t: '水平位移', en: 'Horizontal Break', b: '和不轉的球比，左右多跑了幾公分。正值＝從投手看出去往右（三壘側，右投手的慣用手側）。', eg: '右投手的滑球、曲球往一壘側跑，所以是負值。' },
     vec: { t: '旋轉軸向量', en: 'Spin Axis Vector', b: '由「幾點鐘＋陀螺角」自動換算出的轉軸方向（長度 1）。X 朝本壘、Y 朝上、Z 朝三壘側。', eg: '球繞著這根軸轉（右手定則：四指沿旋轉方向，拇指指向軸）。' },
     relH: { t: '出手高度', en: 'Release Height', b: '球離手那一瞬間，球離地面多高（公尺）。上肩投手高、側投低、低肩（潛水艇）更低。', eg: '職業投手多在 1.6–1.9 m；側投約 1.2–1.4 m。' },
@@ -184,5 +163,5 @@
     return { toggle, isOn: () => on, open: (i) => setOpen(items[i], true) };
   }
 
-  window.PitchLab = { TYPE_KEY, TYPE_NAME, SLOTS, releaseOf, VIDEO, parseClock, clockText, effFromGyro, gyroFromEff, GLOSS, term, hidePop, fullscreenLab, DEG };
+  window.PitchUI = { TYPE_NAME, SLOTS, releaseOf, parseClock, clockText, effFromGyro, gyroFromEff, GLOSS, term, hidePop, fullscreenLab, DEG };
 })();

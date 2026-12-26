@@ -4,7 +4,7 @@
  * Home plate is −z. Push direction m = (sinθ, cosθ, 0); transverse axis a⊥ = v̂ × m = (cosθ, −sinθ, 0);
  * spin axis a = cosφ·a⊥ + sinφ·(−z) (right-handed pitcher). Surface velocity = a × p. */
 (() => {
-  const PL = window.PitchLab, DEG = Math.PI / 180, $ = (id) => document.getElementById(id);
+  const PL = window.PitchUI, DEG = Math.PI / 180, $ = (id) => document.getElementById(id);
   if (!$('axis-gyro')) return;
   const ex = { tilt: 0, gyro: 0, rpm: 1300 };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -198,7 +198,7 @@
     $('ex-gyro-text').textContent = `${f(ex.gyro)}°`;
   }
 
-  /* ---------- 4. PitchLab fields table ---------- */
+  /* ---------- 4. pitch-tracker fields table ---------- */
   const rows = [['kph', '球速', 'in', '直接量'], ['vb', '垂直', 'out', '球路結果'], ['hb', '水平', 'out', '球路結果'], ['clock', '轉軸', 'in', '直接量'],
     ['rpm', '轉速', 'in', '直接量'], ['active', '啟用中', 'auto', '轉速 × 效率'], ['eff', '效率', 'auto', 'cos(陀螺角)'], ['gyro', '陀螺', 'in', '直接量'], ['stuff', 'Stuff+', 'other', '平台模型評分']];
   $('ex-table').innerHTML = rows.map(([k, n, kind, how]) => `<div class="ex-tr ${kind}"><span class="ex-name">${PL.term(k, n)}</span><span class="ex-how">${how}</span><span class="ex-what">${PL.GLOSS[k].b}</span></div>`).join('');
