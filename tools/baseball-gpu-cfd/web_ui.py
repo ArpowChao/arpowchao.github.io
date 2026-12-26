@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 import webbrowser
@@ -26,6 +27,7 @@ from baseball_lbm_gpu import (
     BallShell,
     compute_omega_lattice,
     make_fast_solver,
+    real_reynolds,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -36,7 +38,7 @@ RADIUS_RATIO = 0.114
 U0_LATTICE = 0.1
 C_SMAGORINSKY = 0.06
 SEAM_HEIGHT = 0.025
-RE_DEFAULT = 10000.0
+RE_DEFAULT = 0.0   # 0 = 真球的雷諾數，表面薄層用公式算
 
 # 從正式網頁送來的要求一律用這組細網格（網頁本身送的是較粗的 160×80×80）
 SITE_ORIGIN = "https://arpowchao.github.io"
@@ -470,7 +472,8 @@ class SimulationManager:
             tilt = float(params["tilt"])
             gyro = float(params["gyro"])
             grip = str(params["grip"])
-            re_target = float(params["re"])
+            wall_model = float(params["re"]) <= 0
+            re_target = real_reynolds(params["speedKph"]) if wall_model else float(params["re"])
 
             radius = ny * RADIUS_RATIO
             cx, cy, cz = nx * 0.28, ny * 0.5, nz * 0.5
@@ -482,7 +485,7 @@ class SimulationManager:
 
             ball = BallShell(nx, ny, nz, cx, cy, cz, radius, omega_lat, grip, SEAM_HEIGHT, device)
             solid = ball.solid_mask()
-            fast = make_fast_solver("warp", (nx, ny, nz), u0, tau0, c_smag, ball, solid, device)
+            fast = make_fast_solver("warp", (nx, ny, nz), u0, tau0, c_smag, ball, solid, device, nu_mol if wall_model else 0.0)
 
             dyn_p = 0.5 * 1.0 * u0 * u0 * math.pi * radius * radius
             solid_np = solid.detach().cpu().numpy()
@@ -689,7 +692,6 @@ class Handler(BaseHTTPRequestHandler):
 
 def _tunnel_reporter_loop() -> None:
     """背景每 30 秒查詢 cloudflared 內部 /quicktunnel，網址一變就自動回報至 GAS 佈告欄。"""
-    import os
     import urllib.request
 
     gas_url = os.environ.get("TUNNEL_REGISTRY_GAS_URL", "").strip()
@@ -728,7 +730,6 @@ def _tunnel_reporter_loop() -> None:
 
 
 def main() -> None:
-    import os
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8765"))
     no_browser = os.environ.get("NO_BROWSER", "0") == "1"

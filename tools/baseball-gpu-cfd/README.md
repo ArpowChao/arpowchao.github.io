@@ -18,18 +18,20 @@ python baseball_lbm_gpu.py --steps 400
 - `MLUPS` 是每秒更新幾百萬格，越大越快。
 - 看到 `Device: CPU` 表示沒用到顯示卡，多半是裝到 CPU 版的 PyTorch。
 
-`fast_kernel.py` 把每一步合成一次運算；`--engine torch` 會改用原本的寫法，可以拿來對答案。
+150 km/h 的球，表面那層被拖慢的空氣只有約 0.5 公釐，比一格薄得多。所以雷諾數用真球的值（約 20 萬），表面這一層改用壁面公式計算。準確度見 [氣流計算說明](../baseball-airflow/README.md)。指定 `--re 10000` 會回到沒有這個公式的舊算法。
+
+`fast_kernel.py` 把每一步合成一次運算；`--engine torch` 是原本的寫法，沒有壁面公式，要和 `--engine warp --re 10000` 比。
 
 ## 網頁用的伺服器
 
-`web_ui.py` 接收[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)「送進 RTX 5070 Ti」的要求，用 Docker 執行。從網頁送來的要求一律算 300×176×176、8000 步，約 20 秒。最後的氣流畫面和力都是第 2800 步之後的平均：平均得太短，滑球的側向力連方向都可能相反。
+`web_ui.py` 接收[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)「詳細版」的要求，用 Docker 執行。從網頁送來的要求一律算 300×176×176、8000 步，約 20 秒。最後的氣流畫面和力都是第 2800 步之後的平均：平均得太短，滑球的側向力連方向都可能相反。
 
 ### 重新開機後怎麼啟動
 
 1. 打開 Docker Desktop，等到顯示 Engine running。
 2. 雙擊 `start_docker_5070ti.bat`。伺服器和 Cloudflare 通道會一起啟動。
 3. 等約 30 秒，讓新的通道網址自動登記。
-4. 打開[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)，看到「🟢 已自動連線」後按「送進 RTX 5070 Ti」。啟動後的第一次約 30 秒，之後約 20 秒。
+4. 打開[網頁](https://arpowchao.github.io/apps/baseball-lab/lab.html)，打開「詳細版」，看到「已連線」後按「開始精算」。啟動後的第一次約 30 秒，之後約 20 秒。
 
 上次如果沒有用 `stop_docker_5070ti.bat` 關閉，做完第 1 步，兩個服務通常會自己恢復；再做第 2 步也沒關係。
 

@@ -1,0 +1,119 @@
+[
+ {
+  "id": "fourSeam",
+  "name": "四縫線速球",
+  "speedKph": 153,
+  "rpm": 2300,
+  "tilt": 12,
+  "gyro": 41.4,
+  "grip": "four"
+ },
+ {
+  "id": "curveball",
+  "name": "曲球",
+  "speedKph": 129,
+  "rpm": 2605,
+  "tilt": 12,
+  "gyro": 70.7,
+  "grip": "four"
+ },
+ {
+  "id": "changeup",
+  "name": "變速球",
+  "speedKph": 138,
+  "rpm": 1750,
+  "tilt": 12,
+  "gyro": 53.1,
+  "grip": "two"
+ },
+ {
+  "id": "slider",
+  "name": "滑球",
+  "speedKph": 139,
+  "rpm": 2450,
+  "tilt": 12,
+  "gyro": 84.3,
+  "grip": "two"
+ },
+ {
+  "id": "sweeper",
+  "name": "橫掃球",
+  "speedKph": 133,
+  "rpm": 2594,
+  "tilt": 12,
+  "gyro": 69.5,
+  "grip": "two"
+ },
+ {
+  "id": "sinker",
+  "name": "伸卡球",
+  "speedKph": 151,
+  "rpm": 2150,
+  "tilt": 12,
+  "gyro": 48.7,
+  "grip": "two"
+ },
+ {
+  "id": "cutter",
+  "name": "卡特球",
+  "speedKph": 145,
+  "rpm": 2400,
+  "tilt": 12,
+  "gyro": 78.5,
+  "grip": "four"
+ },
+ {
+  "id": "splitter",
+  "name": "指叉球",
+  "speedKph": 139,
+  "rpm": 1368,
+  "tilt": 12,
+  "gyro": 58.7,
+  "grip": "two"
+ },
+ {
+  "id": "smooth",
+  "name": "沒有縫線的球",
+  "speedKph": 150,
+  "rpm": 2300,
+  "tilt": 12,
+  "gyro": 0,
+  "grip": "smooth"
+ },
+ {
+  "id": "spin_none",
+  "name": "不轉的球",
+  "speedKph": 150,
+  "rpm": 0,
+  "tilt": 12,
+  "gyro": 0,
+  "grip": "four"
+ },
+ {
+  "id": "spin_slow",
+  "name": "每分鐘 1100 轉、全是下旋的球",
+  "speedKph": 150,
+  "rpm": 1100,
+  "tilt": 12,
+  "gyro": 0,
+  "grip": "four"
+ },
+ {
+  "id": "spin_mid",
+  "name": "每分鐘 2300 轉、全是下旋的球",
+  "speedKph": 150,
+  "rpm": 2300,
+  "tilt": 12,
+  "gyro": 0,
+  "grip": "four"
+ },
+ {
+  "id": "spin_fast",
+  "name": "110 km/h、每分鐘 2800 轉的球",
+  "speedKph": 110,
+  "rpm": 2800,
+  "tilt": 12,
+  "gyro": 0,
+  "grip": "four"
+ }
+]
