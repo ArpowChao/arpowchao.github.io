@@ -107,3 +107,17 @@ test('only the detailed version reaches the GPU', () => {
   assert.equal((html.match(/api\/start/g) || []).length, 1);
   assert.ok(html.indexOf("$('localGpuBtn').addEventListener('click'") < html.indexOf('/api/start'));
 });
+
+test('the pitcher model is complete and every point follows a bone', () => {
+  const b = fs.readFileSync(path.join(__dirname, '../apps/baseball-lab/pitcher.bin'));
+  const n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n).toString());
+  const c = head.vertices, bones = 4 + n + c * 6 + (c % 2 ? 2 : 0), index = bones + c * 8;
+  assert.equal(b.length, index + head.indices * 2);
+  for (let i = 0; i < c; i++) {
+    let sum = 0;
+    for (let k = 0; k < 4; k++) { sum += b[bones + c * 4 + i * 4 + k]; assert.ok(b[bones + i * 4 + k] < head.bones.length); }
+    assert.equal(sum, 255);
+  }
+  for (let i = 0; i < head.indices; i++) assert.ok(b.readUInt16LE(index + i * 2) < c);
+  assert.deepEqual(head.groups.map((g) => g[0]), ['jersey', 'under', 'pants', 'belt', 'socks', 'shoes', 'skin', 'hair', 'white', 'iris', 'cap', 'brim', 'glove']);
+});
