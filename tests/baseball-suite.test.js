@@ -58,3 +58,10 @@ test('precomputed 3D airflow pushes each pitch the way its spin says', () => {
     assert.ok(-wz * CY + wy * CZ > 0.01, `${id} is pushed the wrong way`);
   }
 });
+
+test('the 3D lab opens from the side with the ball flying left, as in the video', () => {
+  const html = read('baseball-lab/lab.html');
+  assert.match(html, /setCameraPreset\('side'\);/);
+  assert.match(html, /kind === 'side'\) \{ sph\.theta = 0;/);
+  assert.doesNotMatch(html, /三壘側看/);
+});
