@@ -163,5 +163,12 @@
     return { toggle, isOn: () => on, open: (i) => setOpen(items[i], true) };
   }
 
-  window.PitchUI = { TYPE_NAME, SLOTS, releaseOf, parseClock, clockText, effFromGyro, gyroFromEff, GLOSS, term, hidePop, fullscreenLab, DEG };
+  // One view from behind the plate for both 2D drawings, low enough at the bottom to show a ball in the dirt.
+  function catcherView(w, h) {
+    const cam = { y: -3, z: 1.15 }, f = h * 1.9, cx = w / 2, cy = h * .26;
+    return (p) => { const d = p[1] - cam.y; return { x: cx + f * p[0] / d, y: cy - f * (p[2] - cam.z) / d, s: f / d }; };
+  }
+  const ZONE = { half: .216, low: .46, high: 1.07 };
+
+  window.PitchUI = { catcherView, ZONE, TYPE_NAME, SLOTS, releaseOf, parseClock, clockText, effFromGyro, gyroFromEff, GLOSS, term, hidePop, fullscreenLab, DEG };
 })();

@@ -3,7 +3,7 @@
  * Paths use the shared flight model with the measured movement, the same release point and the same release
  * direction, so every difference comes from speed (gravity gets more time) and movement (the push of the air). */
 (() => {
-  const P = window.PitchPhysics, $ = (id) => document.getElementById(id);
+  const P = window.PitchPhysics, PL = window.PitchUI, $ = (id) => document.getElementById(id);
   if (!P || !$('pitch-map')) return;
   const KEYS = Object.keys(P.PRESETS);
   const COLOR = { fourSeam: '#1f3140', sinker: '#d97a12', cutter: '#a98a00', slider: '#5f9420', sweeper: '#0f9a85', curveball: '#2f6fdb', changeup: '#d3357f', splitter: '#8248c8' };
@@ -58,19 +58,19 @@
     if (!w || !h) return;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cam = { y: -1.5, z: 1.15 }, f = h * 1.5, cx = w * .5, cy = h * .42;
-    const pr = (p) => { const d = p[1] - cam.y; return { x: cx + f * p[0] / d, y: cy - f * (p[2] - cam.z) / d, s: f / d }; };
+    const pr = PL.catcherView(w, h);
     const hz = pr([0, 90, 0]).y;
     let g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#17262f'); g.addColorStop(1, '#2d4a50'); c.fillStyle = g; c.fillRect(0, 0, w, hz);
     g = c.createLinearGradient(0, hz, 0, h); g.addColorStop(0, '#3f7a4a'); g.addColorStop(1, '#569a5c'); c.fillStyle = g; c.fillRect(0, hz, w, h - hz);
     const m = pr([0, 18.4, 0]); c.fillStyle = '#b98a5c'; c.beginPath(); c.ellipse(m.x, m.y, m.s * 2.74, m.s * .45, 0, 0, 7); c.fill();
-    const d0 = pr([0, 1.1, 0]); c.beginPath(); c.ellipse(d0.x, d0.y + h * .1, d0.s * 2.6, h * .3, 0, 0, 7); c.fill();
+    const d0 = pr([0, 1.1, 0]); c.beginPath(); c.ellipse(d0.x, d0.y + h * .02, d0.s * 2.6, h * .15, 0, 0, 7); c.fill();
     const rub = [[-.305, 18.36, .254], [.305, 18.36, .254], [.305, 18.5, .254], [-.305, 18.5, .254]].map(pr); c.fillStyle = '#fff'; c.beginPath(); rub.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.fill();
     const R = pr(flights[st.a].path[0].p); c.strokeStyle = 'rgba(245,197,66,.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(R.x, R.y, 9, 0, 7); c.stroke();
     if (st.phase === 'idle') { c.fillStyle = '#f5c542'; c.font = '600 12.5px sans-serif'; c.textAlign = 'right'; c.fillText('出手點', R.x - 15, R.y + 4); }
     // plate and strike zone
     c.fillStyle = '#fff'; c.beginPath(); [[-.216, .43, 0], [.216, .43, 0], [.216, .216, 0], [0, 0, 0], [-.216, .216, 0]].map(pr).forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.fill();
-    const z1 = pr([-.216, P.PLATE_Y, 1.07]), z2 = pr([.216, P.PLATE_Y, .46]); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5; c.strokeRect(z1.x, z1.y, z2.x - z1.x, z2.y - z1.y);
+    const z1 = pr([-PL.ZONE.half, P.PLATE_Y, PL.ZONE.high]), z2 = pr([PL.ZONE.half, P.PLATE_Y, PL.ZONE.low]); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5; c.strokeRect(z1.x, z1.y, z2.x - z1.x, z2.y - z1.y);
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '12px sans-serif'; c.textAlign = 'left'; c.fillText('八種球往同一個方向丟', 12, 20);
     // balls (the slower one is behind, so draw the farther one first)
     const list = [['A', st.a], ['B', st.b]].map(([id, k]) => ({ id, k, f: flights[k], p: at(flights[k].path, st.t) })).sort((u, v) => v.p[1] - u.p[1]);
     for (const o of list) {
@@ -82,7 +82,7 @@
     for (const o of list) {
       const p = pr(o.p), r = Math.max(3, P.BALL.radius * p.s);
       c.fillStyle = '#fff'; c.strokeStyle = shown() ? COLOR[o.k] : '#6b7c86'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill(); c.stroke();
-      if (st.phase === 'done' && r > 9) { c.fillStyle = COLOR[o.k]; c.font = '700 15px sans-serif'; c.textAlign = 'center'; c.fillText(o.id, p.x, p.y + 5); }
+      if (st.phase === 'done') { c.fillStyle = '#fff'; c.font = '700 15px sans-serif'; c.textAlign = 'center'; c.fillText(o.id, p.x + (o.p[0] < 0 ? -1 : 1) * (r + 10), p.y + 5); }
     }
     // magnifier: the two balls at true relative size and offset when the batter must decide
     if (st.phase === 'decide' || st.phase === 'done') {

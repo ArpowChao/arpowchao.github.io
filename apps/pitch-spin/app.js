@@ -317,8 +317,7 @@
   function drawPlate(now) {
     const r = state.result; if (!r) return;
     const { ctx, w, h } = setupCanvas(plateCanvas);
-    const cam = { x: 0, y: -1.3, z: .85 }, f = h * 1.55, cx = w / 2, cy = h * .48;
-    const proj = (p) => { const d = p[1] - cam.y; return { x: cx + f * (p[0] - cam.x) / d, y: cy - f * (p[2] - cam.z) / d, s: f / d }; };
+    const proj = PL.catcherView(w, h);
     const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#eef3f4'); g.addColorStop(1, '#dfe8e3');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     // ground horizon + mound
@@ -328,8 +327,8 @@
     // home plate
     const hp = [[-.216, .43, 0], [.216, .43, 0], [.216, .216, 0], [0, 0, 0], [-.216, .216, 0]].map(proj);
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); hp.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fill();
-    // strike zone at the front of the plate (ball-edge rule widens it by one radius)
-    const zx = .216 + P.BALL.radius, zb = .46, zt = 1.07;
+    // strike zone at the front of the plate (a ball that touches the edge is a strike)
+    const { half: zx, low: zb, high: zt } = PL.ZONE;
     const a = proj([-zx, P.PLATE_Y, zt]), b = proj([zx, P.PLATE_Y, zb]);
     ctx.strokeStyle = '#1f314088'; ctx.lineWidth = 1.5; ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.strokeStyle = '#1f314022'; ctx.lineWidth = 1; ctx.beginPath();
@@ -358,7 +357,7 @@
     if (tNow >= T1) {
       ctx.fillStyle = '#1f3140'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'left';
       const call = P.zoneCall(r);
-      if (r.ground) ctx.fillText(`球在離本壘 ${r.ground.toPlate.toFixed(1)} m 處落地`, 10, h - 12);
+      if (r.ground) ctx.fillText(`球在離本壘 ${r.ground.toPlate.toFixed(1)} m 處落地`, 10, h - 34);
       else {
         if (!r.ghostGround) {
           const qg = proj(r.ghostPlate), qr = proj(r.plate);
@@ -366,7 +365,7 @@
           ctx.beginPath(); ctx.moveTo(qg.x, qg.y); ctx.lineTo(qr.x, qr.y); ctx.stroke(); ctx.setLineDash([]);
         }
         const d = Math.hypot(r.releaseMovementCm.x, r.releaseMovementCm.z);
-        ctx.fillText(`旋轉讓球偏了 ${d.toFixed(0)} 公分　·　${call === 'strike' ? '好球' : '壞球'}`, 10, h - 12);
+        ctx.fillText(`旋轉讓球偏了 ${d.toFixed(0)} 公分　·　${call === 'strike' ? '好球' : '壞球'}`, 10, h - 34);
       }
     }
     if (!platePaused && tNow > T1 + 1.6) pitchStart = now; // loop
@@ -514,7 +513,7 @@
     $('r-s').textContent = `${r.spinFactor.toFixed(3)} ／ ${r.cl.toFixed(3)}`;
     const ang = r.angles, sgn = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
     $('r-angle').textContent = `${sgn(ang.elevation)}° ／ ${sgn(ang.azimuth)}°${state.aimMode === 'manual' ? '（手動）' : `（${PL.TYPE_NAME[state.typeKey]}平常的角度）`}`;
-    $('aim-hint').textContent = state.aimMode === 'real' && (r.ground || state.speedKmh < 115) ? `這個角度來自 130–150 km/h 的投手；這顆球只有 ${state.speedKmh.toFixed(0)} km/h，要抬高一點才進得了好球帶。選「自己調」試試看。` : '';
+    $('aim-hint').textContent = state.aimMode === 'real' && (r.ground || state.speedKmh < 115) ? `這個角度來自 130–150 km/h 的投手；這顆球只有 ${state.speedKmh.toFixed(0)} km/h，要抬高一點才進得了好球帶。選「自己調」試試看。` : state.aimMode === 'real' ? '照這種球平常的丟法。最上面是八種球往同一個方向丟，所以進壘高度會不一樣。' : '';
     const call = P.zoneCall(r);
     $('r-call').textContent = call === 'ground' ? `落地（離本壘 ${r.ground.toPlate.toFixed(1)} m）` : `${call === 'strike' ? '好球' : '壞球'}（進壘高 ${r.plate[2].toFixed(2)} m）`;
     $('r-call').className = 'call-' + call;
