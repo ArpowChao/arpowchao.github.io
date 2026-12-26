@@ -24,7 +24,7 @@
 1. **二次空氣阻力**：
    $$\vec{F}_D = -\frac{1}{2}\rho A C_D v_{\text{rel}} \vec{v}_{\text{rel}}$$
 2. **後旋馬格努斯升力**：
-   $$\vec{F}_M = \frac{1}{2}\rho A C_L(S) v_{\text{rel}} (-v_{\text{rel},y},\, +v_{\text{rel},x}), \quad C_L(S) = \frac{S}{0.385 + 2.22 S}, \quad S = \frac{r|\omega|}{v_{\text{rel}}}$$
+   $$\vec{F}_M = \frac{1}{2}\rho A C_L(S) v_{\text{rel}} (-v_{\text{rel},y},\, +v_{\text{rel},x}), \quad C_L(S) = 1.042\,\frac{S}{0.4 + 2.32 S}, \quad S = \frac{r|\omega|}{v_{\text{rel}}}$$
 3. **三模型同場對照**：
    - **真實空氣動力（阻力＋後旋）**：在 $158\text{ km/h}$ 下，$10^\circ \to 83\text{ m} / 2.6\text{ s}$（平飛安打，因後旋升力超越真空的 $72\text{ m}$）、$28^\circ \to 114\text{ m} / 5.0\text{ s}$（全壘打）、$45^\circ \to 103\text{ m} / 6.3\text{ s}$（外野高飛接殺）。
    - **僅空氣阻力（無旋轉）**：無馬格努斯升力，最佳仰角約 $39^\circ\text{–}40^\circ$。
@@ -89,3 +89,9 @@
 ## 測試
 
 `node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆、同球比較、照片對位與看台輪廓。
+
+## 與投球頁共用的物理
+
+球的質量與半徑、升力公式和空氣密度公式都放在 `apps/baseball/aero.js`，和 SPIN（`apps/pitch-spin/pitch.js`）共用。升力公式是 $C_L = 1/(2.32 + 0.4/S)$（Sawicki, Hubbard & Stronge 2003）。
+
+本頁自己的校正值只有兩個：阻力係數 0.398 與升力倍率 1.042，兩者一起對準 10°／28°／45° 約 83／114／103 m 的飛行距離。改成共用公式前後，飛行距離相差不到 0.1 m。

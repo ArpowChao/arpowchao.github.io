@@ -6,7 +6,7 @@
   const DEG = Math.PI / 180;
 
   const PL = window.PitchLab;
-  const state = { sswOn: false, sswCm: 8, measured: null, useMeasured: false, elev: 0, azim: 0, relH: 1.78, relS: 0.55, ext: 1.74, aimMode: 'real', typeKey: 'fourSeam', hand: 'R', preset: 'fourSeam', video: null, speedKmh: 152, rpm: 2300, tilt: 1, gyro: 36.9, seams: 'four', view: 'catcher', slow: 40, result: null, presetResults: {} };
+  const state = { sswOn: false, sswCm: 8, measured: null, useMeasured: false, elev: 0, azim: 0, relH: 1.78, relS: 0.55, ext: 1.74, altM: 0, aimMode: 'real', typeKey: 'fourSeam', hand: 'R', preset: 'fourSeam', video: null, speedKmh: 152, rpm: 2300, tilt: 1, gyro: 36.9, seams: 'four', view: 'catcher', slow: 40, result: null, presetResults: {} };
 
   // ---------- helpers ----------
   const tiltText = (h) => { let H = Math.floor(h + 1e-9), M = Math.round((h - H) * 60); if (M === 60) { H += 1; M = 0; } H = H % 12 || 12; return `${H}:${String(M).padStart(2, '0')}`; };
@@ -14,7 +14,9 @@
     const p = P.PRESETS[key];
     return hand === 'L' ? { ...p, tilt: (12 - p.tilt) % 12, observed: [-p.observed[0], p.observed[1]] } : p;
   };
-  const cfg = () => ({ ssw: state.sswOn && state.seams === 'two' ? { cm: state.sswCm, clock: state.hand === 'R' ? 4 : 8 } : undefined, measured: state.useMeasured && state.measured ? state.measured : undefined, pitchType: state.typeKey, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext), aimMode: state.aimMode, hand: state.hand, speedKmh: state.speedKmh, rpm: state.rpm, tilt: state.tilt, efficiency: PL.effFromGyro(state.gyro) });
+  const AERO = window.BaseballAero;
+  const rho = () => AERO.airDensity(state.altM, AERO.RHO_20C);
+  const cfg = () => ({ rho: rho(), ssw: state.sswOn && state.seams === 'two' ? { cm: state.sswCm, clock: state.hand === 'R' ? 4 : 8 } : undefined, measured: state.useMeasured && state.measured ? state.measured : undefined, pitchType: state.typeKey, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext), aimMode: state.aimMode, hand: state.hand, speedKmh: state.speedKmh, rpm: state.rpm, tilt: state.tilt, efficiency: PL.effFromGyro(state.gyro) });
   // physics (x: catcher's right, y: toward mound, z: up) → three.js (X right, Y up, Z toward catcher)
   const toThree = (v) => new T.Vector3(v[0], v[2], -v[1]);
 
@@ -475,7 +477,7 @@
   }
   function computePresetResults() {
     state.presetResults = {};
-    for (const k of Object.keys(P.PRESETS)) state.presetResults[k] = P.simulate({ ...presetFor(k, state.hand), hand: state.hand, pitchType: k, aimMode: state.aimMode, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext) });
+    for (const k of Object.keys(P.PRESETS)) state.presetResults[k] = P.simulate({ ...presetFor(k, state.hand), rho: rho(), hand: state.hand, pitchType: k, aimMode: state.aimMode, elevationDeg: state.elev, azimuthDeg: state.azim, release: PL.releaseOf(state.hand, state.relH, state.relS, state.ext) });
   }
   const sideWord = (hcm) => (Math.abs(hcm) < 0.5 ? '' : hcm > 0 ? '三壘側' : '一壘側');
   function update(replay) {
@@ -613,7 +615,17 @@
   window.addEventListener('resize', () => { resize3D(); drawMovement(); });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => { resize3D(); drawMovement(); }); ro.observe($('stage')); ro.observe($('move-canvas')); }
 
+  // Thin air at a high ballpark. The field below reads PL.rho; ?alt=1600 opens the page there.
+  function setAir(altM) {
+    state.altM = altM === AERO.COORS_M ? altM : 0; PL.rho = rho();
+    $('air').value = String(state.altM); $('air-hint').hidden = !state.altM;
+    computePresetResults(); update(true);
+    window.dispatchEvent(new CustomEvent('air-change'));
+  }
+  $('air').addEventListener('change', () => setAir(Number($('air').value)));
+
   buildPresets(); computePresetResults(); applyPreset('fourSeam');
+  setAir(Number(new URLSearchParams(location.search).get('alt')));
   setView('flow'); resize3D();
   requestAnimationFrame(animate);
   window.__spin = { state, P, setParam, applyPreset, applyVideo, flow, flowAt, setView, fs };

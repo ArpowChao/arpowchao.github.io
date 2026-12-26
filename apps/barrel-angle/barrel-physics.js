@@ -14,18 +14,13 @@
  *      the catcher/backstop (Alan Nathan's "Paradoxical Pop-Up" effect).
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('../baseball/aero.js') : root.BaseballAero);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.BarrelPhysics = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (AERO) {
   'use strict';
 
-  const BALL = {
-    mass: 0.145,       // kg (5.125 oz)
-    radius: 0.0366,    // m  (diameter 73.2 mm)
-    area: Math.PI * 0.0366 * 0.0366
-  };
-  const G = 9.80665;
+  const { BALL, G, airDensity } = AERO;   // shared with the pitching page
   const DEG = Math.PI / 180;
   const KMH_PER_MPH = 1.609344;
 
@@ -34,7 +29,7 @@
     angleDeg: 28,        // 0° ~ 90°
     rpm: 1260,           // typical batted-ball backspin rpm for line drives / fly balls
     cd: 0.398,           // effective drag coefficient calibrated to IG Reel (10°→83m, 28°→114m, 45°→103m)
-    clScale: 1.0,
+    clScale: 1.042,      // lift multiplier, tuned with cd to the same carries (shared curve in ../baseball/aero.js)
     altitudeM: 0,        // sea level = 0 m, Coors Field = 1600 m
     windMs: 0,           // + = tailwind toward center field, - = headwind
     sprayDeg: 0,         // horizontal direction: 0 = center field, −45 = left-field (3B) line, +45 = right-field (1B) line
@@ -194,21 +189,11 @@
   }
 
   /**
-   * Standard atmosphere density ρ(h) in kg/m³ (ISA troposphere up to 5000 m).
-   */
-  function airDensity(altitudeM) {
-    const h = clamp(altitudeM ?? 0, -200, 5000);
-    return 1.225 * Math.pow(1 - 2.25577e-5 * h, 4.25588);
-  }
-
-  /**
    * Spin parameter S = (r ω) / v_rel and lift coefficient C_L(S).
-   * Uses smooth rational curve matching Nathan / Sawicki-Hubbard-Stronge baseball data.
+   * Same curve as the pitching page, times the page's lift slider.
    */
   function liftCoefficient(S, clScale) {
-    if (!(S > 1e-9)) return 0;
-    const scale = clScale === undefined ? 1.0 : clScale;
-    return scale * (S / (0.385 + 2.22 * S));
+    return AERO.liftCoefficient(S) * (clScale === undefined ? 1.0 : clScale);
   }
 
   /**

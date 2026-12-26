@@ -18,7 +18,7 @@
 
   function simulate(b) {
     const eff = PL.effFromGyro(b.gyro);
-    const res = P.simulate({ hand: st.hand, speedKmh: b.kph, rpm: b.rpm, tilt: b.tilt, efficiency: eff, release: PL.releaseOf(st.hand, b.relH, b.relS, b.ext), target: { x: 0, z: 0.76 },
+    const res = P.simulate({ rho: PL.rho, hand: st.hand, speedKmh: b.kph, rpm: b.rpm, tilt: b.tilt, efficiency: eff, release: PL.releaseOf(st.hand, b.relH, b.relS, b.ext), target: { x: 0, z: 0.76 },
       aimMode: st.aim, pitchType: b.typeKey, elevationDeg: st.elev, azimuthDeg: st.azim,
       measured: (st.useMeasured && measuredOf(b)) || undefined });
     const wh = res.spinRate > 0 ? unit(res.omega) : unit(res.transverseAxis);
@@ -173,6 +173,7 @@
   if (window.IntersectionObserver) new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) boot(); }, { rootMargin: '600px' }).observe($('field'));
   else boot();
   window.addEventListener('field-send', () => { boot(); takeQueue(); });
+  window.addEventListener('air-change', () => recompute(true));
   function takeQueue() {
     const q = window.__fieldQueue || []; window.__fieldQueue = [];
     for (const [id, p] of q) {

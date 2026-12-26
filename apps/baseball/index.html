@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f5f2">
+  <meta name="description" content="棒球物理：空氣怎麼推球、投球怎麼彎、打擊怎麼飛遠。同一套模型，比較有沒有旋轉、平地和高山球場的差別。">
+  <title>BASEBALL 棒球物理 | Physics Lab</title>
+  <link rel="icon" href="../../assets/img/apps/pitch-spin.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="nav.css?v=1">
+  <link rel="stylesheet" href="hub.css?v=1">
+  <script src="aero.js?v=1" defer></script>
+  <script src="../pitch-spin/pitch.js?v=11" defer></script>
+  <script src="../barrel-angle/barrel-physics.js?v=2" defer></script>
+  <script src="hub.js?v=1" defer></script>
+</head>
+<body>
+  <header class="topbar"><a href="../index.html">← Physics Lab</a></header>
+  <nav class="bb-nav" aria-label="棒球物理">
+    <a href="index.html" aria-current="page">總覽</a>
+    <a href="../baseball-cfd/index.html">1 空氣怎麼推球</a>
+    <a href="../pitch-spin/index.html">2 投球怎麼彎</a>
+    <a href="../barrel-angle/index.html">3 打擊飛多遠</a>
+  </nav>
+  <main>
+    <header class="hero">
+      <h1>棒球物理</h1>
+      <p>球離手之後，只剩重力和空氣。空氣能做多少事？</p>
+    </header>
+
+    <section class="compare" aria-labelledby="cmp-title">
+      <h2 id="cmp-title">先猜：把旋轉拿掉，或搬到高山球場，球路會怎麼變？</h2>
+      <div class="switches">
+        <fieldset><legend>旋轉</legend>
+          <label><input type="radio" name="spin" value="1" checked><span>有</span></label>
+          <label><input type="radio" name="spin" value="0"><span>沒有</span></label>
+        </fieldset>
+        <fieldset><legend>球場</legend>
+          <label><input type="radio" name="alt" value="0" checked><span>平地</span></label>
+          <label><input type="radio" name="alt" value="1600"><span>丹佛庫爾斯（海拔 1600 m）</span></label>
+        </fieldset>
+      </div>
+      <div class="lanes">
+        <figure>
+          <figcaption><b>投球</b>四縫線速球 153 km/h</figcaption>
+          <svg id="pitch-view" viewBox="0 0 640 300" role="img" aria-labelledby="pitch-result"></svg>
+          <p class="result" id="pitch-result" aria-live="polite"></p>
+        </figure>
+        <figure>
+          <figcaption><b>打擊</b>初速 158 km/h，仰角 28°</figcaption>
+          <svg id="bat-view" viewBox="0 0 640 300" role="img" aria-labelledby="bat-result"></svg>
+          <p class="result" id="bat-result" aria-live="polite"></p>
+        </figure>
+      </div>
+      <p class="why" id="why" hidden></p>
+      <p class="note">灰色虛線是平地、有旋轉的球。投球圖的高度放大約 4 倍。數字是模型估算，不是實測。</p>
+    </section>
+
+    <section class="doors" aria-label="三個模擬">
+      <a class="door" href="../baseball-cfd/index.html"><img src="img/air.jpg" width="720" height="450" alt="棒球周圍的氣流線" loading="lazy"><span><b>1　空氣怎麼推球？</b>縫線會改變氣流離開球的位置。</span></a>
+      <a class="door" href="../pitch-spin/index.html" id="go-pitch"><img src="img/pitch.jpg" width="720" height="450" alt="兩顆球停在打者必須決定的瞬間" loading="lazy"><span><b>2　投球怎麼彎？</b>兩顆球看起來一樣，哪一顆會掉下去？</span></a>
+      <a class="door" href="../barrel-angle/index.html" id="go-bat"><img src="img/bat.jpg" width="720" height="450" alt="球場上空的擊球軌跡" loading="lazy"><span><b>3　打擊飛多遠？</b>同一球，換一座球場還會是全壘打嗎？</span></a>
+    </section>
+
+    <section class="more">
+      <h2>進階</h2>
+      <ul>
+        <li><a href="../baseball-lab/index.html">氣流 × 旋轉實驗室</a>：預先算好的 3D 流場，配上投球數據</li>
+        <li><a href="../pitch-spin/vpython.html">投球的 VPython 版</a>：附可以自己改的 Python 程式</li>
+      </ul>
+      <details>
+        <summary>三頁用的是同一套物理嗎？</summary>
+        <p>投球和打擊共用同一顆球（145 g、半徑 3.66 cm）、同一條升力公式和同一個海拔與空氣密度的關係。升力係數 C<sub>L</sub> = 1 ÷ (2.32 + 0.4 ÷ S)，S 是球皮轉動的速度除以球速（Sawicki 等人，2003）。</p>
+        <p>不同的是校正值。投球頁的阻力係數是 0.33；打擊頁為了符合影片裡的飛行距離，阻力係數用 0.398，升力乘 1.042。這是調整模型的結果，不代表打出去的球阻力一定比較大。</p>
+        <p>氣流頁用另一個近似模型來算縫線的影響，數字不會和這兩頁完全相同。</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

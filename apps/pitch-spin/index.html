@@ -8,16 +8,19 @@
   <title>SPIN 投球旋轉實驗室 | Physics Lab</title>
   <link rel="icon" href="../../assets/img/apps/pitch-spin.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="../baseball/nav.css?v=1">
   <script src="lib/three.min.js" defer></script>
-  <script src="pitch.js?v=10" defer></script>
+  <script src="../baseball/aero.js?v=1" defer></script>
+  <script src="pitch.js?v=11" defer></script>
   <script src="pitchlab.js?v=9" defer></script>
   <script src="pitchmap.js?v=1" defer></script>
-  <script src="app.js?v=10" defer></script>
+  <script src="app.js?v=11" defer></script>
   <script src="explainer.js?v=3" defer></script>
-  <script src="field.js?v=9" defer></script>
+  <script src="field.js?v=10" defer></script>
 </head>
 <body>
   <header class="topbar"><a href="../index.html" class="back-link">← Physics Lab</a><span>投球物理 / PITCH SPIN &amp; MOVEMENT</span><a href="#lab">3D 旋轉實驗室 ↓</a></header>
+  <nav class="bb-nav" aria-label="棒球物理"><a href="../baseball/index.html">總覽</a><a href="../baseball-cfd/index.html">1 空氣怎麼推球</a><a href="../pitch-spin/index.html" aria-current="page">2 投球怎麼彎</a><a href="../barrel-angle/index.html">3 打擊飛多遠</a></nav>
   <main>
     <header class="hero">
       <div><p class="eyebrow">兩顆球看起來一樣，哪一顆會掉下去？</p><h1><span class="wordmark">SPIN</span><span class="hero-subtitle">投球旋轉實驗室</span></h1></div>
@@ -168,6 +171,11 @@
             <p class="hint" id="ssw-hint"></p>
             <button type="button" id="ssw-switch-two" class="mini-button" hidden style="margin-top:6px;">切換為二縫線以啟用</button>
             <p class="hint"><a href="../baseball-cfd/index.html">想看縫線怎麼改變氣流 → 棒球縫線流場實驗室 ↗</a></p>
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="air">空氣</label></div>
+            <select id="air"><option value="0">平地球場</option><option value="1600">高山球場（丹佛庫爾斯，海拔 1600 m）</option></select>
+            <p class="hint" id="air-hint" hidden>空氣密度只剩平地的 86%，托球的力變小了。最上面的「哪一顆會掉下去？」和照實測位移畫的球仍用平地數據。</p>
           </div>
           <details class="release-box">
             <summary>出手點（可自己調）</summary>

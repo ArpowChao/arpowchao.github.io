@@ -70,3 +70,7 @@ PitchLab 的 15 顆實測球（70–96 km/h）只用來檢查模型。App 沒有
 
 - three.js r160（MIT），`apps/pitch-spin/lib/three.min.js`，已移除載入時的棄用警告。
 - GlowScript 函式庫（隨 `vpython` 7.6.5 套件發佈，MIT），`apps/pitch-spin/lib/glow/`，含 jQuery 與 jQuery UI。
+
+## 高山球場的空氣
+
+「空氣」選單（或網址 `?alt=1600`）把密度從 1.2 降到約 1.03 kg/m³（海拔 1600 m，標準大氣公式）。照實測位移畫的球不受影響，因為它們的位移已經固定。球與空氣的共用公式在 `apps/baseball/aero.js`。
