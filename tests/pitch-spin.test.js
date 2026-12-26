@@ -101,3 +101,14 @@ test('the movement panel uses one basis: release to plate', () => {
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../apps/pitch-spin/app.js'), 'utf8');
   assert.ok(!app.includes('statcast40') && !app.includes('.breakCm'));
 });
+
+test('the release angle follows the pitch: no centre aiming and no second pitch choice', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '../apps/pitch-spin/index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '../apps/pitch-spin/app.js'), 'utf8');
+  for (const id of ['aim-mode', 'f-aim']) {
+    const options = html.match(new RegExp(`id="${id}"[\\s\\S]*?</select>`))[0].match(/value="(\w+)"/g);
+    assert.deepEqual(options, ['value="real"', 'value="manual"']);
+  }
+  assert.doesNotMatch(html + js, /pitch-type|type-row|正中央/);
+});
