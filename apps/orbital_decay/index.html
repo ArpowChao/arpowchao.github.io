@@ -125,10 +125,10 @@
                     <div class="slider-group">
                         <div class="slider-header">
                             <label for="speed-slider">模擬更新速度</label>
-                            <span class="slider-value" id="speed-val">1000x</span>
+                            <span class="slider-value" id="speed-val">1,200 倍</span>
                         </div>
                         <input type="range" id="speed-slider" min="10" max="10000" step="10" value="2000">
-                        <span class="slider-desc">每影格執行的物理步長數 (dt = 0.001s)</span>
+                        <span class="slider-desc">真實時間的幾倍</span>
                     </div>
 
                     <!-- 初始軌道高度 -->
@@ -154,11 +154,11 @@
                     <!-- 大氣阻力放大倍率 -->
                     <div class="slider-group">
                         <div class="slider-header">
-                            <label for="drag-slider">阻力強度放大率</label>
-                            <span class="slider-value" id="drag-val">2.0e5 x</span>
+                            <label for="drag-slider">高空阻力放大</label>
+                            <span class="slider-value" id="drag-val">1,000 倍</span>
                         </div>
-                        <input type="range" id="drag-slider" min="100" max="2000000" step="100" value="200000">
-                        <span class="slider-desc">調節阻力。設為 500~2000 等低值時可觀察到「軌道衰減速度反增」物理悖論</span>
+                        <input type="range" id="drag-slider" min="0" max="5" step="0.1" value="3">
+                        <span class="slider-desc">真實的衛星從 400 公里掉下來約要半年，所以把高空阻力放大。空氣變濃後，放大會自動減到 1 倍。<strong id="boost-now"></strong></span>
                     </div>
                 </div>
             </section>
@@ -195,6 +195,7 @@
         </footer>
     </div>
 
-    <script src="app.js"></script>
+    <script src="air.js?v=1"></script>
+    <script src="app.js?v=2"></script>
 </body>
 </html>
