@@ -131,14 +131,31 @@ test('the Python program and the Colab notebook hold the same pitches as the pag
   const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
   const py = read('apps/pitch-spin/pitch_spin_vpython.py'), nb = read('notebooks/baseball_aerodynamics.ipynb');
   const vra = P.REAL_VRA;
-  const pyRows = [...py.matchAll(/\['([^']+)', (\d+), (\d+), ([\d.]+), ([\d.]+), '(four|two)', (-?[\d.]+)\]/g)];
+  const pyRows = [...py.matchAll(/\['([^']+)', (\d+), (\d+), ([\d.]+), ([\d.]+), '(four|two)', (-?[\d.]+), ([\d.]+)\]/g)];
   const nbRows = [...nb.matchAll(/'[A-Z][\w-]+': +\((\d+), (\d+), ([\d.]+), ([\d.]+), \((-?\d+), (-?\d+)\)\)/g)];
   const keys = Object.keys(P.PRESETS);
   assert.equal(pyRows.length, keys.length); assert.equal(nbRows.length, keys.length);
   keys.forEach((k, i) => {
     const q = P.PRESETS[k], a = pyRows[i], b = nbRows[i].slice(1).map(Number);
-    assert.deepEqual([a[2], a[3], a[4], a[7]].map(Number), [q.speedKmh, q.rpm, q.tilt, vra[k]], k);
+    assert.deepEqual([a[2], a[3], a[4], a[7], a[8]].map(Number), [q.speedKmh, q.rpm, q.tilt, vra[k], P.REAL_HRA[k]], k);
     near(Math.cos(Number(a[5]) * Math.PI / 180), q.efficiency, 0.001, k); assert.equal(a[6], q.seams);
     assert.deepEqual(b, [q.speedKmh, q.rpm, q.tilt, q.efficiency, ...q.observed], k);
   });
+});
+
+test('thrown at the measured release direction, every pitch lands near its real big-league average', () => {
+  // average plate position in cm (catcher's view), right-handers, nine days of 2026 Statcast data
+  const real = { fourSeam: [0, 85], sinker: [-5, 73], cutter: [8, 75], slider: [11, 55], sweeper: [12, 61], curveball: [5, 54], changeup: [-10, 54], splitter: [-7, 51] };
+  for (const [k, q] of Object.entries(P.PRESETS)) {
+    const r = P.simulate({ ...q, pitchType: k, aimMode: 'real' }), l = P.simulate({ ...q, hand: 'L', tilt: (12 - q.tilt) % 12, pitchType: k, aimMode: 'real' });
+    near(r.plate[0] * 100, real[k][0], 12, k + ' x'); near(r.plate[2] * 100, real[k][1], 16, k + ' z');
+    near(l.plate[0], -r.plate[0], 1e-6, k + ' left-hander is the mirror image');
+  }
+});
+
+test('arm angle to release point follows the 2026 averages of 276 pitchers', () => {
+  for (const [angle, side, height] of [[15.5, 0.83, 1.54], [25.8, 0.73, 1.64], [35.2, 0.62, 1.74], [43.9, 0.50, 1.81], [53.6, 0.36, 1.88]]) {
+    const r = P.armAngleToRelease(angle, 'R');
+    near(-r.x, side, 0.04, angle + ' side'); near(r.z, height, 0.04, angle + ' height');
+  }
 });

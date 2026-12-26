@@ -17,7 +17,8 @@ slow = 8              # 慢動作倍率
 release_height = 1.78 # 出手高度 (m)：上肩約 1.95、四分之三約 1.78、側投約 1.30、低肩約 0.75
 release_side = 0.55   # 出手左右 (m)：往手臂側偏離投手板中線多少（右投往三壘側）
 extension = 1.74      # 延伸距離 (m)：出手點比投手板往本壘前進多少
-release_angle = -1.6  # 出手仰角（度，往上為正）：用真實投手的約略平均；四縫線約 −1.6、伸卡 −2.0、卡特 −1.0、滑球 −0.5、曲球 +1.6、變速 −1.3、指叉 −1.4
+release_angle = -1.8  # 出手仰角（度，往上為正）：大聯盟平均；四縫線 −1.8、伸卡 −1.3、滑球 −1.1、曲球 +0.4
+release_side_angle = 2.7  # 出手偏角（度）：往手臂的另一側偏多少（右投往一壘側），抵銷旋轉造成的橫移
 aim_with_spin = None  # None：用上面的 release_angle 出手；True：改成修正出手方向，讓會旋轉的球投進正中央
 
 # ---------- 物理常數 ----------
@@ -95,7 +96,7 @@ def fly(p, v, omega, magnus, dt=0.0005):
 
 
 def aim():
-    # 預設：用 release_angle（真實投手的出手仰角）出手，左右直線對準本壘中央
+    # 預設：用 release_angle、release_side_angle（真實投手的平均）出手
     # aim_with_spin = True 時：反覆修正出手方向，讓會旋轉的球通過好球帶中心
     p0 = release_point()
     speed = speed_kmh / 3.6
@@ -104,6 +105,7 @@ def aim():
     pitch_angle = atan2(target.z - p0.z, D)
     if aim_with_spin is None:
         a = radians(release_angle)
+        yaw = radians(release_side_angle) * (1 if hand == 'R' else -1)
         return speed * vector(cos(a) * sin(yaw), -cos(a) * cos(yaw), sin(a))
     for i in range(40):
         v0 = speed * vector(cos(pitch_angle) * sin(yaw), -cos(pitch_angle) * cos(yaw), sin(pitch_angle))
@@ -232,18 +234,18 @@ def set_gyro(s):
 
 
 # 球種：名稱、球速 kph、轉速 rpm、轉軸（時鐘）、陀螺角（度）、握法
-PRESETS = [['四縫線速球', 153, 2300, 1.0, 41.4, 'four', -1.6], ['伸卡球', 151, 2150, 2.0, 48.7, 'two', -2.0],
-           ['卡特球', 145, 2400, 11.5, 78.5, 'four', -1.0], ['滑球', 139, 2450, 9.75, 84.3, 'two', -0.5],
-           ['橫掃球', 133, 2594, 9.25, 69.5, 'two', -0.3], ['曲球', 129, 2605, 7.25, 70.7, 'four', 1.6],
-           ['變速球', 138, 1750, 2.5, 53.1, 'two', -1.3], ['指叉球', 139, 1368, 2.5, 58.7, 'two', -1.4]]
-# 每列最後一個數字：該球種真實投手（大聯盟約略平均）的出手仰角（度）；慢很多的球套用會偏低，可自行把仰角調高
+PRESETS = [['四縫線速球', 153, 2300, 1.0, 41.4, 'four', -1.8, 2.7], ['伸卡球', 151, 2150, 2.0, 48.7, 'two', -1.3, 3.3],
+           ['卡特球', 145, 2400, 11.5, 78.5, 'four', -1.1, 2.2], ['滑球', 139, 2450, 9.75, 84.3, 'two', -1.1, 2.0],
+           ['橫掃球', 133, 2594, 9.25, 69.5, 'two', -0.2, 1.5], ['曲球', 129, 2605, 7.25, 70.7, 'four', 0.4, 1.1],
+           ['變速球', 138, 1750, 2.5, 53.1, 'two', -1.2, 3.0], ['指叉球', 139, 1368, 2.5, 58.7, 'two', -1.4, 2.7]]
+# 每列最後兩個數字：大聯盟平均的出手仰角與偏角（度）；慢很多的球套用會偏低，可自行把仰角調高
 
 
 def choose(menu_obj):
-    global speed_kmh, rpm, tilt, gyro_deg, seams, release_angle
+    global speed_kmh, rpm, tilt, gyro_deg, seams, release_angle, release_side_angle
     for row in PRESETS:
         if row[0] == menu_obj.selected:
-            speed_kmh, rpm, tilt, gyro_deg, seams, release_angle = row[1], row[2], row[3], row[4], row[5], row[6]
+            speed_kmh, rpm, tilt, gyro_deg, seams, release_angle, release_side_angle = row[1], row[2], row[3], row[4], row[5], row[6], row[7]
             if hand == 'L':
                 tilt = (12 - tilt) % 12
     s_speed.value = speed_kmh
