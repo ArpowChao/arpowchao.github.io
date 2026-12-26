@@ -17,6 +17,7 @@
     cd: 0.398,
     altitudeM: 0,
     windMs: 0,
+    parkId: 'standard',
     mode: 'single',        // 'single' | 'fan'
     fanFilter: '0-90',     // '0-90' | '0-60' | '60-90'
     cameraPreset: 'stadium',
@@ -42,7 +43,7 @@
     deg88:    { speedKmh: 158, angleDeg: 88, sprayDeg: 0,   rpm: 1260, cd: 0.398, altitudeM: 0,    windMs: 0, mode: 'single', cam: 'side',    scale: 1.0 },
     foulPole: { speedKmh: 158, angleDeg: 28, sprayDeg: 48,  rpm: 1260, cd: 0.398, altitudeM: 0,    windMs: 0, mode: 'single', cam: 'catcher', scale: 1.0 },
     ohtani:   { speedKmh: 187, angleDeg: 28, sprayDeg: 0,   rpm: 1260, cd: 0.398, altitudeM: 0,    windMs: 0, mode: 'fan',    cam: 'stadium', scale: 1.0 },
-    coors:    { speedKmh: 158, angleDeg: 28, sprayDeg: -15, rpm: 1260, cd: 0.398, altitudeM: 1600, windMs: 0, mode: 'single', cam: 'stadium', scale: 1.0 }
+    coors:    { park: 'coors', speedKmh: 158, angleDeg: 28, sprayDeg: -15, rpm: 1260, cd: 0.398, altitudeM: 1600, windMs: 0, mode: 'single', cam: 'stadium', scale: 1.0 }
   };
 
   const SLIDER_META = [
@@ -96,6 +97,9 @@
     spherical: { radius: 85, theta: -0.38, phi: 1.28 }
   };
 
+  // Real photo of the selected park: `data` as soon as the park has one, `built` once the picture has loaded
+  const photoView = { data: null, built: null, token: 0 };
+
   // 7 Distinct Observation Perspectives
   const CAMERA_PRESETS = {
     stadium:  { pos: new T.Vector3(-22, 25, 56),   target: new T.Vector3(52, 12, 0),  fov: 40 },
@@ -108,7 +112,12 @@
   };
 
   function setCameraPreset(name, instant) {
+    if (name === 'seat' && !photoView.data) name = 'stadium';
     state.cameraPreset = name;
+    if (name === 'seat') {
+      const s = window.ParkShell.seat(photoView.data, camera.aspect);
+      CAMERA_PRESETS.seat = { pos: new T.Vector3(...s.pos), target: new T.Vector3(...s.look), fov: s.fov };
+    }
     const p = CAMERA_PRESETS[name] || CAMERA_PRESETS.stadium;
     camOrbit.goalPos.copy(p.pos);
     camOrbit.GoalTarget.copy(p.target);
@@ -122,6 +131,7 @@
     document.querySelectorAll('[data-cam]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.cam === name);
     });
+    syncPhotoView();
   }
 
   function syncSphericalFromPos() {
@@ -199,18 +209,19 @@
   // ---------- Build 3D Daylight Stadium (with Fair vs Foul Territory) ----------
   const batterGroup = new T.Group();
   let batterBatPivot = null;
+  let parkMats = null;
+  const SIDE_WALL_OFFSET_M = 16;
 
+  const stadium = new T.Group();
+  const ground = {};
+  const nightLights = new T.Group();
+  const peopleGroup = new T.Group();
+  const modelStands = new T.Group(); // replaced by the photo once it has loaded
+  scene.add(peopleGroup);
   function buildStadium() {
-    const stadium = new T.Group();
 
     const F = B.FIELD;
     const LINE = F.foulLineDeg * DEG;
-    const WALL_R = F.wallDistanceM;
-    const toXZ = (t, off, sign) => {
-      const ux = Math.cos(LINE), uz = sign * Math.sin(LINE);
-      const nx = -Math.sin(LINE), nz = sign * Math.cos(LINE);
-      return [t * ux + off * nx, t * uz + off * nz];
-    };
 
     // Authentic Major League Baseball Mowed Lawn Texture (alternating stripes)
     const makeGrassTexture = () => {
@@ -236,6 +247,7 @@
       const tex = new T.CanvasTexture(cv);
       tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.repeat.set(18, 18);
+      tex.colorSpace = T.SRGBColorSpace;
       return tex;
     };
 
@@ -258,12 +270,14 @@
       const tex = new T.CanvasTexture(cv);
       tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.repeat.set(10, 10);
+      tex.colorSpace = T.SRGBColorSpace;
       return tex;
     };
 
     const grassMat = new T.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.88 });
     const dirtMat = new T.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.92 });
     const chalkMat = new T.MeshBasicMaterial({ color: 0xffffff });
+    parkMats = { chalkMat };
 
     // 1. Single Seamless Master Grass Ground across entire ballpark (Fair & Foul are one uniform manicured field!)
     const masterField = new T.Mesh(new T.CircleGeometry(160, 96), grassMat);
@@ -283,6 +297,7 @@
     infieldDirt.rotation.x = -Math.PI / 2;
     infieldDirt.position.y = 0.003;
     stadium.add(infieldDirt);
+    ground.infieldDirt = infieldDirt;
 
     // 3. Inner Grass Diamond (lush green diamond between basepaths)
     const innerGrassShape = new T.Shape();
@@ -296,6 +311,7 @@
     innerGrass.rotation.x = -Math.PI / 2;
     innerGrass.position.y = 0.008;
     stadium.add(innerGrass);
+    ground.innerGrass = innerGrass;
 
     // 4. Elevated Pitcher's Mound & Pitching Rubber (18.44m from home plate)
     const mound = new T.Mesh(new T.CylinderGeometry(2.1, 2.74, 0.25, 36), dirtMat);
@@ -366,58 +382,9 @@
       stadium.add(deckRing, deckCore);
     }
 
-    // 5. Foul lines (±45°) & Foul Poles on the 110m wall
-    for (const sign of [-1, 1]) {
-      const line = new T.Mesh(new T.BoxGeometry(WALL_R, 0.03, 0.15), chalkMat);
-      line.rotation.y = -sign * LINE;
-      line.position.set((WALL_R / 2) * Math.cos(LINE), 0.018, sign * (WALL_R / 2) * Math.sin(LINE));
-      stadium.add(line);
-
-      const pole = new T.Mesh(
-        new T.CylinderGeometry(0.22, 0.22, 24, 12),
-        new T.MeshBasicMaterial({ color: 0xeab308 })
-      );
-      pole.position.set(WALL_R * Math.cos(LINE), 12, sign * WALL_R * Math.sin(LINE));
-      stadium.add(pole);
-
-      const poleLbl = makeTextSprite(sign < 0 ? '左外野標竿 (−45°)' : '右外野標竿 (+45°)', {
-        w: 380, h: 86, font: 'bold 30px "Segoe UI", sans-serif',
-        color: '#1f3140', bg: 'rgba(254,240,138,0.94)', border: '#ca8a04', scaleX: 10.5, scaleY: 2.3
-      });
-      poleLbl.position.set(WALL_R * Math.cos(LINE), 25.5, sign * WALL_R * Math.sin(LINE));
-      stadium.add(poleLbl);
-    }
-
-    // 6. Outfield warning track (4.5m wide along 110m wall) + Foul perimeter tracks
-    const outfieldTrack = new T.Mesh(
-      new T.RingGeometry(WALL_R - 4.5, WALL_R, 96, 1, -LINE, 2 * LINE),
-      dirtMat
-    );
-    outfieldTrack.rotation.x = -Math.PI / 2;
-    outfieldTrack.position.y = 0.003;
-    stadium.add(outfieldTrack);
-
-    // 7. Foul-territory side walls + 18.3m Backstop behind home plate
-    const sideOff = 16;
+    // 5. Backstop 18.3m behind home plate (foul lines, poles and outfield wall live in buildPark)
+    const sideOff = SIDE_WALL_OFFSET_M;
     const tJoin = Math.sqrt(Math.max(0, F.backstopM ** 2 - sideOff ** 2));
-    const padMat = new T.MeshStandardMaterial({ color: 0x2c4c3e, roughness: 0.7 });
-    for (const sign of [-1, 1]) {
-      const [x1, z1] = toXZ(tJoin, sideOff, sign);
-      const [x2, z2] = toXZ(WALL_R + 2, sideOff, sign);
-      const len = Math.hypot(x2 - x1, z2 - z1);
-      const wall = new T.Mesh(new T.BoxGeometry(len, 1.4, 0.35), padMat);
-      wall.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-      wall.position.set((x1 + x2) / 2, 0.7, (z1 + z2) / 2);
-      stadium.add(wall);
-
-      const [px, pz] = [WALL_R * Math.cos(LINE), sign * WALL_R * Math.sin(LINE)];
-      const len2 = Math.hypot(x2 - px, z2 - pz);
-      const cap = new T.Mesh(new T.BoxGeometry(len2, 2.5, 0.35), padMat);
-      cap.rotation.y = -Math.atan2(z2 - pz, x2 - px);
-      cap.position.set((x2 + px) / 2, 1.25, (z2 + pz) / 2);
-      stadium.add(cap);
-    }
-
     const phiJoin = LINE + Math.atan2(sideOff, tJoin);
     const thStart = Math.PI / 2 - (2 * Math.PI - phiJoin);
     const thLen = 2 * Math.PI - 2 * phiJoin;
@@ -442,102 +409,9 @@
     backLbl.position.set(-F.backstopM - 1, 12.2, 0);
     stadium.add(backLbl);
 
-    // 8. Distance arcs inside fair territory (50m, 100m)
-    const arcMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: T.DoubleSide });
-    for (const dist of [50, 100]) {
-      const ring = new T.Mesh(new T.RingGeometry(dist - 0.16, dist + 0.16, 64, 1, -LINE, 2 * LINE), arcMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.016;
-      stadium.add(ring);
-      const lbl = makeTextSprite(`${dist}m`, {
-        color: '#1f3140', bg: 'rgba(255,255,255,0.92)', border: '#cbd5e1', scaleX: 7, scaleY: 2.5
-      });
-      lbl.position.set(dist, 1.5, 10);
-      stadium.add(lbl);
-    }
-
-    // 6. Outfield wall (110 m) from foul pole to foul pole
-    const wallHeight = F.wallHeightM;
-    const wallArc = 2 * LINE;
-    const wallMesh = new T.Mesh(
-      new T.CylinderGeometry(WALL_R, WALL_R, wallHeight, 72, 1, true, Math.PI / 2 - wallArc / 2, wallArc),
-      new T.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.7, side: T.DoubleSide })
-    );
-    wallMesh.position.y = wallHeight / 2;
-    stadium.add(wallMesh);
-    const yellowTop = new T.Mesh(
-      new T.CylinderGeometry(WALL_R, WALL_R, 0.24, 72, 1, true, Math.PI / 2 - wallArc / 2, wallArc),
-      new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide })
-    );
-    yellowTop.position.y = wallHeight + 0.12;
-    stadium.add(yellowTop);
-
-    const wall110Label = makeTextSprite('110m 全壘打牆', {
-      w: 320, h: 88, font: 'bold 32px "Segoe UI", sans-serif',
-      color: '#1f3140', bg: 'rgba(254,240,138,0.95)', border: '#ca8a04', scaleX: 9.2, scaleY: 2.5
-    });
-    wall110Label.position.set(110, 4.2, 0);
-    stadium.add(wall110Label);
-
-    // 7. Outfield & Infield Grandstands
-    const standSlopes = [
-      { rStart: 112, rEnd: 140, yStart: 2.8, yEnd: 16.5, thMin: -0.78, thMax: 0.78, rows: 12, cols: 80 },
-      { rStart: 22,  rEnd: 42,  yStart: 2.0, yEnd: 12.0, thMin: 2.05,  thMax: 4.25, rows: 8,  cols: 54 }
-    ];
-    const seatGeo = new T.BoxGeometry(0.95, 0.7, 0.95);
-    const seatMat = new T.MeshBasicMaterial({ color: 0xffffff });
-    const palette = [
-      new T.Color(0x2563eb), new T.Color(0x3b82f6), new T.Color(0x60a5fa),
-      new T.Color(0xf8fafc), new T.Color(0x16a34a), new T.Color(0xf59e0b),
-      new T.Color(0xef4444), new T.Color(0x64748b)
-    ];
-
-    standSlopes.forEach((sec) => {
-      const tierGeo = new T.CylinderGeometry(
-        sec.rEnd,
-        sec.rStart,
-        sec.yEnd - sec.yStart,
-        48,
-        1,
-        true,
-        Math.PI / 2 + sec.thMin,
-        sec.thMax - sec.thMin
-      );
-      const tier = new T.Mesh(
-        tierGeo,
-        new T.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, side: T.DoubleSide })
-      );
-      tier.position.y = (sec.yStart + sec.yEnd) / 2;
-      stadium.add(tier);
-
-      const count = sec.rows * sec.cols;
-      const crowd = new T.InstancedMesh(seatGeo, seatMat, count);
-      const dummy = new T.Matrix4();
-      let idx = 0;
-      for (let r = 0; r < sec.rows; r++) {
-        const u = r / Math.max(1, sec.rows - 1);
-        const rad = sec.rStart + u * (sec.rEnd - sec.rStart);
-        const y = sec.yStart + u * (sec.yEnd - sec.yStart) + 0.4;
-        for (let c = 0; c < sec.cols; c++) {
-          const v = (c + 0.5) / sec.cols;
-          const ang = sec.thMin + v * (sec.thMax - sec.thMin);
-          const px = rad * Math.cos(ang);
-          const pz = rad * Math.sin(ang);
-          dummy.makeRotationY(-ang);
-          dummy.setPosition(px, y, pz);
-          crowd.setMatrixAt(idx, dummy);
-          crowd.setColorAt(idx, palette[(r * 13 + c * 7) % palette.length]);
-          idx++;
-        }
-      }
-      crowd.instanceMatrix.needsUpdate = true;
-      if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
-      stadium.add(crowd);
-    });
-
-    // 8. Four Stadium Floodlight Towers (authentic night-game lighting towers)
+    // 7. Four Stadium Floodlight Towers (authentic night-game lighting towers)
     const towerCoords = [
-      [-14, -40], [-14, 40], [120, -64], [120, 64]
+      [-34, -48], [-34, 48], [120, -64], [120, 64]
     ];
     const towerPillarGeo = new T.CylinderGeometry(0.45, 0.75, 42, 8);
     const towerMat = new T.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
@@ -578,10 +452,200 @@
       head.add(glowSprite);
 
       tower.add(head);
-      stadium.add(tower);
+      nightLights.add(tower);
     });
+    stadium.add(nightLights);
 
     scene.add(stadium);
+  }
+
+  // ---------- Park-specific geometry: foul lines, poles, outfield wall, labels and outfield stand ----------
+  const parkGroup = new T.Group();
+  scene.add(parkGroup);
+
+  function disposePark() {
+    parkGroup.traverse((o) => {
+      if (o === parkGroup) return;
+      if (o.geometry && !o.isSprite) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      if (o.material && o.material !== parkMats.chalkMat) {
+        if (o.material.map) o.material.map.dispose();
+        if (o.material.uniforms) { o.material.uniforms.map.value.dispose(); o.material.uniforms.crowd.value.dispose(); }
+        o.material.dispose();
+      }
+    });
+    parkGroup.clear();
+    modelStands.clear();
+    photoView.data = null;
+    photoView.built = null;
+    photoView.token++;
+  }
+
+  function loadParkPhoto(park) {
+    const data = (window.ParkPhotos || {})[park.id];
+    photoView.data = data || null;
+    document.querySelector('[data-cam="seat"]').hidden = !data;
+    const credit = $('photo-credit');
+    credit.hidden = !data;
+    credit.textContent = '';
+    if (!data) return;
+    const link = document.createElement('a');
+    link.href = data.page;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = `照片：${data.author}，${data.license}`;
+    credit.append(link);
+    const token = photoView.token;
+    new T.TextureLoader().load(data.src, (tex) => {
+      if (token !== photoView.token) { tex.dispose(); return; }
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      photoView.built = window.ParkShell.build(T, park, data, tex, {
+        wallAt: B.wallAt, backstopM: B.FIELD.backstopM, sideOffsetM: SIDE_WALL_OFFSET_M
+      });
+      parkGroup.add(photoView.built.shell, photoView.built.field);
+      photoView.texture = tex;
+      syncPhotoView();
+    });
+  }
+
+  function syncPhotoView() {
+    // The photo is sharp only near the photographer's line of sight. Views that look across it use the modelled
+    // park, and every view except the photographer's own seat keeps the modelled field under the real stands.
+    const on = Boolean(photoView.built) && !['side', 'top', 'outfield'].includes(state.cameraPreset);
+    const field = on && state.cameraPreset === 'seat';
+    if (photoView.built) {
+      photoView.built.shell.visible = on;
+      photoView.built.field.visible = field;
+    }
+    stadium.visible = !field;
+    peopleGroup.visible = !field;
+    nightLights.visible = !on && nightLights.userData.open;
+    modelStands.visible = !on;
+    const near = modelStands.getObjectByName('near');
+    if (near) near.visible = state.cameraPreset !== 'side';
+  }
+
+  // Quad strip swept over spray angle; each edge is given by a (deg) => [radius, y] function.
+  function sweepStrip(degs, inner, outer, mat) {
+    const pos = [], idx = [];
+    degs.forEach((d, i) => {
+      for (const edge of [inner, outer]) {
+        const [rad, y] = edge(d);
+        pos.push(rad * Math.cos(d * DEG), y, rad * Math.sin(d * DEG));
+      }
+      if (i > 0) {
+        const k = 2 * i;
+        idx.push(k - 2, k - 1, k, k, k - 1, k + 1);
+      }
+    });
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new T.Mesh(geo, mat);
+  }
+
+  function buildPark(park) {
+    disposePark();
+    const F = B.FIELD;
+    const LINE = F.foulLineDeg * DEG;
+    const { chalkMat } = parkMats;
+    parkGroup.add(modelStands);
+    const look = window.ParkModels.LOOK[park.id] || {};
+    ground.infieldDirt.visible = look.infield !== 'turf';
+    ground.innerGrass.visible = look.infield !== 'dirt';
+    const dist = (d) => B.wallAt(park, d).distanceM;
+    const height = (d) => B.wallAt(park, d).heightM;
+    const toXZ = (t, off, sign) => [
+      t * Math.cos(LINE) - off * Math.sin(LINE),
+      sign * (t * Math.sin(LINE) + off * Math.cos(LINE))
+    ];
+
+    // Sample every 0.75°, plus both sides of every height step so steps stay vertical.
+    const degs = [];
+    for (let d = -45; d <= 45; d += 0.75) degs.push(d);
+    park.heights.slice(1).forEach(([d]) => degs.push(d - 0.01, d));
+    park.points.forEach(([d]) => degs.push(d));
+    degs.sort((a, b) => a - b);
+
+    const padMat = new T.MeshStandardMaterial({ color: 0x2c4c3e, roughness: 0.7 });
+    for (const sign of [-1, 1]) {
+      const poleR = dist(sign * F.foulLineDeg);
+      const poleH = height(sign * F.foulLineDeg);
+      const [px, pz] = [poleR * Math.cos(LINE), sign * poleR * Math.sin(LINE)];
+
+      const line = new T.Mesh(new T.BoxGeometry(poleR, 0.03, 0.15), chalkMat);
+      line.rotation.y = -sign * LINE;
+      line.position.set(px / 2, 0.018, pz / 2);
+      const pole = new T.Mesh(
+        new T.CylinderGeometry(0.22, 0.22, 24, 12),
+        new T.MeshBasicMaterial({ color: 0xeab308 })
+      );
+      pole.position.set(px, 12, pz);
+      const poleLbl = makeTextSprite(`${sign < 0 ? '左外野標竿' : '右外野標竿'} ${Math.round(poleR)}m`, {
+        w: 380, h: 86, font: 'bold 30px "Segoe UI", sans-serif',
+        color: '#1f3140', bg: 'rgba(254,240,138,0.94)', border: '#ca8a04', scaleX: 10.5, scaleY: 2.3
+      });
+      poleLbl.position.set(px, 25.5, pz);
+      parkGroup.add(line, pole, poleLbl);
+
+      // Foul-territory side wall, and the cap joining it to the pole
+      const sideOff = SIDE_WALL_OFFSET_M;
+      const [x1, z1] = toXZ(Math.sqrt(Math.max(0, F.backstopM ** 2 - sideOff ** 2)), sideOff, sign);
+      const [x2, z2] = toXZ(poleR + 2, sideOff, sign);
+      for (const [xa, za, xb, zb, h] of [[x1, z1, x2, z2, 1.4], [px, pz, x2, z2, Math.min(poleH, 2.5)]]) {
+        const wall = new T.Mesh(new T.BoxGeometry(Math.hypot(xb - xa, zb - za), h, 0.35), padMat);
+        wall.rotation.y = -Math.atan2(zb - za, xb - xa);
+        wall.position.set((xa + xb) / 2, h / 2, (za + zb) / 2);
+        modelStands.add(wall);
+      }
+    }
+
+    // Warning track (4.5m), outfield wall and yellow home-run line
+    const outfieldTrack = sweepStrip(degs, (d) => [dist(d) - 4.5, 0.003], (d) => [dist(d), 0.003],
+      new T.MeshStandardMaterial({ color: 0xb8703f, roughness: 0.92, side: T.DoubleSide }));
+    const wallMesh = sweepStrip(degs, (d) => [dist(d), 0], (d) => [dist(d), height(d)],
+      new T.MeshStandardMaterial({ color: look.wall || 0x1b4332, roughness: 0.7, side: T.DoubleSide }));
+    const yellowTop = sweepStrip(degs, (d) => [dist(d), height(d)], (d) => [dist(d), height(d) + 0.24],
+      new T.MeshBasicMaterial({ color: 0xfacc15, side: T.DoubleSide }));
+    parkGroup.add(outfieldTrack);
+    modelStands.add(wallMesh, yellowTop);
+
+    // Published distances written above the wall
+    park.points.slice(1, -1).forEach(([d, m]) => {
+      const lbl = makeTextSprite(`${Math.round(m)}m`, {
+        w: 190, h: 88, font: 'bold 34px "Segoe UI", sans-serif',
+        color: '#1f3140', bg: 'rgba(254,240,138,0.95)', border: '#ca8a04', scaleX: 5.6, scaleY: 2.6
+      });
+      lbl.position.set(m * Math.cos(d * DEG), height(d) + 2.2, m * Math.sin(d * DEG));
+      parkGroup.add(lbl);
+    });
+
+    // Distance arcs (50m, 100m), drawn only where they are in front of the wall
+    const arcMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: T.DoubleSide });
+    for (const arc of [50, 100]) {
+      const inside = degs.filter((d) => dist(d) > arc + 1);
+      if (inside.length > 1) {
+        parkGroup.add(sweepStrip(inside, () => [arc - 0.16, 0.016], () => [arc + 0.16, 0.016], arcMat));
+      }
+      const lbl = makeTextSprite(`${arc}m`, {
+        color: '#1f3140', bg: 'rgba(255,255,255,0.92)', border: '#cbd5e1', scaleX: 7, scaleY: 2.5
+      });
+      lbl.position.set(arc, 1.5, 10);
+      parkGroup.add(lbl);
+    }
+
+    // Stands and landmarks; where the park borders the bay there is water instead of an outfield stand.
+    const seaFrom = park.waterFromDeg === undefined ? Infinity : park.waterFromDeg;
+    const outline = window.ParkShell.outline(park, B.wallAt, F.backstopM, SIDE_WALL_OFFSET_M);
+    modelStands.add(window.ParkModels.build(T, park, { dist, height, sweepStrip, outline, seaFrom }));
+    nightLights.userData.open = !park.dome;
+    if (seaFrom < 45) {
+      parkGroup.add(sweepStrip(degs.filter((d) => d >= seaFrom), (d) => [dist(d) + 4, 0.02], () => [175, 0.02],
+        new T.MeshStandardMaterial({ color: 0x1d5f8a, roughness: 0.25, metalness: 0.2, side: T.DoubleSide })));
+    }
+    loadParkPhoto(park);
   }
 
   // ---------- Build 3D Mannequins ----------
@@ -628,7 +692,7 @@
     batterBatPivot.add(bat);
 
     batterGroup.add(batterBatPivot);
-    scene.add(batterGroup);
+    peopleGroup.add(batterGroup);
 
     const darkMat = new T.MeshStandardMaterial({ color: 0x475569, roughness: 0.55 });
     const catcher = new T.Group();
@@ -645,7 +709,7 @@
     cLegR.position.set(0, 0.55, 0.22);
     cLegR.rotation.x = 0.35;
     catcher.add(cTorso, cHead, cLegL, cLegR);
-    scene.add(catcher);
+    peopleGroup.add(catcher);
 
     const umpire = new T.Group();
     umpire.position.set(-2.25, 0, 0.12);
@@ -658,7 +722,7 @@
     const uLegR = makeLimb(0.085, 0.82, darkMat);
     uLegR.position.set(0, 0.82, 0.16);
     umpire.add(uTorso, uHead, uLegL, uLegR);
-    scene.add(umpire);
+    peopleGroup.add(umpire);
 
     const fielderCoords = [
       [18.4, 0], [34, -14], [34, 14], [26, -22], [26, 22],
@@ -668,11 +732,12 @@
     fielderCoords.forEach(([fx, fz]) => {
       const f = new T.Mesh(new T.CylinderGeometry(0.25, 0.25, 1.75, 10), fielderMat);
       f.position.set(fx, 0.88, fz);
-      scene.add(f);
+      peopleGroup.add(f);
     });
   }
 
   buildStadium();
+  buildPark(B.getPark(state.parkId));
   buildMannequins();
 
   // ---------- Dynamic 3D Trajectory Group (Sleek Luminous Tracers) ----------
@@ -724,7 +789,9 @@
   }
 
   // Convert 2D plane path (x, y) + horizontal sprayDeg into 3D coordinates (X, Y, Z)
-  function samplePathUpToTime(path, tMax, sprayDeg) {
+  function samplePathUpToTime(sim, tNow, sprayDeg) {
+    const path = sim.path;
+    const tMax = sim.wallHitTimeS === null ? tNow : Math.min(tNow, sim.wallHitTimeS); // stops at the wall
     const sRad = (Number(sprayDeg) || 0) * DEG;
     const cosS = Math.cos(sRad);
     const sinS = Math.sin(sRad);
@@ -795,7 +862,7 @@
 
       // 1. Vacuum comparison trajectory (⚪ 銀白對照線，教科書拋物線，45° 最遠)
       if (state.showVacuum && cmp.vacuum) {
-        const vacPts = samplePathUpToTime(cmp.vacuum.path, state.animTime, state.sprayDeg);
+        const vacPts = samplePathUpToTime(cmp.vacuum, state.animTime, state.sprayDeg);
         addStatcastTracer(trajGroup, vacPts, {
           coreRadius: 0.065,
           coreColor: 0xe2e8f0,
@@ -824,7 +891,7 @@
 
       // 2. Drag-only comparison trajectory (🔵 皇家藍，僅空氣阻力，無後旋升力)
       if (state.showDragOnly && cmp.dragOnly) {
-        const dragPts = samplePathUpToTime(cmp.dragOnly.path, state.animTime, state.sprayDeg);
+        const dragPts = samplePathUpToTime(cmp.dragOnly, state.animTime, state.sprayDeg);
         addStatcastTracer(trajGroup, dragPts, {
           coreRadius: 0.075,
           coreColor: 0x3b82f6,
@@ -852,7 +919,7 @@
       }
 
       // 3. Full Aerodynamic trajectory (🌟 耀眼金黃 for Fair; 🔴 雷射紅 for Foul)
-      const fullPts = samplePathUpToTime(cmp.full.path, state.animTime, state.sprayDeg);
+      const fullPts = samplePathUpToTime(cmp.full, state.animTime, state.sprayDeg);
       const isFoul = !cmp.full.isFair;
       const isBarrel = cmp.full.isBarrel && cmp.full.isFair;
 
@@ -894,7 +961,7 @@
         apexBorderColor = '#eab308';
         apexBgColor = 'rgba(254, 240, 138, 0.95)';
         apexTextColor = '#78350f';
-        apexTitle = '🌟 真實擊球 (Barrel 全壘打)';
+        apexTitle = '🌟 真實擊球 (Barrel)';
       } else {
         // 一般界內球 — 亦為耀眼金黃白金光束，完全避免與草皮綠色混淆
         tracerOpts = {
@@ -989,7 +1056,7 @@
         if (state.fanFilter === '0-60' && deg > 60) return;
         if (state.fanFilter === '60-90' && deg < 60) return;
 
-        const pts = samplePathUpToTime(sim.path, state.animTime, state.sprayDeg);
+        const pts = samplePathUpToTime(sim, state.animTime, state.sprayDeg);
         if (pts.length < 2) return;
 
         const inBarrel = bz.isBarrelEligible && deg >= bz.minDeg && deg <= bz.maxDeg && sim.isFair;
@@ -1050,7 +1117,7 @@
 
       if (bz.isBarrelEligible && barrelCount > 0 && state.animTime > 1.2 && state.fanFilter !== '60-90') {
         barrelApexSum.multiplyScalar(1 / barrelCount);
-        const label = makeTextSprite(`Barrel 全壘打區間 ${bz.minDeg}～${bz.maxDeg}°`, {
+        const label = makeTextSprite(`Barrel 區間 ${bz.minDeg}～${bz.maxDeg}°`, {
           w: 380,
           h: 92,
           font: 'bold 36px "Segoe UI", sans-serif',
@@ -1077,9 +1144,15 @@
       altitudeM: state.altitudeM,
       windMs: state.windMs
     };
+    const park = B.getPark(state.parkId);
+    const wall = B.wallAt(park, state.sprayDeg);
+    cfg.wallDistanceM = wall.distanceM;
+    cfg.wallHeightM = wall.heightM;
+    state.wall = wall;
 
     state.comparison = B.compareModels(cfg);
     state.sweep = B.sweepAngles(cfg, 90, 1);
+    state.parkResults = B.compareParks(cfg);
 
     state.fanTrajectories = [];
     for (let deg = 0; deg <= 90; deg += 2) {
@@ -1099,6 +1172,7 @@
     }
 
     updateReadouts();
+    updateParkPicker();
     drawAngleChart();
     drawPhaseChart();
   }
@@ -1133,7 +1207,7 @@
     const sDir = sDeg === 0 ? '中外野' : (sDeg > 0 ? '右外野' : '左外野');
     $('hud-spray').innerHTML = `${sDeg > 0 ? '+' : ''}${sDeg}°<small>${sDir}</small>`;
 
-    const tCur = Math.min(state.animTime, full.hangTimeS);
+    const tCur = Math.min(state.animTime, full.wallHitTimeS === null ? full.hangTimeS : full.wallHitTimeS);
     let curX = full.carryM;
     for (let i = 0; i < full.path.length; i++) {
       if (full.path[i].t >= tCur) {
@@ -1161,7 +1235,7 @@
 
     if (!state.storyPlaying) {
       const windStr = state.windMs === 0 ? '無風' : (state.windMs > 0 ? `順風 +${state.windMs}m/s` : `逆風 ${state.windMs}m/s`);
-      $('hud-eyebrow').textContent = `${state.speedKmh} km/h · 水平 ${sprayDescription(state.sprayDeg)} · 海拔 ${state.altitudeM}m · ${windStr}`;
+      $('hud-eyebrow').textContent = `${B.getPark(state.parkId).name} · ${state.speedKmh} km/h · 水平 ${sprayDescription(state.sprayDeg)} · 海拔 ${state.altitudeM}m · ${windStr}`;
       $('hud-badge').textContent = state.paused ? '已暫停' : `播放 ×${state.timeScale === 0.125 ? '1/8' : state.timeScale}`;
 
       if (state.mode === 'fan') {
@@ -1184,6 +1258,9 @@
         } else if (state.angleDeg >= 60) {
           $('hud-title').textContent = `${state.angleDeg}度：超高沖天炮（最高點 ${Math.round(full.apexM)}m）`;
           $('hud-subtitle').textContent = `界內飛距離僅 ${Math.round(full.carryM)}m · 滯空長達 ${full.hangTimeS.toFixed(1)} 秒（真空原本可飛 ${Math.round(state.comparison.vacuum.carryM)}m）`;
+        } else if (full.outcome === 'WALL') {
+          $('hud-title').textContent = `${state.angleDeg}度：打中 ${state.wall.heightM} m 高的全壘打牆！`;
+          $('hud-subtitle').textContent = `牆在 ${Math.round(state.wall.distanceM)}m，球到牆時高度只有 ${full.heightAtWall.toFixed(1)}m（沒有牆的話可飛 ${Math.round(full.carryM)}m）`;
         } else if (full.outcome === 'HR') {
           $('hud-title').textContent = `${state.angleDeg}度：飛進 ${Math.round(full.carryM)}m 外野看台的全壘打！`;
           $('hud-subtitle').textContent = `界內有效全壘打 · 滯空 ${full.hangTimeS.toFixed(1)} 秒${full.isBarrel ? ' · 位於 MLB Barrel 甜蜜區' : ''}`;
@@ -1192,7 +1269,7 @@
           $('hud-subtitle').textContent = `界內 ${Math.round(full.carryM)}m · ${full.hangTimeS.toFixed(1)} 秒落地（靠後旋升力比真空 ${Math.round(state.comparison.vacuum.carryM)}m 還遠！）`;
         } else {
           $('hud-title').textContent = `${state.angleDeg}度：界內外野高飛接殺`;
-          $('hud-subtitle').textContent = `真實飛距離 ${Math.round(full.carryM)}m · 滯空 ${full.hangTimeS.toFixed(1)} 秒（空氣阻力吃掉 ${Math.round(state.comparison.netAeroLossM)}m）`;
+          $('hud-subtitle').textContent = `真實飛距離 ${Math.round(full.carryM)}m，離 ${Math.round(state.wall.distanceM)}m 的牆還差 ${Math.max(0, state.wall.distanceM - full.carryM).toFixed(1)}m · 滯空 ${full.hangTimeS.toFixed(1)} 秒（空氣阻力吃掉 ${Math.round(state.comparison.netAeroLossM)}m）`;
         }
       }
     }
@@ -1300,8 +1377,8 @@
       g.fillText(`${yVal}m`, pad.l - 6, py);
     }
 
-    // 110m Home Run Wall dashed line
-    const pyWall = yToPx(110);
+    // Home-run wall of the selected park, in the current spray direction
+    const pyWall = yToPx(state.wall.distanceM);
     g.strokeStyle = '#d97706';
     g.lineWidth = 1.3;
     g.setLineDash([5, 4]);
@@ -1312,7 +1389,7 @@
     g.setLineDash([]);
     g.fillStyle = '#b45309';
     g.textAlign = 'left';
-    g.fillText('110m 全壘打牆', pad.l + 6, pyWall - 8);
+    g.fillText(`${Math.round(state.wall.distanceM)}m 全壘打牆（${B.getPark(state.parkId).name}）`, pad.l + 6, pyWall - 8);
 
     g.fillStyle = '#c92a2a';
     g.fillText('x < 0 本壘後方界外區', pad.l + 6, pyZero + 11);
@@ -1566,6 +1643,7 @@
     state.speedKmh = ch.config.speedKmh;
     state.angleDeg = ch.config.angleDeg;
     state.sprayDeg = 0;
+    setPark('standard'); // the story's numbers are for the 110 m teaching park
     state.rpm = ch.config.rpm;
     state.altitudeM = ch.config.altitudeM;
     state.windMs = ch.config.windMs;
@@ -1629,6 +1707,79 @@
     });
   });
 
+  // ---------- Ballpark Picker (same swing compared in every park) ----------
+  const parkButtons = {};
+
+  function buildParkPicker() {
+    const list = $('park-list');
+    let region = null;
+    let grid = null;
+    B.PARKS.forEach((park) => {
+      if (park.region !== region) {
+        region = park.region;
+        const head = document.createElement('h3');
+        head.textContent = region;
+        grid = document.createElement('div');
+        grid.className = 'park-grid';
+        list.append(head, grid);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.park = park.id;
+      const name = document.createElement('strong');
+      name.textContent = park.name;
+      const result = document.createElement('span');
+      result.className = 'park-result';
+      btn.append(name, result);
+      btn.addEventListener('click', () => {
+        stopStoryMode();
+        setPark(park.id);
+        setCameraPreset(photoView.data ? 'seat' : 'stadium', true);
+        state.paused = false;
+        syncPlaybackButtons();
+        computeAll(true);
+      });
+      grid.append(btn);
+      parkButtons[park.id] = { btn, result };
+    });
+  }
+
+  function setPark(id) {
+    const park = B.getPark(id);
+    if (park.id !== state.parkId) buildPark(park);
+    state.parkId = park.id;
+    state.altitudeM = park.altitudeM;
+    if (park.dome) state.windMs = 0;
+    for (const el of [$('wind-slider'), $('wind-num'), ...document.querySelectorAll('[data-step-target="wind-slider"]')]) {
+      el.disabled = Boolean(park.dome);
+    }
+  }
+
+  function updateParkPicker() {
+    const RESULT = { HR: '全壘打', WALL: '打中牆', HIT: '安打', GROUNDER: '滾地球' };
+    state.parkResults.forEach((res) => {
+      const { btn, result } = parkButtons[res.id];
+      const own = res.id === state.parkId;
+      // The selected park follows the sliders (altitude can be changed by hand).
+      const outcome = own ? state.comparison.full.outcome : res.outcome;
+      const shortM = own ? state.wall.distanceM - state.comparison.full.carryM : res.shortM;
+      btn.classList.toggle('active', own);
+      btn.setAttribute('aria-pressed', String(own));
+      result.dataset.outcome = outcome;
+      result.textContent = outcome.startsWith('FOUL') ? '界外'
+        : RESULT[outcome] || `差 ${Math.max(0, shortM).toFixed(1)} m`;
+    });
+    const real = B.PARKS.filter((p) => p.id !== 'standard');
+    const hr = real.filter((p) => parkButtons[p.id].result.dataset.outcome === 'HR').length;
+    $('park-count').textContent = `同一球：${real.length} 座球場中，${hr} 座是全壘打`;
+    const park = B.getPark(state.parkId);
+    const at = (d) => Math.round(B.wallAt(park, d).distanceM);
+    $('park-note').textContent = `${park.name}：左 ${at(-45)}、中 ${at(0)}、右 ${at(45)} m。${park.note}`
+      + `這個方向的牆 ${state.wall.distanceM.toFixed(0)} m 遠、${state.wall.heightM} m 高。`;
+  }
+
+  buildParkPicker();
+
   // ---------- Controls & Event Listeners ----------
   function syncModeButtons() {
     document.querySelectorAll('[data-mode]').forEach((b) => {
@@ -1685,7 +1836,7 @@
       state.sprayDeg = p.sprayDeg || 0;
       state.rpm = p.rpm;
       state.cd = p.cd;
-      state.altitudeM = p.altitudeM;
+      setPark(p.park || state.parkId); // keeps the chosen park and its altitude
       state.windMs = p.windMs;
       state.mode = p.mode;
       state.timeScale = p.scale;
@@ -1853,7 +2004,7 @@
     state.sprayDeg = 0;
     state.rpm = 1260;
     state.cd = 0.398;
-    state.altitudeM = 0;
+    setPark('standard');
     state.windMs = 0;
     state.mode = 'single';
     state.fanFilter = '0-90';
@@ -1966,10 +2117,11 @@
     requestAnimationFrame(tick);
   }
 
-  // Initialize
-  setCameraPreset('stadium', true);
-  syncPlaybackButtons();
+  // Initialize (?park=fenway opens a park directly)
+  setPark(new URLSearchParams(window.location.search).get('park'));
   resizeRenderer();
+  setCameraPreset(photoView.data ? 'seat' : 'stadium', true);
+  syncPlaybackButtons();
   computeAll(true);
   requestAnimationFrame(tick);
 

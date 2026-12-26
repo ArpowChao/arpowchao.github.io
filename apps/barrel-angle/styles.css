@@ -371,7 +371,7 @@ h1 .hero-subtitle {
   border-color: var(--green);
 }
 
-.hud-outcome.outcome-HIT {
+.hud-outcome.outcome-HIT, .hud-outcome.outcome-WALL {
   background: var(--blue);
   color: #ffffff;
   border-color: var(--blue);
@@ -751,6 +751,61 @@ h1 .hero-subtitle {
 .presets button.active strong {
   color: var(--accent);
 }
+
+/* Ballpark picker: each button also shows the current swing's result there */
+.park-list h3 {
+  margin: 9px 0 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.park-list h3:first-child {
+  margin-top: 0;
+}
+
+.park-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.park-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  border-radius: 9px;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.park-grid button:hover {
+  border-color: var(--ink);
+}
+
+.park-grid button.active {
+  border-color: var(--accent);
+  background: #fff4f0;
+}
+
+.park-grid strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.park-result {
+  font-size: 11px;
+  font-weight: 700;
+  color: #c2410c;
+  white-space: nowrap;
+}
+
+.park-result[data-outcome="HR"] { color: var(--green); }
+.park-result[data-outcome="HIT"], .park-result[data-outcome="WALL"] { color: var(--blue); }
+.park-result[data-outcome^="FOUL"] { color: var(--red); }
 
 .mini-button {
   border: 1px solid var(--line);
@@ -1186,3 +1241,6 @@ input[type="range"] {
     grid-template-columns: 1fr;
   }
 }
+
+.photo-credit { margin: 4px 0 0; font-size: 12px; }
+.photo-credit a { color: inherit; }

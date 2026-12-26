@@ -41,6 +41,50 @@
 - 最低初速門檻：$98\text{ mph}$（約 $158\text{ km/h}$），對應仰角範圍 $26^\circ\text{–}30^\circ$（僅 $4^\circ$ 寬）。
 - 隨初速提升線性擴張：$100\text{ mph}$（$161\text{ km/h}$）為 $24^\circ\text{–}33^\circ$（$9^\circ$ 寬）；$116+\text{ mph}$（$187\text{ km/h}$）擴張至 $8^\circ\text{–}50^\circ$（$42^\circ$ 寬）。
 
+## 球場切換與同球比較
+
+`barrel-physics.js` 的 `PARKS` 記錄各球場的全壘打牆。`wallAt(park, 方向角)` 回傳該方向的牆距與牆高，`compareParks()` 用同一個揮棒條件算出每座球場的結果。網址加上 `?park=fenway` 可直接開啟指定球場（id 見 `PARKS`）。
+
+- 只有公布的標示點是資料；點與點之間的牆面是內插（`curve` 為平滑弧線、`poly` 為直線段）。芬威與甲骨文中間標示點的方向角、牆高改變的位置是依球場形狀估計。
+- 球到牆時低於牆頂會判為 `WALL`（打中全壘打牆），畫面上的球停在牆面；`carryM` 仍是沒有牆時的飛行距離。
+- 巨蛋沒有風。庫爾斯球場使用海拔 1600 m，其餘球場以海平面計算。
+- 故事模式與「重設」固定使用 110 m 教學標準場。
+
+| 球場 | 左 / 左中 / 中 / 右中 / 右 | 牆高 | 來源 |
+|---|---|---|---|
+| 臺北大巨蛋 | 335 / – / 400 / – / 335 ft | 3.5 m | [維基百科](https://zh.wikipedia.org/zh-tw/臺北大巨蛋)、[麗台運動報](https://www.ltsports.com.tw/article/166952) |
+| 高雄澄清湖 | 328 / – / 400 / – / 328 ft | 約 3.5 m（來源不一致，另有 2.5 m 的說法） | [運動部場館資訊](https://iplay.sports.gov.tw/gyminfo/index/7764)、[麗台運動報](https://www.ltsports.com.tw/article/166952) |
+| 臺中洲際 | 325 / 379 / 400 / 379 / 325 ft | 約 2.5 m（報導：比大巨蛋低約 1 m） | [WBC 2023 預覽](https://baseballcontinuum.com/2023/02/13/2023-world-baseball-classic-pool-a-preview-taichung/)、[麗台運動報](https://www.ltsports.com.tw/article/166952) |
+| 阪神甲子園 | 95 / 118 / 118 / 118 / 95 m | 約 3.0 m | [球場資料](https://ja.wikid.org/阪神甲子園球場)、[SPAIA](https://spaia.jp/column/baseball/npb/18585) |
+| 東京巨蛋 | 100 / 110 / 122 / 110 / 100 m | 4 m | [東京巨蛋官網](https://www.tokyo-dome.co.jp/dome/about/) |
+| 明治神宮 | 97.5 / 112.3 / 120 / 112.3 / 97.5 m | 約 3.5 m（未查到官方數字） | [一球速報](https://baseball.omyutech.com/stadiumTop.action?stadiumId=2) |
+| 波士頓芬威 | 310 / 379 / 390 / 420（深中右）/ 380 / 302 ft | 37 / 17 / 5 ft | [紅襪隊官網](https://www.mlb.com/redsox/ballpark/facts-figures) |
+| 紐約洋基 | 318 / 399 / 408 / 385 / 314 ft | 8.5 → 8 ft | [MLB.com](https://www.mlb.com/news/yankee-stadium-guide-capacity-seating-chart-parking-and-more) |
+| 洛杉磯道奇 | 330 / 385 / 395 / 385 / 330 ft | 約 8 ft，邊線附近約 4 ft | [MLB.com](https://www.mlb.com/news/dodger-stadium-guide-capacity-seating-chart-parking-and-more)、[SI](https://www.si.com/mlb/2021/03/24/mlb-outfield-walls-ranked-fenway-park-yankee-stadium) |
+| 舊金山甲骨文 | 339 / 354 / 399 / 391 / 415 / 365 / 309 ft | 約 8–10 ft，右外野 24 ft | [Ballpark Digest](https://ballparkdigest.com/2019/12/13/giants-unveil-2020-oracle-park-dimensions/)、[SABR](https://sabr.org/bioproj/park/oracle-park-san-francisco/) |
+| 丹佛庫爾斯 | 347 / 390 / 415 / 375 / 350 ft | 約 13 / 8 / 16.5 ft（2016 年加高後；MLB 規則頁仍列 8 / 14 ft） | [MLB.com](https://www.mlb.com/news/coors-field-guide-capacity-seating-chart-parking-and-more)、[Clem's Baseball](https://andrewclem.com/Baseball/CoorsField.html) |
+
+## 真實球場背景與 3D 建模
+
+- `park-photos.js`：每張照片拍攝時的相機位置、朝向與焦距。用照片中看得到的本壘、投手丘、壘包、界外標竿和全壘打牆，對照已知距離反推（最小平方法）。多數控制點誤差在照片寬度的 1% 以內，道奇球場兩側標竿約 2%。
+- `park-shell.js`：把照片投影到依該球場牆距建立的立體看台上，因此球路、標竿和距離標示會和照片對齊。照片沒拍到的範圍，用觀眾席材質補上。
+- `park-models.js`：各球場的建模特徵（綠色怪物、甲骨文球場牆外海灣、甲子園全泥土內野、巨蛋屋頂等），外形是示意，不是測繪資料。
+- 「真實看台」是拍照者的位置，整個畫面都是照片。「高處全景、本壘後方、揮棒近景、追球」使用真實看台加上建模場地；「一壘側面、俯視、全壘打牆」會斜看照片而變形，所以只用建模球場。
+- 照片拍攝年份不同，廣告看板、座位和牆面顏色可能與現況不同；牆距以前面的表格為準。
+
+| 照片 | 作者 | 授權 |
+|---|---|---|
+| [臺北大巨蛋：Interior of Taipei Dome 20231118 02](https://commons.wikimedia.org/wiki/File:Interior_of_Taipei_Dome_20231118_02.jpg) | 臺北市政府 | Attribution |
+| [阪神甲子園：Hanshin Koshien Stadium 2007-19](https://commons.wikimedia.org/wiki/File:Hanshin_Koshien_Stadium_2007-19.jpg) | DX Broadrec | CC BY-SA 3.0 |
+| [東京巨蛋：TokyoDomeBehindHomePlate](https://commons.wikimedia.org/wiki/File:TokyoDomeBehindHomePlate.JPG) | ClarkSui | CC BY-SA 3.0 |
+| [波士頓芬威：Fenway Park02](https://commons.wikimedia.org/wiki/File:Fenway_Park02.jpg) | Bernard Gagnon | CC BY-SA 3.0 |
+| [紐約洋基：Yankee Stadium Grandstand Level View](https://commons.wikimedia.org/wiki/File:Yankee_Stadium_Grandstand_Level_View.jpg) | cdelo9032 | CC BY 2.0 |
+| [洛杉磯道奇：Dodger Stadium](https://commons.wikimedia.org/wiki/File:Dodger_Stadium.jpg) | Frederick Dennstedt | CC BY-SA 2.0 |
+| [舊金山甲骨文：San Francisco - Pac Bell from upper deck behind home-88 (37575489506)](https://commons.wikimedia.org/wiki/File:San_Francisco_-_Pac_Bell_from_upper_deck_behind_home-88_%2837575489506%29.jpg) | Jon Gudorf Photography | CC BY-SA 2.0 |
+| [觀眾席材質：Interior of Tokyo Dome 201904g](https://commons.wikimedia.org/wiki/File:Interior_of_Tokyo_Dome_201904g.jpg)（裁切、調色） | 江戸村のとくぞう | CC BY-SA 4.0 |
+
+照片都縮小過，東京巨蛋另裁掉上緣。CC BY-SA 的照片與其修改版本沿用原授權。
+
 ## 測試
 
-`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，以及海拔與順逆風影響。
+`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆、同球比較與照片對位。

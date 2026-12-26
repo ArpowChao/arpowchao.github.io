@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const B = require('../apps/barrel-angle/barrel-physics.js');
 
 const near = (a, b, tol, msg) =>
@@ -200,3 +202,81 @@ test('app.js and styles.css configure black night stadium sky, high-contrast non
   assert.doesNotMatch(appJs, /groundText\('界內 FAIR'\)/);
 });
 
+test('ballparks: wall distance and height follow the published marks in every direction', () => {
+  assert.equal(new Set(B.PARKS.map((p) => p.id)).size, B.PARKS.length, 'unique ids');
+  for (const region of ['台灣', '日本', '美國']) {
+    assert.ok(B.PARKS.filter((p) => p.region === region).length >= 3, `${region} has at least 3 parks`);
+  }
+  for (const park of B.PARKS) {
+    assert.equal(park.points[0][0], -45);
+    assert.equal(park.points[park.points.length - 1][0], 45);
+    for (const [deg, m] of park.points) near(B.wallAt(park, deg).distanceM, m, 0.02, `${park.id} ${deg}°`);
+    const marks = park.points.map((p) => p[1]);
+    for (let d = -45; d <= 45; d += 0.5) {
+      const w = B.wallAt(park, d);
+      assert.ok(w.distanceM <= Math.max(...marks) + 0.01 && w.distanceM >= Math.min(...marks) - 0.01, `${park.id} ${d}° ${w.distanceM}`);
+      assert.ok(w.heightM >= 1 && w.heightM <= 12, `${park.id} wall height`);
+    }
+  }
+  // Beyond the poles the nearest pole is used; unknown ids fall back to the 110 m teaching park.
+  const fenway = B.getPark('fenway');
+  assert.deepEqual(B.wallAt(fenway, -60), B.wallAt(fenway, -45));
+  assert.equal(B.getPark('nope').id, 'standard');
+  assert.deepEqual(B.wallAt(B.getPark('standard'), 17), { distanceM: 110, heightM: 2.5 });
+  near(B.wallAt(fenway, -30).heightM, 11.3, 0.05, 'Green Monster');
+});
+
+test('ballpark photos: files exist, are credited, and line up with the measured field', () => {
+  const photos = require('../apps/barrel-angle/park-photos.js');
+  // Where a field point (x to centre field, y up, z to right field) lands in the photo, 0–1 from the top left
+  const project = (p, [x, y, z]) => {
+    const [cx, cy, cz, yaw, pitch, roll, f] = p.cam;
+    const [dx, dy, dz] = [x - cx, y - cy, z - cz];
+    const fw = dx * Math.cos(yaw) + dz * Math.sin(yaw), rt = -dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    let u, v;
+    if (p.kind === 'cyl') { u = f * Math.atan2(rt, fw); v = f * dy / Math.hypot(rt, fw) - pitch; }
+    else {
+      const F = fw * Math.cos(pitch) + dy * Math.sin(pitch);
+      u = f * rt / F; v = f * (dy * Math.cos(pitch) - fw * Math.sin(pitch)) / F;
+    }
+    const mid = p.cy === undefined ? p.asp / 2 : p.cy;
+    return [0.5 + u * Math.cos(roll) - v * Math.sin(roll), (mid - u * Math.sin(roll) - v * Math.cos(roll)) / p.asp];
+  };
+  for (const [id, p] of Object.entries(photos)) {
+    assert.equal(B.getPark(id).id, id);
+    assert.ok(fs.statSync(path.join(__dirname, '../apps/barrel-angle', p.src)).size > 50000, `${id} photo`);
+    assert.ok(p.author && p.license && p.page.startsWith('https://'), `${id} credit`);
+    assert.ok(!/\?/.test(p.author + p.license), `${id} credit is filled in`);
+    // Second base and the centre-field wall are in every picture; the wall is farther away, so it sits higher up.
+    const second = project(p, [38.79, 0, 0]);
+    const wall = project(p, [B.wallAt(B.getPark(id), 0).distanceM, 0, 0]);
+    for (const q of [...second, ...wall]) assert.ok(q > 0 && q < 1, `${id} in frame: ${q}`);
+    assert.ok(wall[1] < second[1], `${id} wall above second base`);
+  }
+  // Points read off the photos themselves
+  const [hx, hy] = project(photos.dodger, [0, 0, 0]);
+  near(hx, 0.537, 0.01, 'Dodger Stadium home plate x');
+  near(hy, 0.778, 0.02, 'Dodger Stadium home plate y');
+});
+
+test('the same swing gives different results in different parks', () => {
+  const by = (cfg) => Object.fromEntries(B.compareParks(cfg).map((r) => [r.id, r]));
+  const cf = by({ speedKmh: 158, angleDeg: 28, sprayDeg: 0 });
+  assert.equal(cf.standard.outcome, 'HR');
+  assert.equal(cf.taipeidome.outcome, 'OUT');
+  near(cf.taipeidome.shortM, 8, 1.5, 'Taipei Dome centre field');
+
+  // Green Monster: reaches the wall but not its top → stops at the wall, no home run.
+  const monster = by({ speedKmh: 158, angleDeg: 28, sprayDeg: -15 }).fenway;
+  assert.equal(monster.outcome, 'WALL');
+  assert.ok(monster.heightAtWall < monster.wall.heightM);
+  const sim = B.simulateBattedBall({ speedKmh: 158, angleDeg: 28, sprayDeg: -15, wallDistanceM: monster.wall.distanceM, wallHeightM: monster.wall.heightM });
+  assert.ok(sim.wallHitTimeS > 0 && sim.wallHitTimeS < sim.hangTimeS);
+  assert.equal(sim.clearsWall, false);
+
+  // Wind never matters in a dome; thin air helps at Coors Field.
+  const windy = by({ speedKmh: 158, angleDeg: 28, sprayDeg: 0, windMs: 8 });
+  assert.equal(windy.tokyodome.carryM, cf.tokyodome.carryM);
+  assert.ok(windy.fenway.carryM > cf.fenway.carryM);
+  assert.ok(cf.coors.carryM > cf.dodger.carryM + 4);
+});
