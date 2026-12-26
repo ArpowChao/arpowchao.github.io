@@ -64,6 +64,26 @@
 | 舊金山甲骨文 | 339 / 354 / 399 / 391 / 415 / 365 / 309 ft | 約 8–10 ft，右外野 24 ft | [Ballpark Digest](https://ballparkdigest.com/2019/12/13/giants-unveil-2020-oracle-park-dimensions/)、[SABR](https://sabr.org/bioproj/park/oracle-park-san-francisco/) |
 | 丹佛庫爾斯 | 347 / 390 / 415 / 375 / 350 ft | 約 13 / 8 / 16.5 ft（2016 年加高後；MLB 規則頁仍列 8 / 14 ft） | [MLB.com](https://www.mlb.com/news/coors-field-guide-capacity-seating-chart-parking-and-more)、[Clem's Baseball](https://andrewclem.com/Baseball/CoorsField.html) |
 
+## 真實球場背景與 3D 建模
+
+- `park-photos.js`：每張照片拍攝時的相機位置、朝向與焦距。用照片中看得到的本壘、投手丘、壘包、界外標竿和全壘打牆，對照已知距離反推（最小平方法）。多數控制點誤差在照片寬度的 1% 以內，道奇球場兩側標竿約 2%。
+- `park-shell.js`：把照片投影到依該球場牆距建立的立體看台上，因此球路、標竿和距離標示會和照片對齊。照片沒拍到的範圍，用觀眾席材質補上。
+- `park-models.js`：各球場的建模特徵（綠色怪物、甲骨文球場牆外海灣、甲子園全泥土內野、巨蛋屋頂等），外形是示意，不是測繪資料。
+- 「真實看台」是拍照者的位置，整個畫面都是照片。「高處全景、本壘後方、揮棒近景、追球」使用真實看台加上建模場地；「一壘側面、俯視、全壘打牆」會斜看照片而變形，所以只用建模球場。
+- 照片拍攝年份不同，廣告看板、座位和牆面顏色可能與現況不同；牆距以前面的表格為準。
+
+| 照片 | 作者 | 授權 |
+|---|---|---|
+| [臺北大巨蛋：Interior of Taipei Dome 20231118 02](https://commons.wikimedia.org/wiki/File:Interior_of_Taipei_Dome_20231118_02.jpg) | 臺北市政府 | Attribution |
+| [阪神甲子園：Hanshin Koshien Stadium 2007-19](https://commons.wikimedia.org/wiki/File:Hanshin_Koshien_Stadium_2007-19.jpg) | DX Broadrec | CC BY-SA 3.0 |
+| [東京巨蛋：TokyoDomeBehindHomePlate](https://commons.wikimedia.org/wiki/File:TokyoDomeBehindHomePlate.JPG) | ClarkSui | CC BY-SA 3.0 |
+| [波士頓芬威：Fenway Park02](https://commons.wikimedia.org/wiki/File:Fenway_Park02.jpg) | Bernard Gagnon | CC BY-SA 3.0 |
+| [紐約洋基：Yankee Stadium Grandstand Level View](https://commons.wikimedia.org/wiki/File:Yankee_Stadium_Grandstand_Level_View.jpg) | cdelo9032 | CC BY 2.0 |
+| [洛杉磯道奇：Dodger Stadium](https://commons.wikimedia.org/wiki/File:Dodger_Stadium.jpg) | Frederick Dennstedt | CC BY-SA 2.0 |
+| [觀眾席材質：Interior of Tokyo Dome 201904g](https://commons.wikimedia.org/wiki/File:Interior_of_Tokyo_Dome_201904g.jpg)（裁切、調色） | 江戸村のとくぞう | CC BY-SA 4.0 |
+
+照片都縮小過，東京巨蛋另裁掉上緣。CC BY-SA 的照片與其修改版本沿用原授權。
+
 ## 測試
 
-`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆與同球比較。
+`node --test tests/barrel-angle.test.js`：驗證 MLB Barrel 門檻與擴張、IG 影片 $10^\circ/28^\circ/45^\circ$ 基準數據、$60^\circ\text{–}90^\circ$ 沖天炮與後旋倒退效應、$0^\circ\text{–}90^\circ$ 三模型最佳仰角偏移，海拔與順逆風影響，以及各球場牆距、打中牆、同球比較與照片對位。

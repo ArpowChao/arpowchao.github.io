@@ -1241,3 +1241,6 @@ input[type="range"] {
     grid-template-columns: 1fr;
   }
 }
+
+.photo-credit { margin: 4px 0 0; font-size: 12px; }
+.photo-credit a { color: inherit; }
