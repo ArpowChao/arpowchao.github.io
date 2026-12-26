@@ -65,3 +65,11 @@ test('the 3D lab opens from the side with the ball flying left, as in the video'
   assert.match(html, /kind === 'side'\) \{ sph\.theta = 0;/);
   assert.doesNotMatch(html, /三壘側看/);
 });
+
+test('the GPU server averages the flow and the page says which kind it shows', () => {
+  const server = fs.readFileSync(path.join(__dirname, '../tools/baseball-gpu-cfd/web_ui.py'), 'utf8');
+  assert.match(server, /"steps": 8000\}/);
+  assert.match(server, /min\(SITE_GRID\["steps"\]/, 'the limit must not cut the site run short');
+  assert.match(server, /fast\.mean_velocity_field\(\) if step == steps/);
+  assert.match(read('baseball-lab/lab.html'), /snap\.averagedSteps > 0/);
+});

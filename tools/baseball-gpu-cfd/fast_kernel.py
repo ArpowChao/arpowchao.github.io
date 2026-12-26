@@ -216,6 +216,13 @@ def velocity(g: Flow, first: wp.int32, src: wp.array2d(dtype=wp.float32), out: w
 
 
 @wp.kernel
+def add_velocity(g: Flow, src: wp.array2d(dtype=wp.float32), total: wp.array3d(dtype=wp.vec3)):
+    i, j, k = wp.tid()
+    f = gather(src, g, 0, i, j, k)
+    total[i, j, k] = total[i, j, k] + momentum(f) * (1.0 / wp.max(density(f), 0.2))
+
+
+@wp.kernel
 def start(g: Flow, solid: wp.array3d(dtype=wp.bool), dst: wp.array2d(dtype=wp.float32)):
     i, j, k = wp.tid()
     speed = g.u0
@@ -233,6 +240,7 @@ class FastSolver:
     def __init__(self, shape, u0, tau0, c_smag, ball, solid, device):
         self.device = wp.get_device(device)
         self.shape, self.steps = shape, 0
+        self.total, self.added = None, 0
         nx, ny, nz = shape
         g = Flow()
         g.nx, g.ny, g.nz, g.u0, g.tau0 = nx, ny, nz, u0, tau0
@@ -275,6 +283,16 @@ class FastSolver:
         out = wp.empty(self.shape, dtype=wp.vec3, device=self.device)
         wp.launch(velocity, dim=self.shape, inputs=[self.g, self.first, self.dst], outputs=[out], device=self.device)
         return out.numpy()
+
+    def add_to_mean(self) -> None:
+        """Adds the current velocity to a running mean; call it every few steps."""
+        if self.total is None:
+            self.total = wp.zeros(self.shape, dtype=wp.vec3, device=self.device)
+        wp.launch(add_velocity, dim=self.shape, inputs=[self.g, self.src], outputs=[self.total], device=self.device)
+        self.added += 1
+
+    def mean_velocity_field(self) -> np.ndarray:
+        return self.total.numpy() / self.added
 
     def wait(self) -> None:
         wp.synchronize_device(self.device)

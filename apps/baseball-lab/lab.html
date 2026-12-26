@@ -553,7 +553,7 @@
           <span id="gpuConnBadge" style="font-size: 11px; color: var(--muted); font-family: var(--font-mono);">自動連線中…</span>
         </div>
         <p class="gpu-note">
-          支援 <b>多人排隊計算＋相同參數快取 0 秒秒回</b>，調好上方參數直接按下方按鈕即可即時重算 3D 氣流。即時重算用 300×176×176 細網格，通常約 15 秒；請看氣流的樣子，阻力數字約為真實棒球的兩倍。
+          支援 <b>多人排隊計算＋相同參數快取 0 秒秒回</b>，調好上方參數直接按下方按鈕即可即時重算 3D 氣流。即時重算用 300×176×176 細網格，通常約 20 秒；請看氣流的樣子，阻力數字約為真實棒球的兩倍。
         </p>
         <button type="button" class="btn gold" id="localGpuBtn">⚡ 送進 RTX 5070 Ti 排隊演算</button>
         <details style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">
@@ -910,6 +910,7 @@
       // ===== 攝影機軌道控制 =====
       const target = new THREE.Vector3(2.2, 0, 0);
       const sph = new THREE.Spherical(13.5, Math.PI * 0.42, 0.55);
+      const flowKind = (snap) => (snap.source === 'precomputed' || snap.averagedSteps > 0 ? '一段時間的平均氣流' : '某一瞬間的氣流，會上下擺動');
       function selectBestPlane() {
         if (!planeRenderers.length) return;
         const mode = $('sliceAngleMode').value;
@@ -943,7 +944,7 @@
         });
         if (state.viewMode === 'cfd' && state.snapshot) {
           const deg = planeRenderers[bestIdx].angleDeg;
-          $('statusChip').innerHTML = `🌪️ <b>${state.snapshot.name || '3D GPU CFD'}</b>｜目前顯示 <b>${deg}° 軸向切面</b>（旋轉視角會自動切換不同切面流線）`;
+          $('statusChip').innerHTML = `🌪️ <b>${state.snapshot.name || '3D GPU CFD'}</b>｜${flowKind(state.snapshot)}｜<b>${deg}° 切面</b>（轉動視角會換切面）`;
         }
       }
 
@@ -1728,7 +1729,7 @@
               const job = await (await fetch(`${baseUrl}/api/job/${encodeURIComponent(jobId)}`)).json();
               if (!job.ok) throw new Error(job.error || '任務查詢失敗');
               if (job.status === 'queued') {
-                const eta = job.queuePosition * 15;
+                const eta = job.queuePosition * 20;
                 btn.textContent = `⏳ 排隊第 ${job.queuePosition} 位（約 ${eta}s）`;
                 $('cfdBadge').textContent = `排隊 #${job.queuePosition}`;
                 $('statusChip').innerHTML = `⏳ 已加入 <b>${job.gpu || 'RTX 5070 Ti'}</b> 排隊佇列：前面還有 <b>${job.queuePosition}</b> 筆（預計約 ${eta} 秒）`;
