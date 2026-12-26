@@ -278,7 +278,6 @@
     details.card > summary { cursor: pointer; font-size: 14px; font-weight: 800; color: var(--text); }
     .note, .gpu details { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
     [hidden] { display: none !important; }
-    #verdict:empty { display: none; }
     #tune h2 { font-size: 14px; }
     .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     body[data-mode="field"] .fields { grid-template-columns: 1fr; }
@@ -462,15 +461,8 @@
         <p>綠色箭頭是球被推的方向。它和氣流偏的方向，有什麼關係？</p>
       </div>
       <div class="card ask only-path">
-        <p class="ask-main">不轉的灰球瞄準正中間。加上旋轉，會跑到哪裡？</p>
-        <p>先看小視窗裡球怎麼轉，再猜一個方向，球就會投出去。</p>
-        <div class="preset-grid" id="guess">
-          <button type="button" class="btn" data-guess="up">偏高</button>
-          <button type="button" class="btn" data-guess="down">偏低</button>
-          <button type="button" class="btn" data-guess="third">往三壘側</button>
-          <button type="button" class="btn" data-guess="first">往一壘側</button>
-        </div>
-        <p id="verdict" class="ask-main" aria-live="polite"></p>
+        <p class="ask-main">一樣投進好球帶，球路哪裡不一樣？</p>
+        <p>綠線是你設定的球。灰線是同樣丟出去，但球不轉。</p>
       </div>
 
       <div class="preset-grid">
@@ -481,7 +473,7 @@
         <button type="button" class="btn only-flow" data-cfd="smooth" style="grid-column: span 2;">沒有縫線的球</button>
       </div>
 
-      <div class="card only-path" id="pathResult" hidden>
+      <div class="card only-path" id="pathResult">
         <div class="pl-grid">
           <div class="pl-cell"><span id="lblVB">上下偏移</span><b id="outVB">–</b></div>
           <div class="pl-cell"><span id="lblHB">左右偏移</span><b id="outHB">–</b></div>
@@ -598,10 +590,9 @@
           <input type="range" id="armAngle" min="-65" max="80" step="1" value="40" />
         </div>
         <select id="aimMode">
+          <option value="target" selected>瞄準好球帶正中間</option>
           <option value="real">自然的出手角度</option>
           <option value="manual">自己調出手角度</option>
-          <option value="nospin" selected>不轉時瞄準紅心（看旋轉讓它偏多少）</option>
-          <option value="target">自動瞄準紅心</option>
         </select>
         <div class="inline-2" id="manualAngleRow" style="display: none;">
           <div class="slider-row">
@@ -641,7 +632,7 @@
           <button type="button" class="btn" data-cam="catcher">從捕手</button>
         </div>
 
-        <button type="button" class="btn primary only-path" id="replayPitchBtn" hidden>再看一次</button>
+        <button type="button" class="btn primary only-path" id="replayPitchBtn">從頭再投</button>
       </div>
 
       <div class="pitcher-pip" id="pitcherSpinPip">
@@ -698,7 +689,7 @@
         hand: 'R',
         grip: 'four',
         armAngleDeg: 40,
-        aimMode: 'nospin',
+        aimMode: 'target',
         elevDeg: -1.6,
         azimDeg: -1.9,
         speedKph: 150.0,
@@ -895,9 +886,8 @@
       fieldRoot.add(homePlate);
 
       const trajGroup = new THREE.Group();
-      const spunGroup = new THREE.Group();   // 有轉的球：猜完才出現
       const armRigGroup = new THREE.Group();
-      fieldRoot.add(trajGroup, spunGroup, armRigGroup);
+      fieldRoot.add(trajGroup, armRigGroup);
 
       // 3D 球場中飛行的真實 108 雙針立體白棒球（會繞真實 3D 轉軸旋轉）
       const flyingBall = new THREE.Group();
@@ -1206,39 +1196,11 @@
       }
 
       // ===== PitchLab 40 呎物理軌跡與 2D 位移圖更新 =====
-      // 看球路的玩法：ready（等人猜）→ flying（球在飛）→ done（揭曉）
-      const GUESS = { up: '偏高', down: '偏低', third: '往三壘側', first: '往一壘側' };
-      function setThrow(stage) {
-        state.throwStage = stage;
-        const done = stage === 'done';
-        spunGroup.visible = done;
-        flyingBall.visible = stage !== 'ready';
-        pipArrowGroup.visible = done;
-        $('pathResult').hidden = !done;
-        $('replayPitchBtn').hidden = !done;
-        if (stage === 'ready') {
-          state.guess = '';
-          $('verdict').textContent = '';
-        }
-        document.querySelectorAll('[data-guess]').forEach((b) => b.classList.toggle('active', b.dataset.guess === state.guess));
-        if (done && state.guess) {
-          const m = state.pitchResult.releaseMovementCm;
-          const go = { up: m.z, down: -m.z, third: -m.x, first: m.x };
-          const top = Object.keys(go).reduce((a, b) => (go[b] > go[a] ? b : a));
-          const hit = go[state.guess] >= 3 && go[state.guess] >= go[top] / 2;
-          $('verdict').textContent = go[top] < 3 ? '幾乎沒偏，這種旋轉推不動球。' : `${hit ? '猜對了' : '沒猜到'}，主要是${GUESS[top]} ${go[top].toFixed(0)} 公分。`;
-        }
+      function pathStatus() {
         if (state.viewMode !== 'field') return;
-        const call = { strike: '好球', ground: '還沒到本壘就落地了' }[P.zoneCall(state.pitchResult)] || '壞球';
-        $('statusChip').textContent = done ? `綠球有轉，灰球不轉｜綠球是${call.replace('還沒到本壘就落地了', '提早落地的球')}` : '灰球不轉，先猜有轉的球會跑到哪裡';
+        const call = { strike: '好球', ground: '還沒到本壘就落地' }[P.zoneCall(state.pitchResult)] || '壞球';
+        $('statusChip').textContent = `${state.speedKph} km/h、每分鐘 ${Math.round(state.rpm)} 轉｜${call}`;
       }
-      document.querySelectorAll('[data-guess]').forEach((b) => b.addEventListener('click', () => {
-        state.guess = b.dataset.guess;
-        $('verdict').textContent = '';
-        if (state.timeScale === 0) { state.timeScale = 0.2; $('slowMoSelect').value = '0.2'; }
-        state.pitchAnimT = 0;
-        setThrow('flying');
-      }));
 
       function updatePitchSimulation() {
         const eff = Math.cos(state.gyro * DEG);
@@ -1310,10 +1272,9 @@
 
         // 更新 3D 球場軌跡（有旋轉 vs 無旋轉）
         clearGroup(trajGroup);
-        clearGroup(spunGroup);
         const realPts = r.path.map((pt) => toField(pt.p));
         const ghostPts = r.ghostPath.map((pt) => toField(pt.p));
-        spunGroup.add(new THREE.Line(
+        trajGroup.add(new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(realPts),
           new THREE.LineBasicMaterial({ color: 0x2ee6c5 })
         ));
@@ -1355,7 +1316,6 @@
         $('pipRpmTag').textContent = `${Math.round(state.rpm)} rpm`;
         // 進壘點／地面落點精緻標記（縮小半透明，不遮擋捕手視角）
         function addImpactMarker(posArr, isGround, colorHex, isGhost = false) {
-          const into = isGhost ? trajGroup : spunGroup;
           const pos = toField(posArr);
           const op = isGhost ? 0.42 : 0.78;
           const dot = new THREE.Mesh(
@@ -1363,7 +1323,7 @@
             new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: op })
           );
           dot.position.copy(pos);
-          into.add(dot);
+          trajGroup.add(dot);
 
           const ring = new THREE.Mesh(
             new THREE.RingGeometry(0.032, 0.043, 24),
@@ -1374,7 +1334,7 @@
             ring.rotation.x = -Math.PI / 2;
             ring.position.y = 0.02;
           }
-          into.add(ring);
+          trajGroup.add(ring);
         }
 
         const realEnd = r.ground ? r.ground.p : r.plate;
@@ -1382,7 +1342,7 @@
         addImpactMarker(realEnd, Boolean(r.ground), r.ground ? 0xd9383a : 0x0b8f7a, false);
         addImpactMarker(ghostEnd, Boolean(r.ghostGround), 0x64748b, true);
 
-        setThrow('ready');
+        pathStatus();
 
         // 繪製 2D PitchLab 40 呎位移圖（淺色乾淨白底）
         const cvs = $('moveCanvas');
@@ -1852,8 +1812,7 @@
           const r = state.pitchResult;
           if (state.timeScale > 0) {
             const next = state.pitchAnimT + simDt;
-            if (state.throwStage === 'flying' && next >= r.flightTime) setThrow('done');
-            state.pitchAnimT = next % (r.flightTime + 0.12);
+            state.pitchAnimT = next % (r.flightTime + 0.25);
           }
           const tCur = Math.min(r.flightTime, state.pitchAnimT);
           const pts = r.path;
