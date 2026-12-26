@@ -1424,7 +1424,17 @@ body.light-mode .zoom-btn:hover {
     transform: translateY(0);
 }
 
-
-
-
-
+/* Narrow screens */
+@media (max-width: 820px) {
+  .app-header, .header-controls { flex-wrap: wrap; gap: 0.6rem; }
+  .app-header { padding: 0.75rem 1rem; }
+  .app-header .btn { white-space: nowrap; }
+  .mission-status-badge { width: 100%; border-radius: 14px; }
+  .mission-dropdown { flex: 1; min-width: 0; }
+  .main-content { height: auto; min-height: 0; overflow: visible; display: flex; flex-direction: column; gap: 0.75rem; }
+  .game-view-card { position: relative; height: 62vh; min-height: 380px; order: -1; flex: none; }
+  .left-sidebar-card, .right-sidebar-card { position: static; width: 100%; height: auto; overflow: visible; }
+  .right-sidebar-card { order: 0; }
+  .left-sidebar-card { order: 1; }
+  .hud-hidden .left-sidebar-card, .hud-hidden .right-sidebar-card { display: none; }
+}

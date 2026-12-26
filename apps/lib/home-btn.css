@@ -1,0 +1,5 @@
+/* Keep the fixed "home" button from covering the page title on narrow screens. */
+@media (max-width: 1000px) {
+  body { padding-top: 72px !important; }
+  body > a[href="index.html"][style*="fixed"] { position: absolute !important; }
+}

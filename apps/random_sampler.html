@@ -4,7 +4,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>隨機數值抽樣(機率同)產生器</title>
     <!-- 引入 Chart.js 函式庫 -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="lib/chart.umd.js"></script>
     <style>
         /* --- 整體風格 --- */
         body {
@@ -202,7 +202,17 @@
             display: none; /* 預設隱藏 */
             box-sizing: border-box;
         }
+
+/* Narrow screens */
+@media (max-width: 640px) {
+  .container { box-sizing: border-box; padding: 20px; }
+  .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .control-group { min-width: 0; }
+  .control-group input[type="number"] { width: 100%; box-sizing: border-box; }
+  .radio-group { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; }
+}
     </style>
+    <link rel="stylesheet" href="lib/home-btn.css">
 </head>
 <body>
     <a href="index.html" style="position: fixed; top: 20px; left: 20px; padding: 10px 15px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; z-index: 1000;">回首頁</a>
