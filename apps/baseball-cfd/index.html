@@ -87,6 +87,8 @@
   @media(max-width:700px){.traj-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:12px}.traj-body{grid-template-columns:minmax(0,1fr)}.traj-scene{height:48vh;min-height:280px}.traj-toolbar{align-items:stretch}.traj-toolbar .seg{flex-basis:100%}#trajLegend{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}.traj-head h2{font-size:16px}.traj-info table{font-size:12px}}
   @media(max-width:600px){.controls{grid-template-columns:minmax(0,1fr)}#stage{height:auto;min-height:0;display:flex;flex-direction:column}.tool{position:relative;left:auto;top:auto;max-width:none;padding:8px;order:1}.tool select{min-width:0;max-width:100%}.tool button{white-space:nowrap}.hud{position:relative;inset:auto;min-width:0;max-width:none;margin:0 8px 8px;order:2}#windCanvas{position:relative;inset:auto;height:380px;order:3}.cbar{position:relative;inset:auto;width:auto;margin:8px;order:4}.legend{display:none}#busy{top:auto;bottom:105px;max-width:calc(100% - 16px)}.traj-head{align-items:flex-start}#trajLegend{grid-template-columns:minmax(0,1fr)}}
 </style>
+<link rel="stylesheet" href="../baseball/nav.css?v=1">
+<style>.bb-nav{padding:4px 16px 0}</style>
 <script src="lib/three.min.js"></script>
 <script src="flow_tables.js?v=14"></script>
 <script src="physics.js?v=14"></script>
@@ -102,6 +104,7 @@
   <h1>棒球縫線流場實驗室</h1>
   <span>解析軌跡＋邊界層條帶近似模型 · 3D 流線為尾流合成示意（非真實 3D CFD）</span>
 </header>
+<nav class="bb-nav" aria-label="棒球物理"><a href="../baseball/index.html">總覽</a><a href="../baseball-cfd/index.html" aria-current="page">1 空氣怎麼推球</a><a href="../pitch-spin/index.html">2 投球怎麼彎</a><a href="../barrel-angle/index.html">3 打擊飛多遠</a></nav>
 <div class="app">
   <!-- ======================= controls ======================= -->
   <div class="controls">

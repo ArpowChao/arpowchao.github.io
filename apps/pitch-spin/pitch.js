@@ -7,14 +7,13 @@
  * behind the pitcher (12:00 = straight up / pure backspin, 3:00 = toward the pitcher's right = 3B side).
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('../baseball/aero.js') : root.BaseballAero);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PitchPhysics = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (AERO) {
   'use strict';
-  const BALL = { mass: 0.145, radius: 0.0366 };
-  const AREA = Math.PI * BALL.radius ** 2;
-  const G = 9.80665;
+  const { BALL, G, liftCoefficient } = AERO;   // shared with the batting page
+  const AREA = BALL.area;
   const FT = 0.3048;
   const PLATE_Y = 17 / 12 * FT;   // front of home plate, where Statcast measures the crossing (0.43 m)
   const STATCAST_Y = 40 * FT;     // break is measured from 40 ft in front of the plate (12.19 m)
@@ -27,8 +26,6 @@
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (a) => Math.hypot(a[0], a[1], a[2]);
   const unit = (a) => { const n = norm(a); return n > 0 ? mul(a, 1 / n) : [0, 0, 0]; };
-
-  function liftCoefficient(S) { return S > 1e-9 ? 1 / (2.32 + 0.4 / S) : 0; }
 
   // Typical right-handed MLB pitches. `observed` = approximate league-average induced movement in cm
   // (catcher's view: +x = catcher's right, +z = up). The active-spin fractions are set a little low because
@@ -85,7 +82,7 @@
       efficiency: num(raw.efficiency, 0, 1, 0.92),
       // Angular velocity is a pseudovector: the mirror image of a right-hander's gyro spin turns the other way.
       gyroSign: raw.gyroSign === -1 || raw.gyroSign === 1 ? raw.gyroSign : (hand === 'L' ? -1 : 1),
-      rho: num(raw.rho, 0.9, 1.3, 1.2),
+      rho: num(raw.rho, 0.9, 1.3, AERO.RHO_20C),
       cd: num(raw.cd, 0.2, 0.5, 0.33),
       release: raw.release || defaultRel,
       target: raw.target || { x: 0, z: 0.76 },
