@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Online Whiteboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         body {
@@ -20,7 +20,13 @@
             transform: scale(1.2);
             box-shadow: 0 0 0 3px #3b82f6;
         }
+
+/* Narrow screens */
+@media (max-width: 720px) {
+  #toolbar { top: auto; bottom: 16px; flex-wrap: wrap; justify-content: center; row-gap: 6px; width: calc(100vw - 24px); left: 12px; border-radius: 20px; padding: 8px 12px; }
+}
     </style>
+    <link rel="stylesheet" href="lib/tailwind/whiteboard.css">
 </head>
 <body class="bg-gray-100 flex flex-col items-center justify-center">
     <a href="index.html" style="position: fixed; top: 20px; left: 20px; padding: 10px 15px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; z-index: 1000;">回首頁</a>

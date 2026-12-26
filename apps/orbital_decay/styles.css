@@ -665,3 +665,10 @@ body.light-mode .slider-header label {
 body.light-mode .card-header {
     background: rgba(0, 0, 0, 0.01);
 }
+
+/* Narrow screens */
+@media (max-width: 820px) {
+  .app-header, .header-controls { flex-wrap: wrap; gap: 0.6rem; }
+  .app-header { padding: 0.75rem 1rem; }
+  .app-header .btn { white-space: nowrap; }
+}

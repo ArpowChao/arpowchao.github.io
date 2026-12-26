@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>滑動桿物理模擬器</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script src="lib/chart.umd.js"></script>
     <!-- Chosen Palette: Warm Neutrals -->
     <!-- Application Structure Plan: A single-page, multi-section educational module. It guides the user from problem setup (interactive diagram), through the physics principles and derivation (static text), to an interactive simulation with real-time data and charts. This linear, step-by-step structure is chosen to be the most effective pedagogical approach for a complex physics problem, building understanding layer by layer before the interactive payoff. -->
     <!-- Visualization & Content Choices: 1. Initial Setup: Canvas diagram + HTML slider. Goal: Inform/Orient. Interaction: User sets initial angle. Justification: Allows user to control the problem's starting conditions. 2. Derivation: Formatted HTML text. Goal: Explain. Justification: Clear, static presentation for complex math. 3. Simulation: Canvas animation. Goal: Show Change. Justification: Visualizes the dynamic motion. 4. Data Display: Dynamic HTML text. Goal: Inform (real-time). Justification: Connects animation to quantitative values. 5. Normal Force vs. Angle: Chart.js Line Chart. Goal: Show Relationship/Change. Interaction: Data is plotted live during simulation. Justification: Visually pinpoints the exact moment the force becomes zero, which is the core of the problem. -->
@@ -63,7 +63,15 @@
                 height: 350px;
             }
         }
+
+/* Narrow screens */
+@media (max-width: 767px) {
+  .grid > *, .grid { min-width: 0; }
+  #simulationCanvas { max-width: 100%; height: auto; }
+}
     </style>
+    <link rel="stylesheet" href="lib/tailwind/wall-bar.css">
+    <link rel="stylesheet" href="lib/home-btn.css">
 </head>
 <body class="antialiased">
     <a href="index.html" style="position: fixed; top: 20px; left: 20px; padding: 10px 15px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; z-index: 1000;">回首頁</a>

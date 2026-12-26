@@ -1074,3 +1074,11 @@ h1 .hero-subtitle {
     height: 440px;
   }
 }
+
+/* Narrow screens */
+@media (max-width: 1180px) {
+  .lab-layout, .scoreboard-banner, .two-panels, .principles { grid-template-columns: minmax(0, 1fr); }
+  .panel { min-width: 0; }
+  .chart-canvas { max-width: 100%; }
+  .panel-head { flex-wrap: wrap; }
+}

@@ -320,6 +320,12 @@
             border-radius: 6px;
             z-index: 10;
         }
+
+/* Narrow screens */
+@media (max-width: 850px) {
+  .stack-narrow { grid-template-columns: minmax(0, 1fr) !important; }
+  .card-content { min-width: 0; }
+}
     </style>
 </head>
 <body>
@@ -403,7 +409,7 @@
             <div class="card-content">
                 <h2>1. 聆聽與觀察</h2>
                 <p>想像你手上有一個簡單的音樂 IC，試著播放這段音樂並觀察右側產生的波形。</p>
-                <div class="comparison-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="comparison-container stack-narrow" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div class="comparison-box" style="background: rgba(0,0,0,0.05); padding: 1.2rem; border-radius: 16px; text-align: center; border: 2px solid transparent; transition: 0.3s;" id="box-a">
                         <p style="font-weight: 700; margin-bottom: 0.8rem; color: var(--text);">音質 A (音樂 IC)</p>
                         <button id="play-ic" class="btn" style="width: 100%;">
@@ -452,7 +458,7 @@
                     <!-- Theory Metaphor (Side-by-side layout) -->
                     <div class="theory-diagram" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-align: left;">
                         <h3 style="margin-top: 0; color: #1e293b; font-size: 1.2rem; border-bottom: 2px solid #cbd5e1; padding-bottom: 0.8rem;">運作原理：水龍頭比喻</h3>
-                        <div style="display: grid; grid-template-columns: 350px 1fr; gap: 2rem; align-items: center; margin-top: 1.5rem;">
+                        <div class="stack-narrow" style="display: grid; grid-template-columns: 350px 1fr; gap: 2rem; align-items: center; margin-top: 1.5rem;">
                             <!-- Image (Left, Smaller) -->
                             <div style="text-align: center;">
                                 <img src="../assets/audio-digital-science/transistor-metaphor.png" alt="Transistor Metaphor" style="width: 100%; height: auto; border-radius: 8px;">
@@ -531,7 +537,7 @@
                     <img src="../assets/audio-digital-science/adc-summary.png" alt="ADC Process Summary" style="width: 100%; height: auto; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); border: 1px solid var(--border);">
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-top: 2rem; text-align: left;">
+                <div class="stack-narrow" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-top: 2rem; text-align: left;">
                     <div style="background: rgba(37, 99, 235, 0.03); padding: 1.5rem; border-radius: 16px; border-left: 4px solid var(--primary); box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
                         <h4 style="margin-top: 0; color: var(--primary); font-size: 1.1rem; margin-bottom: 0.8rem;">1. 類比訊號</h4>
                         <p style="font-size: 0.95rem; line-height: 1.6; color: var(--text-dim); margin: 0;">連續的電壓變化，完整記錄了原始聲音的每一絲波形震動。</p>

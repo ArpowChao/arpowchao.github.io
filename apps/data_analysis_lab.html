@@ -6,12 +6,12 @@
     <title>數據分析實驗室 | Arpow Space</title>
     
     <!-- KaTeX -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <link rel="stylesheet" href="lib/katex/katex.min.css">
+    <script defer src="lib/katex/katex.min.js"></script>
+    <script defer src="lib/katex/auto-render.min.js"></script>
     
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="lib/chart.umd.js"></script>
 
     <style>
         :root {
@@ -271,6 +271,13 @@
             from { opacity: 0; transform: translateY(20px); }
             to { opacity: 1; transform: translateY(0); }
         }
+
+/* Narrow screens */
+@media (max-width: 900px) {
+  .interactive-area { grid-template-columns: minmax(0, 1fr); }
+  .stack-narrow { grid-template-columns: minmax(0, 1fr) !important; }
+  .chart-container { padding: 1rem; min-width: 0; }
+}
     </style>
 </head>
 <body>
@@ -358,7 +365,7 @@
             </div>
             
             <div class="theory-text" style="margin-top: 3.5rem;">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: flex-start;">
+                <div class="stack-narrow" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: flex-start;">
                     <div>
                         <h3 style="color: var(--primary); margin-top: 0;">🔍 更好的表達方式：不確定度 (Uncertainty)</h3>
                         <p>科學量測的核心在於：<b>實驗數據是為「樣本」而非母體</b>，因此我們應使用<b>「樣本標準差 ($s$)」</b>來描述離散程度。在現代物理中，用<b>「不確定度」</b>來表達這個範圍更為嚴謹且具科學力。</p>
