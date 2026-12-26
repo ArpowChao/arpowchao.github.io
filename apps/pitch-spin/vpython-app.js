@@ -3,7 +3,7 @@
 (() => {
   const P = window.PitchPhysics;
   const $ = (id) => document.getElementById(id);
-  const st = { hand: 'R', key: 'fourSeam', speedKmh: 152, rpm: 2300, tilt: 1, efficiency: 0.8, seams: 'four', slow: 8 };
+  const st = { hand: 'R', key: 'fourSeam', speedKmh: 153, rpm: 2300, tilt: 1, efficiency: 0.75, seams: 'four', slow: 8 };
   const tiltText = (h) => { let H = Math.floor(h + 1e-9), M = Math.round((h - H) * 60); if (M === 60) { H++; M = 0; } return `${H % 12 || 12}:${String(M).padStart(2, '0')}`; };
   const presetFor = (k) => { const p = P.PRESETS[k]; return st.hand === 'L' ? { ...p, tilt: (12 - p.tilt) % 12 } : p; };
 

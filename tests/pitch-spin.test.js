@@ -126,3 +126,19 @@ test('the release angle follows the pitch: no centre aiming and no second pitch 
   const field = fs.readFileSync(path.join(__dirname, '../apps/pitch-spin/field.js'), 'utf8');
   assert.doesNotMatch(html + js + field, /pitchlab|video-preset|use-measured|VIDEO/i);
 });
+
+test('the Python program and the Colab notebook hold the same pitches as the page', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+  const py = read('apps/pitch-spin/pitch_spin_vpython.py'), nb = read('notebooks/baseball_aerodynamics.ipynb');
+  const vra = P.REAL_VRA;
+  const pyRows = [...py.matchAll(/\['([^']+)', (\d+), (\d+), ([\d.]+), ([\d.]+), '(four|two)', (-?[\d.]+)\]/g)];
+  const nbRows = [...nb.matchAll(/'[A-Z][\w-]+': +\((\d+), (\d+), ([\d.]+), ([\d.]+), \((-?\d+), (-?\d+)\)\)/g)];
+  const keys = Object.keys(P.PRESETS);
+  assert.equal(pyRows.length, keys.length); assert.equal(nbRows.length, keys.length);
+  keys.forEach((k, i) => {
+    const q = P.PRESETS[k], a = pyRows[i], b = nbRows[i].slice(1).map(Number);
+    assert.deepEqual([a[2], a[3], a[4], a[7]].map(Number), [q.speedKmh, q.rpm, q.tilt, vra[k]], k);
+    near(Math.cos(Number(a[5]) * Math.PI / 180), q.efficiency, 0.001, k); assert.equal(a[6], q.seams);
+    assert.deepEqual(b, [q.speedKmh, q.rpm, q.tilt, q.efficiency, ...q.observed], k);
+  });
+});
