@@ -9,9 +9,9 @@ RTX 5070 Ti 3D 棒球氣流 GPU 求解器（D3Q19 LBM + Smagorinsky LES + 立體
 - 由球對空氣造成的動量變化，逐時間步積分 3D 氣動力 (Fx, Fy, Fz)
 - 輸出阻力係數 C_D、升力/側向力係數 C_L / C_S、切面速度與渦度場圖、以及 summary.json
 
-使用方式（請先在 tools/baseball-gpu-cfd 目錄下執行 uv sync）：
-  uv run python baseball_lbm_gpu.py --speed-kph 150 --rpm 2300 --tilt 12 --gyro 0 --grip four
-  uv run python baseball_lbm_gpu.py --speed-kph 92.8 --rpm 1299 --tilt 0.75 --gyro 38.7 --grip two --nx 256 --ny 128 --nz 128
+使用方式（先安裝：pip install torch numpy matplotlib warp-lang，顯示卡驅動程式需 580 版以上）：
+  python baseball_lbm_gpu.py --speed-kph 150 --rpm 2300 --tilt 12 --gyro 0 --grip four
+  python baseball_lbm_gpu.py --speed-kph 92.8 --rpm 1299 --tilt 0.75 --gyro 38.7 --grip two --nx 256 --ny 128 --nz 128
 """
 
 from __future__ import annotations
@@ -305,6 +305,22 @@ class BallShell:
         return -(self.c.T @ (eps * (solid - before))).sum(1)
 
 
+def make_fast_solver(engine, shape, u0, tau0, c_smag, ball, solid, device):
+    """每一步只掃過整個空間一次的快速版；裝不起來就回傳 None，改用較慢的 PyTorch 版。"""
+    if engine == "torch":
+        return None
+    try:
+        from fast_kernel import FastSolver, wp
+        if device.type == "cuda" and not wp.is_cuda_available():
+            raise RuntimeError("Warp 找不到顯示卡，請把 NVIDIA 驅動程式更新到 580 版以上")
+        return FastSolver(shape, u0, tau0, c_smag, ball, solid, "cuda:0" if device.type == "cuda" else "cpu")
+    except (ImportError, RuntimeError) as err:
+        if engine == "warp":
+            raise
+        print(f"[注意] 快速版無法使用（{err}），改用較慢的 PyTorch 版。安裝方式：pip install warp-lang")
+        return None
+
+
 def run_simulation(args: argparse.Namespace) -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
@@ -335,6 +351,9 @@ def run_simulation(args: argparse.Namespace) -> dict:
     fluid = ~solid
     shifts = [tuple(int(x) for x in row) for row in C_NP]
 
+    fast = make_fast_solver(getattr(args, "engine", "auto"), (nx, ny, nz), u0, tau0, c_smag, ball, solid, device)
+    print(f"[Engine] {'Warp（快速版）' if fast else 'PyTorch'}")
+
     c_t = torch.from_numpy(C_NP).to(device=device, dtype=torch.float32)  # (19, 3)
     w_t = torch.from_numpy(W_NP).to(device=device, dtype=torch.float32).view(19, 1, 1, 1)
     opp_t = torch.from_numpy(OPP_NP).to(device=device, dtype=torch.long)
@@ -348,22 +367,23 @@ def run_simulation(args: argparse.Namespace) -> dict:
         )
         return w_t * rho.unsqueeze(0) * (1.0 + 3.0 * cu + 4.5 * cu * cu - 1.5 * u2.unsqueeze(0))
 
-    # 初始化均勻來流場
-    rho = torch.ones((nx, ny, nz), device=device, dtype=torch.float32)
-    ux = torch.full((nx, ny, nz), u0, device=device, dtype=torch.float32) * fluid
-    uy = torch.zeros((nx, ny, nz), device=device, dtype=torch.float32)
-    uz = torch.zeros((nx, ny, nz), device=device, dtype=torch.float32)
-    f = equilibrium(rho, ux, uy, uz)
+    if fast is None:
+        # 初始化均勻來流場
+        rho = torch.ones((nx, ny, nz), device=device, dtype=torch.float32)
+        ux = torch.full((nx, ny, nz), u0, device=device, dtype=torch.float32) * fluid
+        uy = torch.zeros((nx, ny, nz), device=device, dtype=torch.float32)
+        uz = torch.zeros((nx, ny, nz), device=device, dtype=torch.float32)
+        f = equilibrium(rho, ux, uy, uz)
 
-    # 入口平衡分佈（x = 0 固定均勻入流）
-    rho_in = torch.ones((1, ny, nz), device=device, dtype=torch.float32)
-    ux_in = torch.full((1, ny, nz), u0, device=device, dtype=torch.float32)
-    zero_in = torch.zeros((1, ny, nz), device=device, dtype=torch.float32)
-    f_inlet = equilibrium(rho_in, ux_in, zero_in, zero_in)
+        # 入口平衡分佈（x = 0 固定均勻入流）
+        rho_in = torch.ones((1, ny, nz), device=device, dtype=torch.float32)
+        ux_in = torch.full((1, ny, nz), u0, device=device, dtype=torch.float32)
+        zero_in = torch.zeros((1, ny, nz), device=device, dtype=torch.float32)
+        f_inlet = equilibrium(rho_in, ux_in, zero_in, zero_in)
 
-    # 出口前 12% 逐漸加黏性，避免尾流撞到出口反射回來
-    ramp = torch.clamp((torch.arange(nx, device=device, dtype=torch.float32) - 0.88 * nx) / (0.12 * nx), min=0.0)
-    tau_field = (tau0 + 0.12 * ramp * ramp).view(nx, 1, 1)
+        # 出口前 12% 逐漸加黏性，避免尾流撞到出口反射回來
+        ramp = torch.clamp((torch.arange(nx, device=device, dtype=torch.float32) - 0.88 * nx) / (0.12 * nx), min=0.0)
+        tau_field = (tau0 + 0.12 * ramp * ramp).view(nx, 1, 1)
 
     area_lat = math.pi * radius * radius
     dyn_p = 0.5 * 1.0 * u0 * u0 * area_lat
@@ -375,85 +395,90 @@ def run_simulation(args: argparse.Namespace) -> dict:
         torch.cuda.synchronize()
 
     for step in range(1, args.steps + 1):
-        # 1. 巨觀密度與速度
-        rho = f.sum(dim=0)
-        inv_rho = 1.0 / torch.clamp(rho, min=0.2)
-        ux = (f * c_t[:, 0].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
-        uy = (f * c_t[:, 1].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
-        uz = (f * c_t[:, 2].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
+        if fast is not None:
+            fast.step()
+        else:
+            # 1. 巨觀密度與速度
+            rho = f.sum(dim=0)
+            inv_rho = 1.0 / torch.clamp(rho, min=0.2)
+            ux = (f * c_t[:, 0].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
+            uy = (f * c_t[:, 1].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
+            uz = (f * c_t[:, 2].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
 
-        # 2. 二階非平衡矩 → Smagorinsky LES 紊流鬆弛時間
-        third = 1.0 / 3.0
-        def moment(a: int, b: int) -> torch.Tensor:
-            return (f * (c_t[:, a] * c_t[:, b]).view(19, 1, 1, 1)).sum(dim=0)
-        xx = moment(0, 0) - rho * (ux * ux + third)
-        yy = moment(1, 1) - rho * (uy * uy + third)
-        zz = moment(2, 2) - rho * (uz * uz + third)
-        xy = moment(0, 1) - rho * ux * uy
-        xz = moment(0, 2) - rho * ux * uz
-        yz = moment(1, 2) - rho * uy * uz
-        q_mag = torch.sqrt(xx * xx + yy * yy + zz * zz + 2.0 * (xy * xy + xz * xz + yz * yz))
-        speed2 = ux * ux + uy * uy + uz * uz
-        tau = 0.5 * (tau_field + torch.sqrt(tau_field * tau_field + 18.0 * math.sqrt(2.0) * (c_smag ** 2) * q_mag * inv_rho))
-        tau = tau + 6.0 * torch.clamp(speed2 - 0.048 * (u0 / 0.1) ** 2, min=0.0)  # 只在速度高得不合理的格子加黏性
-        keep = 1.0 - 1.0 / tau
+            # 2. 二階非平衡矩 → Smagorinsky LES 紊流鬆弛時間
+            third = 1.0 / 3.0
+            def moment(a: int, b: int) -> torch.Tensor:
+                return (f * (c_t[:, a] * c_t[:, b]).view(19, 1, 1, 1)).sum(dim=0)
+            xx = moment(0, 0) - rho * (ux * ux + third)
+            yy = moment(1, 1) - rho * (uy * uy + third)
+            zz = moment(2, 2) - rho * (uz * uz + third)
+            xy = moment(0, 1) - rho * ux * uy
+            xz = moment(0, 2) - rho * ux * uz
+            yz = moment(1, 2) - rho * uy * uz
+            q_mag = torch.sqrt(xx * xx + yy * yy + zz * zz + 2.0 * (xy * xy + xz * xz + yz * yz))
+            speed2 = ux * ux + uy * uy + uz * uz
+            tau = 0.5 * (tau_field + torch.sqrt(tau_field * tau_field + 18.0 * math.sqrt(2.0) * (c_smag ** 2) * q_mag * inv_rho))
+            tau = tau + 6.0 * torch.clamp(speed2 - 0.048 * (u0 / 0.1) ** 2, min=0.0)  # 只在速度高得不合理的格子加黏性
+            keep = 1.0 - 1.0 / tau
 
-        # 3. 遞迴正則化碰撞（Jacob, Malaspinas & Sagaut 2018）：
-        #    低黏性時，一般 BGK 會在球前面產生假的波紋，這個做法不會。
-        trace = (xx + yy + zz) * third
-        axxy = rho * ux * ux * uy + keep * (2.0 * ux * xy + uy * xx)
-        axyy = rho * ux * uy * uy + keep * (2.0 * uy * xy + ux * yy)
-        axxz = rho * ux * ux * uz + keep * (2.0 * ux * xz + uz * xx)
-        axzz = rho * ux * uz * uz + keep * (2.0 * uz * xz + ux * zz)
-        ayyz = rho * uy * uy * uz + keep * (2.0 * uy * yz + uz * yy)
-        ayzz = rho * uy * uz * uz + keep * (2.0 * uz * yz + uy * zz)
-        base = 1.0 - 1.5 * speed2
-        f_post = torch.empty_like(f)
-        f_post[0] = rho * base * third - 4.5 * keep * trace * third
+            # 3. 遞迴正則化碰撞（Jacob, Malaspinas & Sagaut 2018）：
+            #    低黏性時，一般 BGK 會在球前面產生假的波紋，這個做法不會。
+            trace = (xx + yy + zz) * third
+            axxy = rho * ux * ux * uy + keep * (2.0 * ux * xy + uy * xx)
+            axyy = rho * ux * uy * uy + keep * (2.0 * uy * xy + ux * yy)
+            axxz = rho * ux * ux * uz + keep * (2.0 * ux * xz + uz * xx)
+            axzz = rho * ux * uz * uz + keep * (2.0 * uz * xz + ux * zz)
+            ayyz = rho * uy * uy * uz + keep * (2.0 * uy * yz + uz * yy)
+            ayzz = rho * uy * uz * uz + keep * (2.0 * uz * yz + uy * zz)
+            base = 1.0 - 1.5 * speed2
+            f_post = torch.empty_like(f)
+            f_post[0] = rho * base * third - 4.5 * keep * trace * third
 
-        def pair(a: int, b: int, cu, stress, weight: float, cubic) -> None:
-            even = weight * (rho * (base + 4.5 * cu * cu) + 4.5 * keep * (stress - trace))
-            odd = weight * (3.0 * rho * cu + 9.0 * cubic)
-            f_post[a] = even + odd
-            f_post[b] = even - odd
+            def pair(a: int, b: int, cu, stress, weight: float, cubic) -> None:
+                even = weight * (rho * (base + 4.5 * cu * cu) + 4.5 * keep * (stress - trace))
+                odd = weight * (3.0 * rho * cu + 9.0 * cubic)
+                f_post[a] = even + odd
+                f_post[b] = even - odd
 
-        pair(1, 2, ux, xx, 1 / 18, -(axyy + axzz))
-        pair(3, 4, uy, yy, 1 / 18, -(axxy + ayzz))
-        pair(5, 6, uz, zz, 1 / 18, -(axxz + ayyz))
-        pair(7, 8, ux + uy, xx + yy + 2 * xy, 1 / 36, axxy + axyy)
-        pair(9, 10, ux - uy, xx + yy - 2 * xy, 1 / 36, axyy - axxy)
-        pair(11, 12, ux + uz, xx + zz + 2 * xz, 1 / 36, axzz + axxz)
-        pair(13, 14, ux - uz, xx + zz - 2 * xz, 1 / 36, axzz - axxz)
-        pair(15, 16, uy + uz, yy + zz + 2 * yz, 1 / 36, ayzz + ayyz)
-        pair(17, 18, uy - uz, yy + zz - 2 * yz, 1 / 36, ayzz - ayyz)
+            pair(1, 2, ux, xx, 1 / 18, -(axyy + axzz))
+            pair(3, 4, uy, yy, 1 / 18, -(axxy + ayzz))
+            pair(5, 6, uz, zz, 1 / 18, -(axxz + ayyz))
+            pair(7, 8, ux + uy, xx + yy + 2 * xy, 1 / 36, axxy + axyy)
+            pair(9, 10, ux - uy, xx + yy - 2 * xy, 1 / 36, axyy - axxy)
+            pair(11, 12, ux + uz, xx + zz + 2 * xz, 1 / 36, axzz + axxz)
+            pair(13, 14, ux - uz, xx + zz - 2 * xz, 1 / 36, axzz - axxz)
+            pair(15, 16, uy + uz, yy + zz + 2 * yz, 1 / 36, ayzz + ayyz)
+            pair(17, 18, uy - uz, yy + zz - 2 * yz, 1 / 36, ayzz - ayyz)
 
-        # 3b. 球：依「這一格有多少比例在球裡」混合成跟著球轉的速度，縫線隨時間轉動。
-        #     球面不再是階梯狀，也不會因為縫線不足一格就變胖。
-        force = ball.apply(f, f_post, rho, ux, uy, uz, step)
+            # 3b. 球：依「這一格有多少比例在球裡」混合成跟著球轉的速度，縫線隨時間轉動。
+            #     球面不再是階梯狀，也不會因為縫線不足一格就變胖。
+            force = ball.apply(f, f_post, rho, ux, uy, uz, step)
 
-        # 4. 遷移（Streaming）
-        f_next = torch.empty_like(f_post)
-        f_next[0] = f_post[0]
-        for q in range(1, 19):
-            sx, sy, sz = shifts[q]
-            f_next[q] = torch.roll(f_post[q], shifts=(sx, sy, sz), dims=(0, 1, 2))
+            # 4. 遷移（Streaming）
+            f_next = torch.empty_like(f_post)
+            f_next[0] = f_post[0]
+            for q in range(1, 19):
+                sx, sy, sz = shifts[q]
+                f_next[q] = torch.roll(f_post[q], shifts=(sx, sy, sz), dims=(0, 1, 2))
 
-        f = f_next
+            f = f_next
 
-        # 5. 外圍邊界條件：x=0 固定均勻入流，x=-1 零梯度出流
-        f[:, 0, :, :] = f_inlet[:, 0, :, :]
-        f[:, -1, :, :] = f[:, -2, :, :]
+            # 5. 外圍邊界條件：x=0 固定均勻入流，x=-1 零梯度出流
+            f[:, 0, :, :] = f_inlet[:, 0, :, :]
+            f[:, -1, :, :] = f[:, -2, :, :]
 
         # 6. 受力 = 球那幾格給空氣的動量變化的反作用
         if step % args.sample_every == 0:
-            cd, cy_coef, cz_coef = (float(v) / dyn_p for v in force.tolist())
+            cd, cy_coef, cz_coef = (float(v) / dyn_p for v in (fast.total_force() if fast else force.tolist()))
             hist_step.append(step)
             hist_cd.append(cd)
             hist_cy.append(cy_coef)
             hist_cz.append(cz_coef)
 
             if step % (args.sample_every * 5) == 0 or step == args.steps:
-                if device.type == "cuda":
+                if fast:
+                    fast.wait()
+                elif device.type == "cuda":
                     torch.cuda.synchronize()
                 elapsed = time.perf_counter() - t0
                 mlups = (nx * ny * nz * step) / (elapsed * 1e6)
@@ -462,7 +487,9 @@ def run_simulation(args: argparse.Namespace) -> dict:
                     f"CD={cd:+.3f}, CY(side)={cy_coef:+.3f}, CZ(lift)={cz_coef:+.3f}"
                 )
 
-    if device.type == "cuda":
+    if fast:
+        fast.wait()
+    elif device.type == "cuda":
         torch.cuda.synchronize()
     total_sec = time.perf_counter() - t0
     mlups = (nx * ny * nz * args.steps) / (total_sec * 1e6)
@@ -472,6 +499,9 @@ def run_simulation(args: argparse.Namespace) -> dict:
     mean_cd = float(np.mean(hist_cd[half:]))
     mean_cy = float(np.mean(hist_cy[half:]))
     mean_cz = float(np.mean(hist_cz[half:]))
+
+    if fast:
+        ux, uy, uz = (torch.from_numpy(v.copy()) for v in np.moveaxis(fast.velocity_field(), -1, 0))
 
     # 匯出視覺化切面圖（中央 y 切面：速度與渦度）
     out_dir = Path(args.out_dir)
@@ -507,6 +537,7 @@ def run_simulation(args: argparse.Namespace) -> dict:
 
     summary = {
         "device": gpu_name,
+        "engine": "warp" if fast else "torch",
         "grid": [nx, ny, nz],
         "steps": args.steps,
         "elapsed_sec": round(total_sec, 2),
@@ -550,6 +581,7 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=5200, help="時間演化步數")
     parser.add_argument("--sample-every", type=int, default=40, help="受力取樣間隔")
     parser.add_argument("--out-dir", type=str, default="output", help="輸出資料夾")
+    parser.add_argument("--engine", choices=["auto", "warp", "torch"], default="auto", help="auto：有裝 warp-lang 就用快速版")
     parser.add_argument("--cpu", action="store_true", help="強制改用 CPU 執行")
     args = parser.parse_args()
     run_simulation(args)
