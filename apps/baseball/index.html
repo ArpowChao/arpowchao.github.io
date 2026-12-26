@@ -18,7 +18,7 @@
   <header class="topbar"><a href="../index.html">← Physics Lab</a></header>
   <nav class="bb-nav" aria-label="棒球物理">
     <a href="index.html" aria-current="page">總覽</a>
-    <a href="../baseball-cfd/index.html">1 空氣怎麼推球</a>
+    <a href="../baseball-lab/index.html">1 空氣怎麼推球</a>
     <a href="../pitch-spin/index.html">2 投球怎麼彎</a>
     <a href="../barrel-angle/index.html">3 打擊飛多遠</a>
   </nav>
@@ -57,7 +57,7 @@
     </section>
 
     <section class="doors" aria-label="三個模擬">
-      <a class="door" href="../baseball-cfd/index.html"><img src="img/air.jpg" width="720" height="450" alt="棒球周圍的氣流線" loading="lazy"><span><b>1　空氣怎麼推球？</b>縫線會改變氣流離開球的位置。</span></a>
+      <a class="door" href="../baseball-lab/index.html"><img src="img/air.jpg?v=2" width="720" height="450" alt="煙線繞過一顆旋轉的棒球" loading="lazy"><span><b>1　空氣怎麼推球？</b>球在轉，後面的空氣會被甩去哪裡？</span></a>
       <a class="door" href="../pitch-spin/index.html" id="go-pitch"><img src="img/pitch.jpg" width="720" height="450" alt="兩顆球停在打者必須決定的瞬間" loading="lazy"><span><b>2　投球怎麼彎？</b>兩顆球看起來一樣，哪一顆會掉下去？</span></a>
       <a class="door" href="../barrel-angle/index.html" id="go-bat"><img src="img/bat.jpg" width="720" height="450" alt="球場上空的擊球軌跡" loading="lazy"><span><b>3　打擊飛多遠？</b>同一球，換一座球場還會是全壘打嗎？</span></a>
     </section>
@@ -65,14 +65,14 @@
     <section class="more">
       <h2>進階</h2>
       <ul>
-        <li><a href="../baseball-lab/index.html">氣流 × 旋轉實驗室</a>：預先算好的 3D 流場，配上投球數據</li>
+        <li><a href="../baseball-lab/lab.html">氣流 × 旋轉實驗室</a>：從各個角度看 3D 氣流，配上投球數據</li>
         <li><a href="../pitch-spin/vpython.html">投球的 VPython 版</a>：附可以自己改的 Python 程式</li>
       </ul>
       <details>
         <summary>三頁用的是同一套物理嗎？</summary>
         <p>投球和打擊共用同一顆球（145 g、半徑 3.66 cm）、同一條升力公式和同一個海拔與空氣密度的關係。升力係數 C<sub>L</sub> = 1 ÷ (2.32 + 0.4 ÷ S)，S 是球皮轉動的速度除以球速（Sawicki 等人，2003）。</p>
         <p>不同的是校正值。投球頁的阻力係數是 0.33；打擊頁為了符合影片裡的飛行距離，阻力係數用 0.398，升力乘 1.042。這是調整模型的結果，不代表打出去的球阻力一定比較大。</p>
-        <p>氣流頁用另一個近似模型來算縫線的影響，數字不會和這兩頁完全相同。</p>
+        <p>氣流頁是直接計算空氣怎麼流，用來看氣流的樣子和偏向，力的大小以這兩頁為準。</p>
       </details>
     </section>
   </main>

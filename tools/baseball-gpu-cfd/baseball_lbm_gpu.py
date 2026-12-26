@@ -3,9 +3,10 @@ RTX 5070 Ti 3D 棒球氣流 GPU 求解器（D3Q19 LBM + Smagorinsky LES + 立體
 ================================================================================
 物理模型：
 - 3D D3Q19 格子波茲曼法（Lattice Boltzmann Method）+ Smagorinsky 次網格紊流模型（LES）
-- 支援球體剛體自轉（含轉軸時鐘 tilt 與陀螺角 gyro）之移動壁面反彈邊界（Moving Bounce-Back）
+- 遞迴正則化碰撞，低黏性時球前面的來流仍然平順
+- 球面以「每格被球佔據的比例」處理，球體自轉（含轉軸時鐘 tilt 與陀螺角 gyro）、縫線跟著轉
 - 支援真實 3D 棒球縫線幾何凸起（four-seam / two-seam / smooth 光滑球對照）
-- 以動量交換法（Momentum Exchange Method）逐時間步真實積分球體所受 3D 氣動力 (Fx, Fy, Fz)
+- 由球對空氣造成的動量變化，逐時間步積分 3D 氣動力 (Fx, Fy, Fz)
 - 輸出阻力係數 C_D、升力/側向力係數 C_L / C_S、切面速度與渦度場圖、以及 summary.json
 
 使用方式（請先在 tools/baseball-gpu-cfd 目錄下執行 uv sync）：
@@ -228,16 +229,92 @@ def compute_omega_lattice(
     return omega_unit * omega_mag_lat, S_total * eff
 
 
+class BallShell:
+    """旋轉的棒球：以每一格被球佔據的比例（0～1）處理球面，縫線每一步都轉到正確的位置。"""
+
+    LON, LAT = 720, 361
+
+    def __init__(self, nx, ny, nz, cx, cy, cz, radius, omega_vec, grip, seam_height_ratio, device):
+        self.shape, self.device, self.radius = (nx, ny, nz), device, radius
+        self.height = 0.0 if grip == "smooth" else seam_height_ratio
+        x, y, z = (torch.arange(n, dtype=torch.float32) for n in (nx, ny, nz))
+        X, Y, Z = torch.meshgrid(x - cx, y - cy, z - cz, indexing="ij")
+        r = torch.sqrt(X * X + Y * Y + Z * Z)
+        idx = torch.nonzero((r < radius * (1.0 + self.height) + 1.0).reshape(-1)).squeeze(1)
+        px, py, pz, r = (t.reshape(-1)[idx] for t in (X, Y, Z, r))
+        self.idx, self.r = idx.to(device), r.to(device)
+        wx, wy, wz = (float(v) for v in omega_vec)
+        self.wall = torch.stack([wy * pz - wz * py, wz * px - wx * pz, wx * py - wy * px]).to(device)
+        self.c = torch.from_numpy(C_NP).to(device=device, dtype=torch.float32)
+        self.w = torch.from_numpy(W_NP).to(device=device, dtype=torch.float32).view(19, 1)
+        self.opp = torch.from_numpy(OPP_NP).to(device=device, dtype=torch.long)
+        self.omega = math.sqrt(wx * wx + wy * wy + wz * wz)
+        if self.height > 0.0:
+            e3 = np.array([wx, wy, wz]) / self.omega if self.omega > 1e-9 else np.array([0.0, 1.0, 0.0])
+            ref = np.array([1.0, 0.0, 0.0]) if abs(e3[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+            e1 = np.cross(ref, e3)
+            e1 /= np.linalg.norm(e1)
+            e2 = np.cross(e3, e1)
+            unit = np.stack([px.numpy(), py.numpy(), pz.numpy()], 1) / np.maximum(r.numpy(), 1e-6)[:, None]
+            self.lon = torch.from_numpy(np.arctan2(unit @ e2, unit @ e1).astype(np.float32)).to(device)
+            self.lat = torch.from_numpy(np.clip(np.rint((unit @ e3 + 1) * 0.5 * (self.LAT - 1)), 0, self.LAT - 1).astype(np.int64)).to(device)
+            self.bump = torch.from_numpy(self._seam_map(grip)).to(device)
+
+    def _seam_map(self, grip):
+        """球面上每個方向的縫線高度（0～1），只需要算一次。"""
+        t = np.linspace(0.0, 2.0 * np.pi, 720, endpoint=False)
+        u, v, w = 0.75 * np.cos(t) + 0.25 * np.cos(3 * t), 0.75 * np.sin(t) - 0.25 * np.sin(3 * t), 2 * math.sqrt(0.1875) * np.sin(2 * t)
+        seam = np.stack([v, w, u] if grip == "two" else [u, v, w], 1)  # 第三軸 = 旋轉軸
+        seam /= np.linalg.norm(seam, axis=1, keepdims=True)
+        cz = np.linspace(-1.0, 1.0, self.LAT)
+        s = np.sqrt(np.maximum(0.0, 1.0 - cz * cz))
+        a = 2.0 * np.pi * np.arange(self.LON) / self.LON
+        grid = np.stack([s[:, None] * np.cos(a), s[:, None] * np.sin(a), np.repeat(cz[:, None], self.LON, 1)], -1)
+        angle = np.arccos(np.clip((grid.reshape(-1, 3) @ seam.T).max(1), -1.0, 1.0)).reshape(self.LAT, self.LON)
+        return np.exp(-0.5 * (angle / 0.09) ** 2).astype(np.float32)
+
+    def fraction(self, step: int) -> torch.Tensor:
+        top = self.radius
+        if self.height > 0.0:
+            lon = torch.remainder(self.lon - self.omega * step, 2.0 * math.pi)
+            col = torch.remainder(torch.round(lon * self.LON / (2.0 * math.pi)).long(), self.LON)
+            top = self.radius * (1.0 + self.height * self.bump[self.lat, col])
+        # 0.3 格的內縮量是用球在低雷諾數的標準阻力校正的
+        return torch.clamp(top - self.r - 0.3, 0.0, 1.0)
+
+    def solid_mask(self) -> torch.Tensor:
+        mask = torch.zeros(self.shape, dtype=torch.bool, device=self.device).reshape(-1)
+        mask[self.idx] = self.fraction(0) > 0.5
+        return mask.view(self.shape)
+
+    def _equilibrium(self, rho, u):
+        cu = self.c @ u
+        return self.w * rho * (1.0 + 3.0 * cu + 4.5 * cu * cu - 1.5 * (u * u).sum(0))
+
+    def apply(self, f, f_post, rho, ux, uy, uz, step: int) -> torch.Tensor:
+        """直接改 f_post 裡屬於球的格子，並回傳空氣作用在球上的力（格子單位）。"""
+        i, eps = self.idx, self.fraction(step)
+        before = f.reshape(19, -1)[:, i]
+        out = f_post.reshape(19, -1)
+        r = rho.reshape(-1)[i]
+        u = torch.stack([ux.reshape(-1)[i], uy.reshape(-1)[i], uz.reshape(-1)[i]])
+        # 完全在球裡的格子不保留應力，否則球內部會累積看不見的振盪，最後整個算式發散
+        stress = (before[self.opp] - self._equilibrium(r, u)[self.opp]) * (eps < 1.0)
+        solid = self._equilibrium(r, self.wall) + stress
+        out[:, i] = (1.0 - eps) * out[:, i] + eps * solid
+        return -(self.c.T @ (eps * (solid - before))).sum(1)
+
+
 def run_simulation(args: argparse.Namespace) -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
     print(f"[GPU CFD] Device: {gpu_name} | Grid: {args.nx}x{args.ny}x{args.nz} | Steps: {args.steps}")
 
     nx, ny, nz = args.nx, args.ny, args.nz
-    radius = ny * 0.145
+    radius = ny * args.radius_ratio
     cx, cy, cz = nx * 0.28, ny * 0.5, nz * 0.5
 
-    u0 = 0.08  # 格子來流速度（馬赫數 Ma ~ 0.14，保持不可壓縮精度）
+    u0 = 0.1  # 格子來流速度（馬赫數 Ma ~ 0.17）
     omega_lat, S_eff = compute_omega_lattice(
         args.speed_kph, args.rpm, args.tilt, args.gyro, u0, radius
     )
@@ -246,41 +323,21 @@ def run_simulation(args: argparse.Namespace) -> dict:
     re_target = args.re
     nu_mol = u0 * (2.0 * radius) / re_target
     tau0 = 3.0 * nu_mol + 0.5
-    c_smag = 0.14  # Smagorinsky 常數
+    c_smag = args.smagorinsky
 
     print(
         f"[Physics] V={args.speed_kph:.1f} kph, RPM={args.rpm:.0f}, Tilt={args.tilt:.2f}, "
         f"Gyro={args.gyro:.1f} deg, Grip={args.grip} | S_eff={S_eff:.3f}, R_lat={radius:.1f}, tau0={tau0:.4f}"
     )
 
-    solid, u_wall = build_baseball_mask_and_velocity(
-        nx, ny, nz, cx, cy, cz, radius, omega_lat, args.grip, args.seam_height, device
-    )
+    ball = BallShell(nx, ny, nz, cx, cy, cz, radius, omega_lat, args.grip, args.seam_height, device)
+    solid = ball.solid_mask()
     fluid = ~solid
+    shifts = [tuple(int(x) for x in row) for row in C_NP]
 
     c_t = torch.from_numpy(C_NP).to(device=device, dtype=torch.float32)  # (19, 3)
     w_t = torch.from_numpy(W_NP).to(device=device, dtype=torch.float32).view(19, 1, 1, 1)
     opp_t = torch.from_numpy(OPP_NP).to(device=device, dtype=torch.long)
-
-    # 預先計算 Half-Way Moving Bounce-Back 邊界鏈結：
-    # link_to_solid[q] 在流體格點 x_f 為 True，當且僅當 x_f + c_q 落在固體格點 x_s
-    shifts = [tuple(int(x) for x in row) for row in C_NP]
-    link_to_solid = torch.zeros((19, nx, ny, nz), device=device, dtype=torch.bool)
-    wall_mom_link = torch.zeros((19, nx, ny, nz), device=device, dtype=torch.float32)
-
-    for q in range(1, 19):
-        sx, sy, sz = shifts[q]
-        # solid_at_dest[x_f] = solid[x_f + c_q]  => roll by (-sx, -sy, -sz)
-        solid_at_dest = torch.roll(solid, shifts=(-sx, -sy, -sz), dims=(0, 1, 2))
-        mask_q = fluid & solid_at_dest
-        link_to_solid[q] = mask_q
-
-        # 取固體端點 x_s = x_f + c_q 的壁面旋轉線速度 u_w，計算 6 * w_q * (c_q · u_w)
-        ux_s = torch.roll(u_wall[0], shifts=(-sx, -sy, -sz), dims=(0, 1, 2))
-        uy_s = torch.roll(u_wall[1], shifts=(-sx, -sy, -sz), dims=(0, 1, 2))
-        uz_s = torch.roll(u_wall[2], shifts=(-sx, -sy, -sz), dims=(0, 1, 2))
-        cu_w = C_NP[q, 0] * ux_s + C_NP[q, 1] * uy_s + C_NP[q, 2] * uz_s
-        wall_mom_link[q] = (6.0 * float(W_NP[q]) * cu_w) * mask_q
 
     def equilibrium(rho: torch.Tensor, ux: torch.Tensor, uy: torch.Tensor, uz: torch.Tensor) -> torch.Tensor:
         u2 = ux * ux + uy * uy + uz * uz
@@ -304,6 +361,10 @@ def run_simulation(args: argparse.Namespace) -> dict:
     zero_in = torch.zeros((1, ny, nz), device=device, dtype=torch.float32)
     f_inlet = equilibrium(rho_in, ux_in, zero_in, zero_in)
 
+    # 出口前 12% 逐漸加黏性，避免尾流撞到出口反射回來
+    ramp = torch.clamp((torch.arange(nx, device=device, dtype=torch.float32) - 0.88 * nx) / (0.12 * nx), min=0.0)
+    tau_field = (tau0 + 0.12 * ramp * ramp).view(nx, 1, 1)
+
     area_lat = math.pi * radius * radius
     dyn_p = 0.5 * 1.0 * u0 * u0 * area_lat
 
@@ -321,23 +382,54 @@ def run_simulation(args: argparse.Namespace) -> dict:
         uy = (f * c_t[:, 1].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
         uz = (f * c_t[:, 2].view(19, 1, 1, 1)).sum(dim=0) * inv_rho
 
-        # 2. 平衡態與 Smagorinsky LES 紊流鬆弛時間
-        feq = equilibrium(rho, ux, uy, uz)
-        fneq = f - feq
+        # 2. 二階非平衡矩 → Smagorinsky LES 紊流鬆弛時間
+        third = 1.0 / 3.0
+        def moment(a: int, b: int) -> torch.Tensor:
+            return (f * (c_t[:, a] * c_t[:, b]).view(19, 1, 1, 1)).sum(dim=0)
+        xx = moment(0, 0) - rho * (ux * ux + third)
+        yy = moment(1, 1) - rho * (uy * uy + third)
+        zz = moment(2, 2) - rho * (uz * uz + third)
+        xy = moment(0, 1) - rho * ux * uy
+        xz = moment(0, 2) - rho * ux * uz
+        yz = moment(1, 2) - rho * uy * uz
+        q_mag = torch.sqrt(xx * xx + yy * yy + zz * zz + 2.0 * (xy * xy + xz * xz + yz * yz))
+        speed2 = ux * ux + uy * uy + uz * uz
+        tau = 0.5 * (tau_field + torch.sqrt(tau_field * tau_field + 18.0 * math.sqrt(2.0) * (c_smag ** 2) * q_mag * inv_rho))
+        tau = tau + 6.0 * torch.clamp(speed2 - 0.048 * (u0 / 0.1) ** 2, min=0.0)  # 只在速度高得不合理的格子加黏性
+        keep = 1.0 - 1.0 / tau
 
-        qxx = (fneq * (c_t[:, 0] * c_t[:, 0]).view(19, 1, 1, 1)).sum(dim=0)
-        qyy = (fneq * (c_t[:, 1] * c_t[:, 1]).view(19, 1, 1, 1)).sum(dim=0)
-        qzz = (fneq * (c_t[:, 2] * c_t[:, 2]).view(19, 1, 1, 1)).sum(dim=0)
-        qxy = (fneq * (c_t[:, 0] * c_t[:, 1]).view(19, 1, 1, 1)).sum(dim=0)
-        qxz = (fneq * (c_t[:, 0] * c_t[:, 2]).view(19, 1, 1, 1)).sum(dim=0)
-        qyz = (fneq * (c_t[:, 1] * c_t[:, 2]).view(19, 1, 1, 1)).sum(dim=0)
-        q_mag = torch.sqrt(torch.clamp(qxx * qxx + qyy * qyy + qzz * qzz + 2.0 * (qxy * qxy + qxz * qxz + qyz * qyz), min=0.0))
+        # 3. 遞迴正則化碰撞（Jacob, Malaspinas & Sagaut 2018）：
+        #    低黏性時，一般 BGK 會在球前面產生假的波紋，這個做法不會。
+        trace = (xx + yy + zz) * third
+        axxy = rho * ux * ux * uy + keep * (2.0 * ux * xy + uy * xx)
+        axyy = rho * ux * uy * uy + keep * (2.0 * uy * xy + ux * yy)
+        axxz = rho * ux * ux * uz + keep * (2.0 * ux * xz + uz * xx)
+        axzz = rho * ux * uz * uz + keep * (2.0 * uz * xz + ux * zz)
+        ayyz = rho * uy * uy * uz + keep * (2.0 * uy * yz + uz * yy)
+        ayzz = rho * uy * uz * uz + keep * (2.0 * uz * yz + uy * zz)
+        base = 1.0 - 1.5 * speed2
+        f_post = torch.empty_like(f)
+        f_post[0] = rho * base * third - 4.5 * keep * trace * third
 
-        tau_eff = 0.5 * (tau0 + torch.sqrt(tau0 * tau0 + 18.0 * (c_smag ** 2) * q_mag * inv_rho))
-        omega_rel = (1.0 / tau_eff).unsqueeze(0)
+        def pair(a: int, b: int, cu, stress, weight: float, cubic) -> None:
+            even = weight * (rho * (base + 4.5 * cu * cu) + 4.5 * keep * (stress - trace))
+            odd = weight * (3.0 * rho * cu + 9.0 * cubic)
+            f_post[a] = even + odd
+            f_post[b] = even - odd
 
-        # 3. 碰撞
-        f_post = f - omega_rel * fneq
+        pair(1, 2, ux, xx, 1 / 18, -(axyy + axzz))
+        pair(3, 4, uy, yy, 1 / 18, -(axxy + ayzz))
+        pair(5, 6, uz, zz, 1 / 18, -(axxz + ayyz))
+        pair(7, 8, ux + uy, xx + yy + 2 * xy, 1 / 36, axxy + axyy)
+        pair(9, 10, ux - uy, xx + yy - 2 * xy, 1 / 36, axyy - axxy)
+        pair(11, 12, ux + uz, xx + zz + 2 * xz, 1 / 36, axzz + axxz)
+        pair(13, 14, ux - uz, xx + zz - 2 * xz, 1 / 36, axzz - axxz)
+        pair(15, 16, uy + uz, yy + zz + 2 * yz, 1 / 36, ayzz + ayyz)
+        pair(17, 18, uy - uz, yy + zz - 2 * yz, 1 / 36, ayzz - ayyz)
+
+        # 3b. 球：依「這一格有多少比例在球裡」混合成跟著球轉的速度，縫線隨時間轉動。
+        #     球面不再是階梯狀，也不會因為縫線不足一格就變胖。
+        force = ball.apply(f, f_post, rho, ux, uy, uz, step)
 
         # 4. 遷移（Streaming）
         f_next = torch.empty_like(f_post)
@@ -346,30 +438,15 @@ def run_simulation(args: argparse.Namespace) -> dict:
             sx, sy, sz = shifts[q]
             f_next[q] = torch.roll(f_post[q], shifts=(sx, sy, sz), dims=(0, 1, 2))
 
-        # 5. 標準 Half-Way Moving Bounce-Back（僅在流體→固體邊界鏈結）
-        #    f_{opp(q)}(x_f, t+1) = f_q^*(x_f, t) - 6 * w_q * (c_q · u_w)
-        for q in range(1, 19):
-            oq = int(OPP_NP[q])
-            mask_q = link_to_solid[q]
-            f_next[oq] = torch.where(mask_q, f_post[q] - wall_mom_link[q], f_next[oq])
-
         f = f_next
 
-        # 6. 外圍邊界條件：x=0 固定均勻入流，x=-1 零梯度出流
+        # 5. 外圍邊界條件：x=0 固定均勻入流，x=-1 零梯度出流
         f[:, 0, :, :] = f_inlet[:, 0, :, :]
         f[:, -1, :, :] = f[:, -2, :, :]
 
-        # 7. 標準 Ladd (1994) 動量交換法積分球體 3D 氣動力
+        # 6. 受力 = 球那幾格給空氣的動量變化的反作用
         if step % args.sample_every == 0:
-            # F = sum_{q, link(q)} (2 * f_post[q] - wall_mom_link[q]) * c_q
-            dm = (2.0 * f_post - wall_mom_link) * link_to_solid
-            mom_x = (dm * c_t[:, 0].view(19, 1, 1, 1)).sum()
-            mom_y = (dm * c_t[:, 1].view(19, 1, 1, 1)).sum()
-            mom_z = (dm * c_t[:, 2].view(19, 1, 1, 1)).sum()
-
-            cd = float(mom_x.item() / dyn_p)
-            cy_coef = float(mom_y.item() / dyn_p)
-            cz_coef = float(mom_z.item() / dyn_p)
+            cd, cy_coef, cz_coef = (float(v) / dyn_p for v in force.tolist())
             hist_step.append(step)
             hist_cd.append(cd)
             hist_cy.append(cy_coef)
@@ -463,12 +540,14 @@ def main() -> None:
     parser.add_argument("--tilt", type=float, default=12.0, help="轉軸時鐘 (12=純後旋, 3=側旋)")
     parser.add_argument("--gyro", type=float, default=0.0, help="陀螺角 (度)")
     parser.add_argument("--grip", choices=["four", "two", "smooth"], default="four", help="縫線握法")
-    parser.add_argument("--seam-height", type=float, default=0.03, help="縫線相對半徑凸起比例")
-    parser.add_argument("--re", type=float, default=20000.0, help="LES 基準雷諾數")
-    parser.add_argument("--nx", type=int, default=192, help="流向網格數")
-    parser.add_argument("--ny", type=int, default=96, help="橫向網格數")
-    parser.add_argument("--nz", type=int, default=96, help="垂向網格數")
-    parser.add_argument("--steps", type=int, default=2000, help="時間演化步數")
+    parser.add_argument("--seam-height", type=float, default=0.025, help="縫線相對半徑凸起比例")
+    parser.add_argument("--re", type=float, default=10000.0, help="LES 基準雷諾數")
+    parser.add_argument("--radius-ratio", type=float, default=0.114, help="球半徑 ÷ ny（越大格子越省，但風洞壁越擠）")
+    parser.add_argument("--smagorinsky", type=float, default=0.06, help="LES 紊流常數")
+    parser.add_argument("--nx", type=int, default=300, help="流向網格數")
+    parser.add_argument("--ny", type=int, default=176, help="橫向網格數")
+    parser.add_argument("--nz", type=int, default=176, help="垂向網格數")
+    parser.add_argument("--steps", type=int, default=5200, help="時間演化步數")
     parser.add_argument("--sample-every", type=int, default=40, help="受力取樣間隔")
     parser.add_argument("--out-dir", type=str, default="output", help="輸出資料夾")
     parser.add_argument("--cpu", action="store_true", help="強制改用 CPU 執行")

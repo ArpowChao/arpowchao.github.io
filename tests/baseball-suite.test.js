@@ -25,14 +25,36 @@ test('thin air: a fastball sinks a little more, a fly ball carries farther', () 
 });
 
 test('every baseball page loads the shared physics first and links to the others', () => {
-  for (const [file, physics] of [['pitch-spin/index.html', 'pitch.js'], ['pitch-spin/vpython.html', 'pitch.js'], ['barrel-angle/index.html', 'barrel-physics.js'], ['baseball-lab/index.html', 'pitch.js'], ['baseball/index.html', 'pitch.js']]) {
+  for (const [file, physics] of [['pitch-spin/index.html', 'pitch.js'], ['pitch-spin/vpython.html', 'pitch.js'], ['barrel-angle/index.html', 'barrel-physics.js'], ['baseball-lab/lab.html', 'pitch.js'], ['baseball/index.html', 'pitch.js']]) {
     const html = read(file), aero = html.indexOf('aero.js');
     assert.ok(aero > 0 && aero < html.indexOf(physics), `${file}: aero.js must come before ${physics}`);
   }
-  for (const page of ['baseball', 'baseball-cfd', 'pitch-spin', 'barrel-angle']) {
+  for (const page of ['baseball', 'baseball-lab', 'pitch-spin', 'barrel-angle']) {
     const nav = read(`${page}/index.html`).match(/<nav class="bb-nav"[\s\S]*?<\/nav>/)[0];
     assert.equal((nav.match(/<a /g) || []).length, 4, page);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, page);
   }
-  assert.doesNotMatch(read('baseball-lab/index.html'), /cdn\.jsdelivr/, 'the lab must open without outside scripts');
+  assert.doesNotMatch(read('baseball-lab/lab.html'), /cdn\.jsdelivr/, 'the lab must open without outside scripts');
+});
+
+test('the airflow page has its clips, and the old address still leads there', () => {
+  const html = read('baseball-lab/index.html'), js = read('baseball-lab/air.js');
+  for (const name of ['none', 'pitch', 'fast']) {
+    for (const ext of ['mp4', 'jpg']) assert.ok(fs.statSync(path.join(__dirname, `../apps/baseball-lab/smoke/${name}.${ext}`)).size > 1000, `${name}.${ext}`);
+  }
+  for (const id of js.matchAll(/\$\('([a-z-]+)'\)/g)) assert.ok(html.includes(`id="${id[1]}"`), `missing #${id[1]}`);
+  assert.match(html, /href="lab\.html"/);
+  assert.match(read('baseball-cfd/index.html'), /url=\.\.\/baseball-lab\/index\.html/);
+});
+
+test('precomputed 3D airflow pushes each pitch the way its spin says', () => {
+  const load = (id) => JSON.parse(read(`baseball-lab/cfd-presets/${id}.json`));
+  for (const id of ['four_seam', 'sinker', 'slider', 'curveball', 'smooth']) {
+    const snap = load(id), [, wy, wz] = snap.omegaUnit, { CD, CY, CZ } = snap.forces;
+    assert.equal(snap.source, 'precomputed', id);
+    assert.equal(snap.planes.length, 6, id);
+    assert.ok(CD > 0.3 && CD < 0.7, `${id} drag ${CD}`);
+    // Magnus direction for a ball flying toward -x is (0, -wz, wy).
+    assert.ok(-wz * CY + wy * CZ > 0.02, `${id} is pushed the wrong way`);
+  }
 });
