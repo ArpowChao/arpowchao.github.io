@@ -80,6 +80,7 @@
 | [波士頓芬威：Fenway Park02](https://commons.wikimedia.org/wiki/File:Fenway_Park02.jpg) | Bernard Gagnon | CC BY-SA 3.0 |
 | [紐約洋基：Yankee Stadium Grandstand Level View](https://commons.wikimedia.org/wiki/File:Yankee_Stadium_Grandstand_Level_View.jpg) | cdelo9032 | CC BY 2.0 |
 | [洛杉磯道奇：Dodger Stadium](https://commons.wikimedia.org/wiki/File:Dodger_Stadium.jpg) | Frederick Dennstedt | CC BY-SA 2.0 |
+| [舊金山甲骨文：San Francisco - Pac Bell from upper deck behind home-88 (37575489506)](https://commons.wikimedia.org/wiki/File:San_Francisco_-_Pac_Bell_from_upper_deck_behind_home-88_%2837575489506%29.jpg) | Jon Gudorf Photography | CC BY-SA 2.0 |
 | [觀眾席材質：Interior of Tokyo Dome 201904g](https://commons.wikimedia.org/wiki/File:Interior_of_Tokyo_Dome_201904g.jpg)（裁切、調色） | 江戸村のとくぞう | CC BY-SA 4.0 |
 
 照片都縮小過，東京巨蛋另裁掉上緣。CC BY-SA 的照片與其修改版本沿用原授權。
