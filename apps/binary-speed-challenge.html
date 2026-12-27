@@ -2009,7 +2009,7 @@
             autocomplete="off"
           />
           <p class="gas-hint">
-            已支援四校即時雲端排名。留空則切換為本機儲存模式。
+            已支援四校即時雲端排名。留空則切換為本機儲存模式。改用別的網址時，只有這台裝置會用。
           </p>
           <div class="gas-actions">
             <button type="button" class="action-btn primary" id="saveGasBtn">儲存並測試連線</button>
@@ -2115,7 +2115,8 @@
 
       const PROFILE_KEY = 'nmns_4bit_profile_v2';
       const LOCAL_ATTEMPTS_KEY = 'nmns_4bit_local_attempts_v2';
-      const GAS_URL_KEY = 'nmns_4bit_gas_url_v2';
+      const GAS_URL_KEY = 'nmns_4bit_gas_url_v3';
+      const GAS_URL_KEY_OLD = 'nmns_4bit_gas_url_v2'; // 舊版會把連結帶來的網址存在這裡，不再使用
       const CHAMP_VIDEO_KEY = 'nmns_4bit_champ_video_v1';
 
       // ===== DOM 參照 =====
@@ -2721,18 +2722,13 @@
       }
 
       function loadGasUrl() {
-        const params = new URLSearchParams(window.location.search);
-        const urlFromQuery = (params.get('gas') || '').trim();
-        if (urlFromQuery && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(urlFromQuery)) {
-          state.gasUrl = urlFromQuery;
-          try { localStorage.setItem(GAS_URL_KEY, urlFromQuery); } catch {}
-        } else {
-          try {
-            const saved = (localStorage.getItem(GAS_URL_KEY) || '').trim();
-            state.gasUrl = saved || DEFAULT_GAS_URL;
-          } catch {
-            state.gasUrl = DEFAULT_GAS_URL;
-          }
+        // 不接受網址列的 ?gas=：別人用一條連結就能把學生的姓名和成績送到自己的伺服器
+        try {
+          localStorage.removeItem(GAS_URL_KEY_OLD);
+          const saved = (localStorage.getItem(GAS_URL_KEY) || '').trim();
+          state.gasUrl = saved || DEFAULT_GAS_URL;
+        } catch {
+          state.gasUrl = DEFAULT_GAS_URL;
         }
         updateSyncBadge();
         try {
@@ -3806,17 +3802,14 @@
       });
 
       copyShareLinkBtn.addEventListener('click', async () => {
-        const url = gasUrlInputEl.value.trim() || state.gasUrl;
-        if (!url) {
-          gasTestStatusEl.className = 'upload-status error';
-          gasTestStatusEl.textContent = '請先貼上並儲存 GAS 部署網址。';
-          return;
-        }
-        const shareUrl = `${window.location.origin}${window.location.pathname}?gas=${encodeURIComponent(url)}`;
+        const shareUrl = `${window.location.origin}${window.location.pathname}`;
+        const custom = state.gasUrl !== DEFAULT_GAS_URL;
         try {
           await navigator.clipboard.writeText(shareUrl);
           gasTestStatusEl.className = 'upload-status';
-          gasTestStatusEl.textContent = '📋 已複製四校連線網址！';
+          gasTestStatusEl.textContent = custom
+            ? '📋 已複製。開這個連結的人會送到網站內建的排行榜，不是這台裝置設定的位置。'
+            : '📋 已複製四校連線網址！';
         } catch {
           window.prompt('請複製以下四校連線網址：', shareUrl);
         }

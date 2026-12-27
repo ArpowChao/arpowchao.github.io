@@ -10,7 +10,8 @@
   'use strict';
 
   var CFG = window.CHRISTMAS_CONFIG || {};
-  var LS_GAS_URL = 'xmas_mail_gas_url_v1';
+  var LS_GAS_URL = 'xmas_mail_gas_url_v2';
+  var LS_GAS_URL_OLD = 'xmas_mail_gas_url_v1';  // 舊版會把連結帶來的網址存在這裡，不再使用
   var LS_LOCAL_CARDS = 'xmas_mail_local_cards_v1';
   var LS_CLIENT_ID = 'xmas_mail_client_id_v1';
   var LS_SYNC_PING = 'xmas_mail_sync_ping_v1';
@@ -319,16 +320,17 @@
     safeStorageSet(LS_LOCAL_CARDS, JSON.stringify(arr.slice(0, 120)));
   }
 
+  // 收件網址只認老師在這台裝置設定的，或 config.js 內建的。連結的 ?gas= 不能改掉內建網址，
+  // 否則別人用一條連結就能收走學生寫的內容；沒有內建網址時才詢問，而且只用這一次、不儲存。
   function resolveGasUrl() {
-    var params = new URLSearchParams(window.location.search);
-    var fromUrl = (params.get('gas') || '').trim();
-    if (fromUrl && /^https:\/\/script\.google\.com\//i.test(fromUrl)) {
-      safeStorageSet(LS_GAS_URL, fromUrl);
-      return fromUrl;
-    }
+    safeStorageRemove(LS_GAS_URL_OLD);
     var saved = safeStorageGet(LS_GAS_URL, '').trim();
     if (saved) return saved;
-    return String(CFG.gasUrl || '').trim();
+    var builtIn = String(CFG.gasUrl || '').trim();
+    if (builtIn) return builtIn;
+    var fromUrl = (new URLSearchParams(window.location.search).get('gas') || '').trim();
+    if (/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(fromUrl) && window.confirm('這個連結指定了網站沒有內建的收件位置。\n\n只有老師當場給你的連結或 QR code，才按「確定」。\n不確定就按「取消」。')) return fromUrl;
+    return '';
   }
 
   function buildWriteUrl() {
@@ -338,7 +340,7 @@
     }
     var url = new URL(base);
     url.searchParams.set('mode', 'write');
-    if (state.gasUrl && state.gasUrl !== String(CFG.gasUrl || '').trim()) {
+    if (state.gasUrl && !String(CFG.gasUrl || '').trim()) {
       url.searchParams.set('gas', state.gasUrl);
     }
     return url.toString();
@@ -2314,6 +2316,7 @@
       if (url) safeStorageSet(LS_GAS_URL, url);
       else safeStorageRemove(LS_GAS_URL);
       $('gas-modal').hidden = true;
+      if (url && CFG.gasUrl && url !== String(CFG.gasUrl).trim()) alert('已儲存，只有這台裝置會用這個網址。\n\n為了避免假連結收走學生資料，QR code 不會帶這個網址，學生仍會送到網站內建的位置。要讓全班一起用，請改 config.js 的 gasUrl。');
       renderQRCode();
       await refreshLetters(true);
     });

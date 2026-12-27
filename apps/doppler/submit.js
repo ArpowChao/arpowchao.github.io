@@ -5,15 +5,16 @@
   const Lab = window.DopplerLab;
   if (!Lab) return;
   const tasks = Lab.tasks;
-  const KEY_URL = 'doppler-gas-url', KEY_ID = 'doppler-identity-v1', KEY_FIELDS = window.DopplerKey('doppler-fields-v2');
+  const KEY_URL = 'doppler-gas-url-v2', KEY_ID = 'doppler-identity-v1', KEY_FIELDS = window.DopplerKey('doppler-fields-v2');
   const store = {
     get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (_) { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* 瀏覽器不允許保存時仍可送出 */ } }
   };
 
   // ---------- Apps Script 網址 ----------
-  const fromQuery = new URLSearchParams(location.search).get('gas');
-  if (fromQuery && /^https:\/\/script\.google(usercontent)?\.com\//.test(fromQuery)) store.set(KEY_URL, fromQuery);
+  // 只用內建網址，或老師在這台裝置設定的。不接受連結的 ?gas=：別人用一條連結就能收走學生的姓名和作答。
+  // 舊版會把連結帶來的網址存在 doppler-gas-url，這裡清掉。
+  try { localStorage.removeItem('doppler-gas-url'); } catch (_) { /* 沒有儲存空間就不用清 */ }
   const gasUrl = () => (store.get(KEY_URL, '') || window.DOPPLER_GAS_URL || '').trim();
 
   // ---------- 身分 ----------
@@ -287,7 +288,7 @@
     $('gas-save').addEventListener('click', () => {
       const v = $('gas-url').value.trim();
       if (v && !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(v)) { note('網址格式應為 https://script.google.com/macros/s/…/exec'); return; }
-      store.set(KEY_URL, v); note(v ? '已儲存在這台裝置。發給學生的連結：' + location.origin + location.pathname + '?gas=' + encodeURIComponent(v) : '已清除。');
+      store.set(KEY_URL, v); note(v ? '已儲存，只有這台裝置會送到這裡。要讓全班使用，請改 gas-config.js。' : '已清除，改用網站內建的網址。');
     });
     $('gas-test').addEventListener('click', async () => {
       const v = $('gas-url').value.trim() || gasUrl();
