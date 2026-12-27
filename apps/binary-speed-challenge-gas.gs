@@ -11,6 +11,9 @@
  *    - 誰可以存取：所有人（Anyone）
  * 5. 複製產生的 /exec 網址，貼進網頁右上角「☁️ GAS 連線設定」或直接填入
  *    apps/binary-speed-challenge.html 中的 DEFAULT_GAS_URL 即可上線！
+ *
+ * 之後更新程式：貼上新版並儲存 →「部署」→「管理部署作業」→ 鉛筆 → 版本選「新版本」→「部署」。
+ * 不要選「新增部署」，那會產生新網址，網頁就連不到了。
  * =====================================================================
  */
 
@@ -36,6 +39,11 @@ function sanitizeText(str, maxLen) {
   var clean = String(str || '').replace(/[\r\n\t]+/g, ' ').trim();
   if (clean.length > maxLen) clean = clean.slice(0, maxLen);
   return clean;
+}
+
+// 姓名開頭的 = + - @ 會被試算表當成公式，先去掉
+function cleanName(name) {
+  return sanitizeText(String(name || '').replace(/^[\s'=+\-@＝＋－＠]+/, ''), 20);
 }
 
 function normalizeSchool(school) {
@@ -122,7 +130,7 @@ function aggregateAll(ss) {
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var school = normalizeSchool(r[2]);
-      var name = sanitizeText(r[3], 20);
+      var name = cleanName(r[3]);
       if (!name) continue;
 
       var attemptNo = Number(r[4]) || 1;
@@ -262,6 +270,7 @@ function syncLeaderboardSheet(ss, players) {
       p.updatedAt
     ];
   });
+  lbSheet.getRange(2, 3, rows.length, 1).setNumberFormat('@');
   lbSheet.getRange(2, 1, rows.length, 9).setValues(rows);
 }
 
@@ -289,7 +298,7 @@ function doGet(e) {
   var summary = getCachedSummary(ss);
 
   var qSchool = e && e.parameter && e.parameter.school ? normalizeSchool(e.parameter.school) : '';
-  var qName = e && e.parameter && e.parameter.name ? sanitizeText(e.parameter.name, 20) : '';
+  var qName = e && e.parameter && e.parameter.name ? cleanName(e.parameter.name) : '';
 
   var me = null;
   if (qSchool && qName) {
@@ -342,7 +351,7 @@ function doPost(e) {
   }
 
   var school = normalizeSchool(body.school);
-  var playerName = sanitizeText(body.playerName, 20);
+  var playerName = cleanName(body.playerName);
   var timeMs = Math.round(Number(body.timeMs) || 0);
   var avgMs = Math.round(Number(body.avgMs) || (timeMs / 10));
   var assistUsed = Boolean(body.assistUsed);
@@ -379,7 +388,7 @@ function doPost(e) {
       var cols = sheet.getRange(2, 3, sheet.getLastRow() - 1, 2).getValues();
       for (var i = 0; i < cols.length; i++) {
         var rowSchool = normalizeSchool(cols[i][0]);
-        var rowName = sanitizeText(cols[i][1], 20);
+        var rowName = cleanName(cols[i][1]);
         if (makePlayerKey(rowSchool, rowName) === targetKey) {
           existingCount += 1;
         }
@@ -390,6 +399,8 @@ function doPost(e) {
     var attemptId = 'att-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     var nowIso = new Date().toISOString();
 
+    // 姓名欄固定為純文字，不會變成公式、日期或數字
+    sheet.getRange('D2:D').setNumberFormat('@');
     sheet.appendRow([
       attemptId,
       nowIso,
