@@ -77,7 +77,7 @@
     '⇪ 送出給老師': '⇪ Send to teacher', '↓ 下載截圖＋回答': '↓ Download image + answer', '只下載水波圖': 'Download ripple image only', '第 2～4 題會附上水波截圖': 'Tasks 2–4 include a ripple image',
     '本次留下的實驗圖片': 'Images from this session', '實驗紀錄': 'Experiment records', '清除本次紀錄': 'Clear this session', '下載的圖會出現在這裡': 'Downloaded images appear here',
     '教師設定與說明': 'Teacher settings and notes', '收集作答（Google Apps Script）': 'Collect answers (Google Apps Script)',
-    '貼上 Apps Script 網址（…/exec），或發給學生 ': 'Paste the Apps Script URL (…/exec), or give students ', 'index.html?gas=網址': 'index.html?gas=URL', '儲存': 'Save', '測試': 'Test',
+    '貼上 Apps Script 網址（…/exec），只有這台裝置會用。': 'Paste the Apps Script URL (…/exec). It is used on this device only.', '儲存': 'Save', '測試': 'Test',
     '參考：': 'Reference: ', 'OpenStax：The Doppler Effect': 'OpenStax: The Doppler Effect',
     '。截圖會標明是學生手動組合或自動模擬，並保留當時的排列與回答。': '. Images say whether the layout was placed by the student or simulated, and keep the layout and answer.',
     '基本操作是透明片排列：圓片半徑依 5 秒快照給定，圓心由學生自由設定；初始圓片整齊放在旁邊的圓片盤，選擇題目速度不會自動排列。每大格代表靜止波源的 1 個波長（λ = c/f），每大格分成 4 小格；移動時前、後方的波間距用這個基準比較。半徑為 0 的第六片代表波源當下位置，也可以拖動。學生可以嘗試、量測與截圖，任意排列不一定符合實際波源運動。':

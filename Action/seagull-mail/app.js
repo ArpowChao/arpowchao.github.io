@@ -3,7 +3,8 @@
 
   const CFG = window.SEAGULL_CONFIG || {};
   const FALLBACK_PUBLIC_URL = 'https://arpowchao.github.io/Action/seagull-mail/';
-  const LS_GAS_KEY = 'seagull_gas_url_v1';
+  const LS_GAS_KEY = 'seagull_gas_url_v2';
+  const LS_GAS_KEY_OLD = 'seagull_gas_url_v1';  // 舊版會把連結帶來的網址存在這裡，不再使用
   const LS_DEMO_KEY = 'seagull_demo_letters_v1';
   const LS_SYNC_PING = 'seagull_gas_ping_v1';
   const LS_CLIENT_ID = 'seagull_client_id_v1';
@@ -144,20 +145,19 @@
     return cid;
   }
 
+  // 收件網址只認老師在這台裝置設定的，或 config.js 內建的。連結的 ?gas= 不能改掉內建網址，
+  // 否則別人用一條連結就能收走學生寫的內容；沒有內建網址時才詢問，而且只用這一次、不儲存。
   function resolveGasUrl() {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = (params.get('gas') || '').trim();
-    if (fromQuery) {
-      try {
-        localStorage.setItem(LS_GAS_KEY, fromQuery);
-      } catch (err) { /* ignore storage errors */ }
-      return fromQuery;
-    }
     try {
+      localStorage.removeItem(LS_GAS_KEY_OLD);
       const fromStorage = (localStorage.getItem(LS_GAS_KEY) || '').trim();
       if (fromStorage) return fromStorage;
     } catch (err) { /* ignore storage errors */ }
-    return (CFG.gasUrl || '').trim();
+    const builtIn = (CFG.gasUrl || '').trim();
+    if (builtIn) return builtIn;
+    const fromQuery = (new URLSearchParams(window.location.search).get('gas') || '').trim();
+    if (/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(fromQuery) && window.confirm('這個連結指定了網站沒有內建的收件位置。\n\n只有老師當場給你的連結或 QR code，才按「確定」。\n不確定就按「取消」。')) return fromQuery;
+    return '';
   }
 
   function findGroupMeta(groupName) {
@@ -189,7 +189,7 @@
   function getWriteUrl() {
     const url = new URL(getBasePageUrl(), FALLBACK_PUBLIC_URL);
     url.searchParams.set('mode', 'write');
-    if (state.gasUrl && state.gasUrl !== (CFG.gasUrl || '').trim()) {
+    if (state.gasUrl && !(CFG.gasUrl || '').trim()) {
       url.searchParams.set('gas', state.gasUrl);
     }
     return url.toString();
@@ -1555,6 +1555,7 @@
       }
       state.gasUrl = val;
       try { localStorage.setItem(LS_GAS_KEY, val); } catch (err) { /* ignore */ }
+      if (CFG.gasUrl && val !== CFG.gasUrl.trim()) window.alert('已儲存，只有這台裝置會用這個網址。\n\n為了避免假連結收走學生資料，QR code 不會帶這個網址，學生仍會送到網站內建的位置。要讓全班一起用，請改 config.js 的 gasUrl。');
       state.knownIds.clear();
       state.letters = [];
       state.lastTimestamp = '';

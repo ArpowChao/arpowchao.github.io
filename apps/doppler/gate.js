@@ -9,7 +9,7 @@
   const KEY = 'doppler-gate-v1', EVERY = 10000;
   const read = (k, f) => { try { const v = localStorage.getItem(k); return v === null ? f : JSON.parse(v); } catch (_) { return f; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 只保留在這次 */ } };
-  const url = () => (read('doppler-gas-url', '') || window.DOPPLER_GAS_URL || '').trim();
+  const url = () => (read('doppler-gas-url-v2', '') || window.DOPPLER_GAS_URL || '').trim();
   const cls = () => (($('cls') && $('cls').value) || read('doppler-identity-v1', {}).cls || '').trim();
 
   const CKEY = 'doppler-classes-v1';
