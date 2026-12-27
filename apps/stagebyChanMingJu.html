@@ -27,11 +27,15 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- 5. 載入功能庫 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <!-- PDF 和 Excel 會讀取別人給的檔案，所以用放在本站的已修補版本，見 lib/README.md -->
+    <script src="lib/pdf-lib.min.js?v=2.11.1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script type="module">
+        import * as pdfjsLib from './lib/pdfjs/pdf.min.mjs?v=6.5.438';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('lib/pdfjs/pdf.worker.min.mjs?v=6.5.438', document.baseURI).href;
+        window.pdfjsLib = pdfjsLib;
+    </script>
+    <script src="lib/xlsx.full.min.js?v=0.20.3"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="encrypted-roster.js"></script>
 
@@ -739,11 +743,10 @@ const Minus = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12"/>
             useEffect(() => {
                 const initLibs = async () => {
                     try {
-                        if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-                        if (window.PDFLib && window.JSZip && window.pdfjsLib && window.html2canvas && window.XLSX && window.Chart) {
+                        if (window.PDFLib && window.JSZip && window.html2canvas && window.XLSX && window.Chart) {
                             setLoaded(true);
                         } else {
-                            if (window.PDFLib && window.JSZip && window.pdfjsLib && window.XLSX) setLoaded(true); 
+                            if (window.PDFLib && window.JSZip && window.XLSX) setLoaded(true); 
                             else throw new Error("核心庫載入失敗");
                         }
                     } catch (err) {
@@ -2071,7 +2074,7 @@ const Minus = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12"/>
                         if(data.rows) setRows(data.rows); if(data.cols) setCols(data.cols);
                     } catch(err) { alert("讀取失敗"); }
                 };
-                reader.readText(file); e.target.value = null;
+                reader.readAsText(file); e.target.value = null;
             };
 
             // ★ 補回遺失的 Excel 匯入功能 ★
@@ -2331,7 +2334,7 @@ const Minus = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12"/>
         };
         const PDFToImage = ({ ready }) => {
             const [file, setFile] = useState(null); const [processing, setProcessing] = useState(false);
-            const handleConvert = async () => { if (!file || !window.pdfjsLib || !window.JSZip) return; setProcessing(true); try { const fileBuffer = await Utils.readFileAsArrayBuffer(file); const pdf = await window.pdfjsLib.getDocument(fileBuffer).promise; const zip = new window.JSZip(); const totalPages = pdf.numPages; for (let i = 1; i <= totalPages; i++) { const page = await pdf.getPage(i); const viewport = page.getViewport({ scale: 2.0 }); const canvas = document.createElement('canvas'); const context = canvas.getContext('2d'); canvas.height = viewport.height; canvas.width = viewport.width; await page.render({ canvasContext: context, viewport: viewport }).promise; const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8)); zip.file(`${file.name.replace('.pdf', '')}_p${i.toString().padStart(3, '0')}.jpg`, blob); } const zipContent = await zip.generateAsync({ type: "blob" }); const url = URL.createObjectURL(zipContent); const a = document.createElement('a'); a.href = url; a.download = `${file.name.replace('.pdf', '')}_images.zip`; a.click(); URL.revokeObjectURL(url); } catch (err) { alert("轉換失敗: 加密或格式錯誤"); } finally { setProcessing(false); } };
+            const handleConvert = async () => { if (!file || !window.JSZip) return; if (!window.pdfjsLib) { alert("這個瀏覽器太舊，無法轉換 PDF，請更新瀏覽器後再試"); return; } setProcessing(true); try { const fileBuffer = await Utils.readFileAsArrayBuffer(file); const pdf = await window.pdfjsLib.getDocument({ data: fileBuffer, wasmUrl: new URL('lib/pdfjs/wasm/', document.baseURI).href }).promise; const zip = new window.JSZip(); const totalPages = pdf.numPages; for (let i = 1; i <= totalPages; i++) { const page = await pdf.getPage(i); const viewport = page.getViewport({ scale: 2.0 }); const canvas = document.createElement('canvas'); const context = canvas.getContext('2d'); canvas.height = viewport.height; canvas.width = viewport.width; await page.render({ canvasContext: context, viewport: viewport }).promise; const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8)); zip.file(`${file.name.replace('.pdf', '')}_p${i.toString().padStart(3, '0')}.jpg`, blob); } const zipContent = await zip.generateAsync({ type: "blob" }); const url = URL.createObjectURL(zipContent); const a = document.createElement('a'); a.href = url; a.download = `${file.name.replace('.pdf', '')}_images.zip`; a.click(); URL.revokeObjectURL(url); } catch (err) { alert("轉換失敗: 加密或格式錯誤"); } finally { setProcessing(false); } };
             return (<div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">{!file ? <DropZone accept=".pdf" multiple={false} onDrop={(fs) => fs[0].type === 'application/pdf' && setFile(fs[0])} label="單一 PDF" /> : (<div className="space-y-4"><FileItem file={file} onRemove={() => setFile(null)} /><Button onClick={handleConvert} disabled={processing} variant="danger" className="w-full text-base md:text-lg" icon={processing ? Loader2 : ImageIcon}>{processing ? '渲染中...' : '轉換為 JPG (ZIP)'}</Button></div>)}</div>);
         };
         const NumToChiTool = ({ ready }) => {
@@ -2351,7 +2354,7 @@ const Minus = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12"/>
         };
         const PDFEncrypt = ({ ready }) => {
             const [file, setFile] = useState(null); const [password, setPassword] = useState(''); const [processing, setProcessing] = useState(false);
-            const handleEncrypt = async () => { if(!file || !password || !window.PDFLib) return; setProcessing(true); try { const fileBuffer = await Utils.readFileAsArrayBuffer(file); const pdfDoc = await window.PDFLib.PDFDocument.load(fileBuffer); const pdfBytes = await pdfDoc.save({ userPassword: password, ownerPassword: password }); const blob = new Blob([pdfBytes], { type: 'application/pdf' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `encrypted_${Date.now()}.pdf`; a.click(); } catch(e) { console.error(e); } finally { setProcessing(false); } };
+            const handleEncrypt = async () => { if(!file || !password || !window.PDFLib) return; setProcessing(true); try { const fileBuffer = await Utils.readFileAsArrayBuffer(file); const pdfDoc = await window.PDFLib.PDFDocument.load(fileBuffer); pdfDoc.encrypt({ userPassword: password, ownerPassword: password, permissions: { printing: 'highResolution' } }); const pdfBytes = await pdfDoc.save(); const blob = new Blob([pdfBytes], { type: 'application/pdf' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `encrypted_${Date.now()}.pdf`; a.click(); } catch(e) { console.error(e); alert("加密失敗：檔案可能已有密碼或格式錯誤"); } finally { setProcessing(false); } };
             return (<div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">{!file ? <DropZone accept=".pdf" multiple={false} onDrop={(fs) => fs[0].type === 'application/pdf' && setFile(fs[0])} label="單一 PDF" /> : (<div className="space-y-4"><FileItem file={file} onRemove={() => setFile(null)} /><div className="bg-[#F8F9F0] p-4 md:p-6 rounded-[24px] md:rounded-[30px] border-[3px] md:border-[4px] border-white"><label className="text-sm md:text-base font-bold text-[#797365] mb-2 flex items-center gap-2"><Lock className="w-4 h-4"/> 設定開啟密碼</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full p-3 md:p-4 rounded-xl md:rounded-2xl border-none mt-2 text-[#797365] bg-white focus:ring-4 focus:ring-[#88C9A1]/30 font-bold" placeholder="輸入密碼..." /></div><Button onClick={handleEncrypt} disabled={processing || !password} variant="danger" className="w-full text-base md:text-lg" icon={processing ? Loader2 : Lock}>{processing ? '處理中...' : '加密 PDF'}</Button></div>)}</div>);
         };
         const PasswordGeneratorTool = () => {
