@@ -8,6 +8,9 @@ Libraries the pages used to load from outside sites. They live here so the simul
 | `chart.umd.js` | Chart.js 4.4.1 | data_analysis_lab, random_sampler, phy-olympic-wall-bar-move, homerate |
 | `three/` | 0.170.0 | tidal-bulge |
 | `html2canvas.min.js` | 1.4.1 | physics-review |
+| `pdfjs/` | PDF.js 6.5.438 (legacy build, without the scripting sandbox) | stagebyChanMingJu |
+| `pdf-lib.min.js` | @cantoo/pdf-lib 2.11.1 (MIT; the original pdf-lib 1.17.1 cannot encrypt) | stagebyChanMingJu |
+| `xlsx.full.min.js` | SheetJS 0.20.3 (Apache-2.0; from cdn.sheetjs.com, npm stops at 0.18.5) | stagebyChanMingJu |
 | `RSrun.3.2.min.js`, `glow-operators.js` | GlowScript 3.2 | center-of-mass |
 | `tailwind/*.css` | Tailwind 3.4 | built once from the classes in alpha, phy-olympic-wall-bar-move, whiteboard |
 
