@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高三選修物理成績查詢</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com" referrerpolicy="no-referrer">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf4);--mute:light-dark(#5d6270,#a3a6b8);--line:light-dark(#d9dce4,#2a2d40);--acc:light-dark(#1d2bd8,#8f98ff);--band:light-dark(#1d2bd8,#151a6e);--card:light-dark(#ffffff,#161829);--soft:light-dark(#eef0ff,#1d2040)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Inter Tight","Noto Sans TC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--band);color:#fff;padding:clamp(28px,5vw,56px) max(5vw,16px) clamp(96px,12vw,130px)}
+header div{max-width:880px;margin:0 auto}
+header p{margin:0 0 6px;opacity:.85;font-size:15px}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.1;font-weight:700}
+main{max-width:880px;margin:clamp(-110px,-10vw,-80px) auto 0;padding:0 max(4vw,16px) 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(20px,4vw,36px);box-shadow:0 12px 40px rgb(0 0 0 / .12)}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) auto;gap:14px;align-items:end}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+select,input{width:100%;height:48px;font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:0 12px}
+select:focus,input:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--acc)}
+button{height:48px;padding:0 26px;font:inherit;font-size:17px;font-weight:700;color:#fff;background:var(--acc);border:0;border-radius:10px;cursor:pointer}
+button:disabled,select:disabled,input:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:640px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form .wide,form button{grid-column:1/-1}}
+#msg{min-height:24px;margin:14px 0 0;color:var(--mute);font-size:15px}
+#msg.err{color:light-dark(#c4221a,#ff8a80)}
+#res{display:none;margin-top:22px}
+#res.on{display:block}
+.who{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin:0 0 14px}
+.who b{font-size:24px}.who span{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;background:var(--card)}
+.box h2{margin:0;font-size:15px;font-weight:500;color:var(--mute)}
+.box .v{font-size:clamp(40px,7vw,56px);line-height:1.05;margin:8px 0 4px;font-weight:700}
+.box p{margin:0;font-size:14px;color:var(--mute)}
+.box.main{background:var(--soft);border-color:transparent}
+.box.main .v{color:var(--acc)}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:16px}
+caption{text-align:start;font-size:15px;color:var(--mute);padding-bottom:8px}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:end}
+th:first-child,td:first-child{text-align:start}
+thead th{font-size:14px;font-weight:500;color:var(--mute)}
+tbody td:last-child{font-weight:700;font-size:20px}
+td small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.tw{border:1px solid var(--line);border-radius:14px;padding:6px 16px 4px;margin-top:14px;background:var(--card)}
+@media(max-width:480px){th,td{padding:10px 6px}}
+.note{margin-top:26px;color:var(--mute);font-size:14px;line-height:1.7}
+.note p{margin:0 0 6px}
+</style>
+</head>
+<body>
+<header><div>
+<p>高雄市立三民高中　115 學年度第 1 學期</p>
+<h1>高三選修物理　成績查詢</h1>
+</div></header>
+<main>
+<section class="card">
+<form id="f" autocomplete="off">
+<div><label for="cls">班級</label>
+<select id="cls" required><option value="">選擇</option><option>305</option><option>307</option><option>308</option><option>310</option></select></div>
+<div><label for="seat">座號</label><input id="seat" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="例：7" required></div>
+<div class="wide"><label for="sid">學號</label><input id="sid" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="7 位數字" required></div>
+<button id="go" type="submit">查詢</button>
+</form>
+<p id="msg">三項都輸入正確才會顯示成績；連續填錯 3 次將由系統鎖定冷卻 15 分鐘。</p>
+</section>
+
+<section id="res" aria-live="polite">
+<div class="who"><b id="nm"></b><span id="cs"></span></div>
+<div class="grid">
+<div class="box main"><h2>學期總成績（暫定）</h2><div class="v num" id="tt"></div><p id="tn">及格標準 60 分</p><div class="bar"><i id="ttb"></i></div></div>
+<div class="box"><h2>平時成績</h2><div class="v num" id="ps"></div><p>占學期成績 30%</p><div class="bar"><i id="psb"></i></div></div>
+</div>
+<div class="tw"><table>
+<caption>段考成績</caption>
+<thead><tr><th>段考</th><th>選擇</th><th>手寫</th><th>合計</th></tr></thead>
+<tbody class="num">
+<tr><td>第一次<small>占 20%</small></td><td colspan="2"></td><td id="e1"></td></tr>
+<tr><td>第二次<small>占 20%</small></td><td colspan="2"></td><td id="e2"></td></tr>
+<tr><td>第三次<small>占 30%</small></td><td id="c3"></td><td id="h3"></td><td id="e3"></td></tr>
+</tbody></table></div>
+</section>
+
+<div class="note">
+<p>學期總成績 = 第一次段考 20% ＋ 第二次段考 20% ＋ 第三次段考 30% ＋ 平時成績 30%。第一、二次段考依學校成績系統的登錄分數。</p>
+<p>第三次段考手寫題（滿分 7 分）仍在核對中，總成績之後可能小幅變動，以老師公布的正式成績為準。資料更新：2026 年 12 月 31 日。</p>
+</div>
+</main>
+
+<script>
+{
+// 請在部署 smhs/gas/Code.gs 後，將產生的 /exec 網址貼入下方 GAS_URL（絕不從網址參數讀取，避免釣魚改向）
+const GAS_URL='https://script.google.com/macros/s/AKfycby21yAimknHMe_2bkdoXvg6FbYbkZbSK9hJnmJ2ONQKzxk1cwtbiWZT6LFzNoEtxWUn/exec';
+const GAS_RE=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+const LOCK_KEY='smhs_phy_grade_lock_v2';
+const CID_KEY='smhs_phy_client_id_v1';
+const $=i=>document.getElementById(i);
+const fmt=x=>Number.isInteger(x)?String(x):Number(x).toFixed(1);
+
+let lockUntil=0,lockTimer=null;
+
+function getClientId(){
+  try{
+    let id=localStorage.getItem(CID_KEY);
+    if(id&&/^[A-Za-z0-9_-]{8,64}$/.test(id)) return id;
+    if(window.crypto&&crypto.randomUUID){
+      id=crypto.randomUUID().replace(/-/g,'');
+    }else{
+      const b=new Uint8Array(16);
+      crypto.getRandomValues(b);
+      id=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+    }
+    localStorage.setItem(CID_KEY,id);
+    return id;
+  }catch(_){
+    return 'mem'+Math.random().toString(36).slice(2,14);
+  }
+}
+
+function readLockUntil(){
+  let u=lockUntil;
+  try{
+    const raw=Number(localStorage.getItem(LOCK_KEY)||0);
+    if(raw>u) u=raw;
+  }catch(_){}
+  if(u<=Date.now()){
+    lockUntil=0;
+    try{localStorage.removeItem(LOCK_KEY)}catch(_){}
+    return 0;
+  }
+  lockUntil=u;
+  return u;
+}
+
+function setLockFor(sec){
+  const clamped=Math.min(15*60,Math.max(1,Math.ceil(Number(sec)||900)));
+  lockUntil=Date.now()+clamped*1000;
+  try{localStorage.setItem(LOCK_KEY,String(lockUntil))}catch(_){}
+  syncLockUI(false);
+}
+
+function clearLock(){
+  lockUntil=0;
+  try{localStorage.removeItem(LOCK_KEY)}catch(_){}
+  if(lockTimer){clearInterval(lockTimer);lockTimer=null}
+}
+
+function setFormDisabled(dis){
+  ['cls','seat','sid','go'].forEach(id=>{$(id).disabled=dis});
+}
+
+function fmtLeft(ms){
+  const sec=Math.max(1,Math.ceil(ms/1000));
+  const m=Math.floor(sec/60),s=sec%60;
+  return m>0?`${m} 分 ${String(s).padStart(2,'0')} 秒`:`${s} 秒`;
+}
+
+function syncLockUI(fromTimer){
+  const u=readLockUntil(),now=Date.now(),msg=$('msg');
+  if(u>now){
+    setFormDisabled(true);
+    msg.className='err';
+    msg.textContent=`連續輸入錯誤達 3 次，查詢已暫停冷卻，請於 ${fmtLeft(u-now)} 後再試。`;
+    if(!lockTimer) lockTimer=setInterval(()=>syncLockUI(true),1000);
+    return true;
+  }
+  if(lockTimer){clearInterval(lockTimer);lockTimer=null}
+  setFormDisabled(false);
+  if(fromTimer){
+    msg.className='';
+    msg.textContent='冷卻時間已結束，請重新確認班級、座號與學號後再查詢。';
+  }
+  return false;
+}
+
+function show(r){
+  $('nm').textContent=r.n;
+  $('cs').textContent=r.c+' 班 '+r.s+' 號';
+  $('ps').textContent=fmt(r.ps);
+  $('tt').textContent=fmt(r.t);
+  $('psb').style.width=Math.min(100,Math.max(0,r.ps))+'%';
+  $('ttb').style.width=Math.min(100,Math.max(0,r.t))+'%';
+  const miss=[];
+  [['e1',r.e1,'第一次'],['e2',r.e2,'第二次']].forEach(([id,v,nm])=>{
+    if(v===null||v===undefined){$(id).textContent='未登錄';miss.push(nm)}
+    else $(id).textContent=fmt(v);
+  });
+  $('tn').textContent=miss.length?miss.join('、')+'段考系統尚未登錄，暫以 0 分計算':'及格標準 60 分';
+  $('c3').textContent=fmt(r.ch);
+  $('h3').textContent=fmt(r.ns);
+  $('e3').textContent=fmt(Math.round((Number(r.ch)+Number(r.ns))*10)/10);
+  $('res').classList.add('on');
+}
+
+if(!GAS_RE.test(GAS_URL)){
+  setFormDisabled(true);
+  $('msg').className='err';
+  $('msg').textContent='查詢系統尚未連接後端，請老師完成 Apps Script 部署並設定網址。';
+}else{
+  syncLockUI(false);
+}
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const msg=$('msg');
+  if(!GAS_RE.test(GAS_URL)){
+    msg.className='err';
+    msg.textContent='查詢系統尚未連接後端，請稍後再試。';
+    return;
+  }
+  if(syncLockUI(false)) return;
+  const cls=$('cls').value, seat=String(parseInt($('seat').value,10)), sid=$('sid').value.trim();
+  $('res').classList.remove('on');
+  if(!cls||seat==='NaN'||!/^\d{7}$/.test(sid)){
+    msg.className='err';
+    msg.textContent='請選班級，並輸入座號與 7 位數學號。';
+    return;
+  }
+  $('go').disabled=true;
+  msg.className='';
+  msg.textContent='查詢中…';
+  let locked=false;
+  try{
+    const res=await fetch(GAS_URL,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({cls,seat,sid,clientId:getClientId()}),
+      referrerPolicy:'no-referrer',
+      credentials:'omit'
+    });
+    const data=await res.json();
+    if(data&&data.ok&&data.record){
+      clearLock();
+      show(data.record);
+      msg.textContent='查詢完成。';
+    }else if(data&&data.locked){
+      locked=true;
+      setLockFor(data.retryAfterSec||900);
+    }else{
+      msg.className='err';
+      msg.textContent=(data&&data.message)||'查無資料：請確認班級、座號與學號是否正確。';
+    }
+  }catch(_){
+    msg.className='err';
+    msg.textContent='連線逾時或網路異常，請稍後再試。';
+  }
+  if(!locked) $('go').disabled=false;
+});
+}
+</script>
+</body>
+</html>
