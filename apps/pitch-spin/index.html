@@ -7,7 +7,7 @@
   <meta name="description" content="兩顆球看起來一樣，哪一顆會掉下去？用球種地圖比較八種球，在打者決定揮棒的那一刻猜猜看，再用 3D 棒球找出旋轉怎麼把球推偏。">
   <title>SPIN 投球旋轉實驗室 | Physics Lab</title>
   <link rel="icon" href="../../assets/img/apps/pitch-spin.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
   <link rel="stylesheet" href="../baseball/nav.css?v=1">
   <script src="lib/three.min.js" defer></script>
   <script src="../baseball/aero.js?v=1" defer></script>
@@ -16,7 +16,8 @@
   <script src="pitchmap.js?v=3" defer></script>
   <script src="app.js?v=14" defer></script>
   <script src="explainer.js?v=4" defer></script>
-  <script src="field.js?v=12" defer></script>
+  <script src="batter-view.js?v=1" defer></script>
+  <script src="field.js?v=13" defer></script>
 </head>
 <body>
   <header class="topbar"><a href="../index.html" class="back-link">← Physics Lab</a><span>投球物理 / PITCH SPIN &amp; MOVEMENT</span><a href="#lab">3D 旋轉實驗室 ↓</a></header>
@@ -278,7 +279,8 @@
       <div class="explain-head">
         <p class="eyebrow">VPython 3D 球場 · 三顆球同場比較</p>
         <h2 id="field-title">換成打者的眼睛，還分得出來嗎？</h2>
-        <p>三顆球同時投出，都用該球種投手常見的出手角度。勾選「0.2 秒時暫停」，先猜哪顆是哪顆，再看它們分開。</p>
+        <p>站進打擊區，三顆球同時投出。按「揮棒」試試：同一棒，三顆都打得到嗎？勾選「0.2 秒時暫停」，可以先猜哪顆是哪顆。</p>
+        <details><summary>教練說「看著球打」，最後那一段你真的看得到球嗎？</summary><p>四縫線剛出手時，在打者眼前每秒只移動約 15 度；快到本壘時，每秒超過 1,500 度，眼睛和頭都跟不上。所以打者得在球還遠的時候，就猜好它會到哪裡。</p></details>
       </div>
       <div class="field-wrap" id="field-wrap">
         <div class="field-stage" id="field-stage">
@@ -286,9 +288,10 @@
           <div class="field-loading" id="field-loading">3D 球場載入中…</div>
           <div class="field-toolbar">
             <button class="tb-btn" id="f-play" type="button">▶ 投球</button>
+            <button class="tb-btn" id="f-swing" type="button" hidden>揮棒</button>
             <button class="tb-btn ghost" id="f-pause" type="button">❚❚ 暫停</button>
             <select class="tb-sel" id="f-slow" title="慢動作"><option value="1">真實速度</option><option value="4">放慢 4 倍</option><option value="10" selected>放慢 10 倍</option><option value="25">放慢 25 倍</option></select>
-            <div class="seg" id="f-views" role="group" aria-label="視角"><button data-view="pitcher">投手視角</button><button data-view="batter">打擊者視角</button><button data-view="catcher" class="on">捕手視角</button><button data-view="side">側面</button><button data-view="top">正上方</button></div>
+            <div class="seg" id="f-views" role="group" aria-label="視角"><button data-view="pitcher">投手視角</button><button data-view="batter" class="on">打擊者視角</button><button data-view="catcher">捕手視角</button><button data-view="side">側面</button><button data-view="top">正上方</button></div>
             <button type="button" class="tb-btn ghost" id="fs-field">⛶ 全螢幕</button>
           </div>
           <div class="pause-note" id="f-pause-note">t = 0.2 s 暫停：這時候打者必須決定要不要揮棒了</div>
