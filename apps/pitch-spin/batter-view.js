@@ -1,10 +1,10 @@
 'use strict';
-/* What the hitter sees: standing in the right-hand batter's box, own gloves and bat in the picture, eyes following the ball.
+/* What the hitter sees: standing in the right-hand batter's box, own gloves and bat in the picture. The head stays still.
  * Scene axes: x = first-base side, y = up, z = toward the backstop (the pitcher is at z = -18.44). True sizes, ball included. */
 (() => {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const EYE = V(-0.8, 1.6, -0.02);          // head over the inner half of the box
-  const LOOK_LIMIT = 120;                   // deg/s the line of sight may turn; beyond it the ball slips out of the centre
+  const EYE = V(-0.8, 1.6, 0.2);            // head over the inner half of the box
+  const LOOK = { yaw: 23, pitch: -15 };     // degrees right of the pitcher and down: release point and contact both stay in the picture
   const SWING = 0.15, FOLLOW = 0.2;         // seconds from starting the swing to contact, and after contact
   const BALL_R = 0.0366, HIT_WINDOW = 0.01; // within this much time the barrel still meets the ball in fair territory
   const pt = (p) => V(p[0], p[2], -p[1]);
@@ -17,18 +17,6 @@
     return [0, 1, 2].map((k) => a.p[k] + (c.p[k] - a.p[k]) * u);
   }
 
-  // where the eyes point at time t: they start on the release point and chase the ball no faster than LOOK_LIMIT
-  function gaze(balls, t) {
-    const stop = Math.min(...balls.map((b) => b.time)); // stay where the first one crosses the plate
-    const aim = (s) => { const m = V(0, 0, 0); balls.forEach((b) => m.add(pt(at(b.path, Math.min(s, stop))).sub(EYE).normalize())); return m.normalize(); };
-    const d = aim(0), dt = 0.004; let lag = 0;
-    for (let s = dt; s <= t + 1e-9; s += dt) {
-      const to = aim(s), ang = d.angleTo(to), step = LOOK_LIMIT * Math.PI / 180 * dt;
-      if (ang > 1e-6) d.lerp(to, Math.min(1, step / ang)).normalize();
-      lag = d.angleTo(to);
-    }
-    return { dir: d, lag: lag * 180 / Math.PI };
-  }
   // how fast one ball moves across the view, degrees per second
   const sweep = (ball, t, h = 0.004) => pt(at(ball.path, t - h)).sub(EYE).angleTo(pt(at(ball.path, t)).sub(EYE)) * 180 / Math.PI / h;
   const judge = (contactT, ball) => { const late = ball.time - contactT; return { late, call: Math.abs(late) <= HIT_WINDOW ? 'hit' : late > 0 ? 'early' : 'late' }; };
@@ -73,7 +61,7 @@
   }
 
   // bat and hands: [time from contact, hands relative to the eye, bat heading (0 = at the backstop, 90 = across the plate), bat lift]
-  const READY = { h: V(0.31, -0.25, -0.42), a: 88, e: 66 };
+  const READY = { h: V(0.43, -0.25, -0.3), a: 80, e: 66 };
   function swingPose(u, hit) { // u: -1 = start, 0 = contact, 1 = finished; hit = where the barrel should be at contact
     const dirOf = (a, e) => { const A = a * Math.PI / 180, B = e * Math.PI / 180; return V(Math.sin(A) * Math.cos(B), Math.sin(B), Math.cos(A) * Math.cos(B)); };
     const drop = clamp(-Math.atan2(1.02 - hit.y, 0.6) * 180 / Math.PI, -42, -8), cd = dirOf(95, drop);
@@ -164,16 +152,18 @@
       Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 20 }); s.add(sun, sun.target);
       makePark(s); this.hitter = makeHitter(); s.add(this.hitter.group);
       this.balls = {}; for (const id in colors) { const b = { mesh: makeBall(), tag: tag(id, colors[id]), color: colors[id], trail: null }; s.add(b.mesh, b.tag); this.balls[id] = b; }
-      this.look = null; this.pitcherKey = '';
+      this.pitcherKey = '';
     }
     async loadPitcher() {
       if (this.pitcher) return;
       if (!window.loadPitcher) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = '../baseball-lab/pitcher.js?v=1'; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
       this.pitcher = await window.loadPitcher('../baseball-lab/pitcher.bin'); this.scene.add(this.pitcher.group); this.pitcherKey = '';
     }
-    resize(w, h) { this.renderer.setSize(w, h); this.camera.aspect = w / h; this.wide = w / h < 1.3 ? 14 : 0; }
+    resize(w, h) { this.renderer.setSize(w, h); const c = this.camera; c.aspect = w / h; c.fov = w / h < 1.3 ? 72 : 54; c.position.copy(EYE);
+      const a = LOOK.yaw * Math.PI / 180, e = (LOOK.pitch + (w / h < 1.3 ? 7 : 0)) * Math.PI / 180;  // phones: buttons fill the top, so the scene sits lower
+      c.lookAt(EYE.clone().add(V(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)))); c.updateProjectionMatrix(); }
     /* balls: [{ id, path, time, axis [x,y,z] in scene axes, rate }]; swingAt = when the swing started (or null); done = every ball has arrived */
-    render({ balls, t, hand, armAngle, swingAt, done, showPath, now }) {
+    render({ balls, t, hand, armAngle, swingAt, done, showPath }) {
       if (!balls.length) return;
       const first = balls[0], rel = first.path[0].p, key = [hand, armAngle, ...rel].join();
       if (this.pitcher && key !== this.pitcherKey) { this.pitcherKey = key; this.pitcher.pose({ hand, ball: pt(rel), armAngleDeg: armAngle, rubberZ: -18.44, groundY: 0.25 }); }
@@ -191,19 +181,9 @@
       const end = pt(first.path[first.path.length - 1].p), hit = V(clamp(end.x, -0.3, 0.3), clamp(end.y, 0.4, 1.2), -0.5);
       const u = swingAt == null ? -1 : t < swingAt + SWING ? -1 + (t - swingAt) / SWING : (t - swingAt - SWING) / FOLLOW;
       const pose = swingPose(u, hit);
-      if (swingAt == null) { const k = (now || 0) / 1000; pose.hands.y += 0.006 * Math.sin(k * 2.1); pose.dir.applyAxisAngle(V(0, 0, 1), 0.035 * Math.sin(k * 2.6)); }
       this.hitter.pose(pose);
-      const g = gaze(balls, Math.min(t, Math.max(...balls.map((b) => b.time)))); this.lag = g.lag;
-      // swinging: give up chasing the ball and look where bat and ball should meet
-      if (swingAt != null) g.dir.lerp(hit.clone().add(V(-0.12, 0.12, -0.18)).sub(EYE).normalize(), 0.92 * ease(clamp((t - swingAt) / SWING, 0, 1))).normalize();
-      if (done && showPath) g.dir.copy(V(0.1, 1.05, -7).sub(EYE).normalize());
-      const want = g.dir, snap = !this.look || t < 0.01; this.look = snap ? want.clone() : done ? this.look.lerp(want, 0.06).normalize() : want.clone();
-      // the head carries the view a little below the line of sight, so the hands stay in the picture
-      // attention: narrow on the release point, opening up as the ball gets close
-      const c = this.camera, near = clamp((12 - pt(at(first.path, Math.min(t, first.time))).distanceTo(EYE)) / 10, 0, 1);
-      c.fov = (done && showPath ? 46 : 42 + 20 * ease(near)) + this.wide; c.updateProjectionMatrix(); c.position.copy(EYE); c.up.set(0, 1, 0); c.lookAt(EYE.clone().add(this.look)); c.rotateX(-0.085);
-      this.renderer.render(this.scene, c);
+      this.renderer.render(this.scene, this.camera);
     }
   }
-  window.BatterView = Object.assign(BatterView, { gaze, sweep, judge, SWING, FOLLOW, HIT_WINDOW, LOOK_LIMIT });
+  window.BatterView = Object.assign(BatterView, { sweep, judge, SWING, FOLLOW, HIT_WINDOW });
 })();

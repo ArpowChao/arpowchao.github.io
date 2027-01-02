@@ -267,10 +267,10 @@
     let bv = null;
     try { bv = new window.BatterView(stageEl, CSS); bv.resize(w0, h0); bv.loadPitcher().then(() => drawBatter()).catch((e) => console.warn('投手模型讀不到', e)); } catch (e) { console.warn('打擊者視角改用簡單畫面', e); }
     const own = () => !!bv && st.view === 'batter';
-    const drawBatter = (now) => {
+    const drawBatter = () => {
       if (!own()) return;
       const a = balls.find((b) => b.on) || balls[0];
-      bv.render({ now, t: st.t, hand: st.hand, armAngle: Math.atan2(a.relH - 1.45, Math.max(0.05, a.relS - 0.15)) * 180 / Math.PI, swingAt: st.swingAt, done: ended, showPath: $('f-trail').checked,
+      bv.render({ t: st.t, hand: st.hand, armAngle: Math.atan2(a.relH - 1.45, Math.max(0.05, a.relS - 0.15)) * 180 / Math.PI, swingAt: st.swingAt, done: ended, showPath: $('f-trail').checked,
         balls: balls.filter((b) => b.on).map((b) => { const w = Sv(b.res.omegaHat); return { id: b.id, path: b.res.real.path, time: b.res.time, rate: b.res.rate, axis: [w.x, w.y, w.z] }; }) });
     };
     const swing = () => {
@@ -314,12 +314,11 @@
       vis(); drawMove();
       if (replay) throwAll(); else { balls.forEach((b) => pose(b, Math.min(st.t, b.res.time))); hud(); } drawBatter();
     };
-    let last = performance.now(), stageSeen = true;
-    if (window.IntersectionObserver) new IntersectionObserver((es) => { stageSeen = es[es.length - 1].isIntersecting; }).observe(stageEl);
+    let last = performance.now();
     const frame = (now) => {
       requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      if (!st.playing) { if (own() && stageSeen) drawBatter(now); return; }
+      if (!st.playing) return;
       const t0 = st.t; let t1 = t0 + dt / st.slow;
       if ($('f-pause02').checked && !st.paused02 && t0 < 0.2 && t1 >= 0.2) {
         t1 = 0.2; st.paused02 = true; st.playing = false;
@@ -347,9 +346,9 @@
         if (sd > 0 && r.rate > 0) b.g.seam.rotate({ angle: r.rate * sd, axis: b.g.wS, origin: b.g.ball.pos });
         pose(b, Math.min(t1, r.time));
       }
-      hud(); drawBatter(now);
+      hud(); drawBatter();
       const over = st.swingAt === null ? maxT + 0.05 : Math.max(maxT + 0.05, st.swingAt + window.BatterView.SWING + window.BatterView.FOLLOW);
-      if (st.t >= over) { st.playing = false; ended = true; if (own()) { $('f-pause-note').textContent = swingResult(); $('f-pause-note').style.display = 'block'; $('f-swing').disabled = false; } }
+      if (st.t >= over) { st.playing = false; ended = true; if (own()) { drawBatter(); $('f-pause-note').textContent = swingResult(); $('f-pause-note').style.display = 'block'; $('f-swing').disabled = false; } }
     };
     $('f-play').addEventListener('click', throwAll);
     $('f-pause').addEventListener('click', () => {
