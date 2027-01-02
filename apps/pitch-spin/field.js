@@ -1,13 +1,11 @@
 'use strict';
-/* 3-ball field in GlowScript (VPython's 3D engine). GlowScript + jQuery load only when the section is near the screen. */
+/* Three balls thrown together: cards, controls and timing. The picture itself is drawn by field-view.js, started when the section is near the screen. */
 (() => {
   const PL = window.PitchUI, P = window.PitchPhysics, $ = (id) => document.getElementById(id);
   if (!$('field')) return;
-  const DEG = Math.PI / 180;
-  const { sub, norm, unit } = P.vec;
+  const { unit } = P.vec;
 
   const st = { useMeasured: true, elev: 0, azim: 0, hand: 'R', aim: 'real', slow: 10, playing: false, t: 0, paused02: false, view: 'batter', swingAt: null };
-  const COLORS = { A: [0.9, 0.28, 0.3], B: [0.18, 0.44, 0.86], C: [0.12, 0.62, 0.33] };
   const CSS = { A: '#e5484d', B: '#2f6fdb', C: '#1f9d55' };
   const balls = [{ id: 'A', on: true, src: 'sinker' }, { id: 'B', on: true, src: 'changeup' }, { id: 'C', on: true, src: 'fourSeam' }].map((b) => ({ ...b, relH: 1.78, relS: 0.55, ext: 1.74 }));
   function loadLeague(b, k) { const p = P.PRESETS[k]; Object.assign(b, { src: k, kph: p.speedKmh, rpm: p.rpm, tilt: st.hand === 'R' ? p.tilt : (12 - p.tilt) % 12, gyro: +PL.gyroFromEff(p.efficiency).toFixed(1), name: null, typeKey: k }); }
@@ -154,19 +152,12 @@
   ], { title: '3D 球場 · 三顆球比較' });
   $('fs-field').addEventListener('click', () => { fs.toggle(true); boot(); });
 
-  /* ---------- GlowScript scene (lazy) ---------- */
-  let ready = false, booting = false, scene = null, recompute = () => { balls.forEach((b) => { b.res = simulate(b); updateCard(b); }); drawMove(); };
+  /* ---------- the field (lazy) ---------- */
+  let booting = false, recompute = () => { balls.forEach((b) => { b.res = simulate(b); updateCard(b); }); drawMove(); };
   recompute();
-  const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-  async function boot() {
+  function boot() {
     if (booting) return; booting = true;
-    try {
-      if (!window.jQuery) await loadScript('lib/glow/jquery.min.js');
-      if (!window.jQuery.ui) await loadScript('lib/glow/jquery-ui.custom.min.js');
-      if (typeof window.sphere !== 'function') await loadScript('lib/glow/glow.min.js');
-      initScene();
-      $('field-loading').hidden = true;
-    } catch (e) { $('field-loading').textContent = '3D 球場載入失敗，請重新整理頁面。'; booting = false; }
+    try { initScene(); $('field-loading').hidden = true; } catch (e) { console.warn(e); $('field-loading').textContent = '3D 球場載入失敗：這台裝置的瀏覽器可能沒有開啟 3D 繪圖。'; booting = false; }
   }
   if (window.IntersectionObserver) new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) boot(); }, { rootMargin: '600px' }).observe($('field'));
   else boot();
@@ -185,117 +176,40 @@
 
   function initScene() {
     const stageEl = $('field-stage');
-    window.__context = { glowscript_container: window.jQuery('#glowscript').removeAttr('id') };
     const size = () => (fs.isOn() ? [innerWidth, innerHeight] : [stageEl.clientWidth, Math.round(stageEl.clientWidth < 600 ? 460 : Math.min(620, stageEl.clientWidth * 0.56))]);
-    const [w0, h0] = size();
-    scene = canvas({ width: w0, height: h0, background: vec(0.62, 0.83, 0.9) });
-    scene.userpan = true;
-    const S = (x, y, z) => vec(x, z, -y), Sv = (a) => vec(a[0], a[2], -a[1]);
-    const BOX = (x, y, z, sx, sy, sz, col) => box({ pos: S(x, y, z), size: vec(sx, sz, sy), color: col });
-    box({ pos: S(0, 9, -0.06), size: vec(70, 0.1, 70), color: vec(0.33, 0.6, 0.3), shininess: 0 });
-    cylinder({ pos: S(0, 0, -0.01), axis: vec(0, 0.012, 0), radius: 3.6, color: vec(0.7, 0.53, 0.36), shininess: 0 });
-    cylinder({ pos: S(0, 18.44, -0.01), axis: vec(0, 0.25, 0), radius: 2.74, color: vec(0.7, 0.53, 0.36), shininess: 0 });
-    BOX(0, 18.44, 0.255, 0.61, 0.15, 0.012, color.white);
-    BOX(0, 0.215, 0.006, 0.43, 0.43, 0.012, color.white);
-    const zx = 0.216 + P.BALL.radius, py = P.PLATE_Y;
-    curve({ pos: [S(-zx, py, 0.46), S(zx, py, 0.46), S(zx, py, 1.07), S(-zx, py, 1.07), S(-zx, py, 0.46)], color: vec(1, 0.9, 0.2), radius: 0.008 });
-    box({ pos: S(0, py, 0.765), size: vec(2 * zx, 0.61, 0.004), color: vec(1, 0.9, 0.2), opacity: 0.12 });
-    curve({ pos: [S(-0.03, py, 0.76), S(0.03, py, 0.76)], color: color.white, radius: 0.004 });
-    curve({ pos: [S(0, py, 0.73), S(0, py, 0.79)], color: color.white, radius: 0.004 });
-    const figure = (x, y, base, h, col, parts) => {
-      const leg = (h - base) * 0.47, torso = leg * 0.8;
-      parts.push(BOX(x - 0.09, y, base + leg / 2, 0.1, 0.12, leg, col), BOX(x + 0.09, y, base + leg / 2, 0.1, 0.12, leg, col),
-        BOX(x, y, base + leg + torso / 2, 0.36, 0.2, torso, col), sphere({ pos: S(x, y, base + leg + torso + 0.12), radius: 0.12, color: col }));
-      return base + leg + torso;
-    };
-    const pc = vec(0.72, 0.5, 0.32), batterParts = [];
-    const shoulder = figure(0, 18.1, 0.25, 1.85, pc, []);
-    let arm = null;
-    const drawArm = () => {
-      const sx = st.hand === 'R' ? -0.2 : 0.2, a = balls[0], rp = PL.releaseOf(st.hand, a.relH, a.relS, a.ext), sh = [sx, 18.1, shoulder - 0.06];
-      if (arm) arm.visible = false;
-      arm = cylinder({ pos: S(...sh), axis: Sv(sub([rp.x, rp.y + 0.1, rp.z], sh)), radius: 0.045, color: pc });
-    };
-    drawArm();
-    const bs = figure(-0.95, 0.05, 0, 1.75, vec(0.36, 0.38, 0.72), batterParts);
-    batterParts.push(cylinder({ pos: S(-0.78, -0.12, bs - 0.05), axis: Sv([-0.12, -0.3, 0.72]), radius: 0.03, color: vec(0.55, 0.37, 0.2) }));
-    const markers = [];
-    for (let d = 0; d <= 18; d++) {
-      markers.push(BOX(1.5, d, 0.02, 0.4, 0.03, 0.03, color.white));
-      if (d % 2 === 0) markers.push(label({ pos: S(1.95, d, 0.08), text: `${d} m`, height: 11, box: false, line: false, opacity: 0, color: color.white }));
-    }
-    markers.forEach((m) => { m.visible = false; });
-
-    const R_SHOW = 0.075, A_S = 4 / 13, seamBody = [];
-    for (let i = 0; i <= 120; i++) { const t = 2 * Math.PI * i / 120; seamBody.push(vec((1 - A_S) * Math.cos(t) + A_S * Math.cos(3 * t), (1 - A_S) * Math.sin(t) - A_S * Math.sin(3 * t), 2 * Math.sqrt(A_S * (1 - A_S)) * Math.sin(2 * t)).norm()); }
-    for (const b of balls) {
-      const c = COLORS[b.id], col = vec(c[0], c[1], c[2]);
-      b.g = {
-        ball: sphere({ radius: R_SHOW, color: vec(0.97, 0.96, 0.93), make_trail: true, trail_color: col, trail_radius: 0.012, retain: 2000 }),
-        ghost: sphere({ radius: R_SHOW * 0.8, color: vec(0.6, 0.63, 0.66), opacity: 0.55, make_trail: true, trail_color: vec(0.6, 0.63, 0.66), trail_radius: 0.005, visible: false }),
-        axis: arrow({ color: col, shaftwidth: 0.022, headwidth: 0.05, headlength: 0.06 }),
-        tag: label({ text: b.id, height: 12, box: false, line: false, opacity: 0, color: col, yoffset: 18 }),
-        seam: null
-      };
-    }
-    const placeSeam = (b) => {
-      const g = b.g, w = Sv(b.res.omegaHat), body = vec(0, 0, 1), turn = body.cross(w), ang = Math.acos(Math.max(-1, Math.min(1, body.dot(w))));
-      const pts = seamBody.map((q) => (turn.mag > 1e-9 ? q.rotate({ angle: ang, axis: turn }) : q).multiply(R_SHOW * 1.03));
-      if (g.seam) g.seam.visible = false;
-      g.seam = curve({ pos: pts, color: vec(0.8, 0.08, 0.15), radius: R_SHOW * 0.06 }); g.seam.origin = g.ball.pos; g.wS = w;
-    };
+    const view = new window.FieldView(stageEl, CSS), own = () => st.view === 'batter'; view.resize(...size());
+    const AXIS = (a) => [a[0], a[2], -a[1]]; // ball axes -> scene axes
     const at = (path, t) => { if (t >= path[path.length - 1].t) return path[path.length - 1].p; let i = 1; while (path[i].t < t) i++; const a = path[i - 1], c = path[i], u = (t - a.t) / (c.t - a.t); return [0, 1, 2].map((k) => a.p[k] + (c.p[k] - a.p[k]) * u); };
-    const pose = (b, t) => {
-      const g = b.g, r = b.res;
-      g.ball.pos = Sv(at(r.real.path, t)); g.seam.origin = g.ball.pos; g.ghost.pos = Sv(at(r.ghost.path, t));
-      g.axis.pos = g.ball.pos.sub(g.wS.multiply(0.16)); g.axis.axis = g.wS.multiply(0.32); g.tag.pos = g.ball.pos;
+    const draw = () => {
+      const on = balls.filter((b) => b.on), a = on[0] || balls[0];
+      view.render({ t: st.t, hand: st.hand, armAngle: Math.atan2(a.relH - 1.45, Math.max(0.05, a.relS - 0.15)) * 180 / Math.PI, swingAt: st.swingAt, done: ended,
+        show: { path: $('f-trail').checked, axis: $('f-axis').checked, ghost: $('f-ghost').checked, dist: $('f-markers').checked },
+        balls: on.map((b) => ({ id: b.id, path: b.res.real.path, ghost: b.res.ghost.path, time: b.res.time, rate: b.res.rate, axis: AXIS(b.res.omegaHat) })) });
     };
-    const vis = () => {
-      for (const b of balls) {
-        const g = b.g, on = b.on;
-        g.ball.visible = on; if (g.seam) g.seam.visible = on; g.tag.visible = on;
-        g.axis.visible = on && $('f-axis').checked; g.ghost.visible = on && $('f-ghost').checked;
-        g.ball.make_trail = on && $('f-trail').checked; g.ghost.make_trail = g.ghost.visible && $('f-trail').checked;
-        if (!g.ball.make_trail) g.ball.clear_trail(); if (!g.ghost.make_trail) g.ghost.clear_trail();
-      }
-    };
-    const VIEWS = {
-      batter: { pos: [-0.9, 0.12, 1.6], look: [-0.45, 16.7, 1.55] }, catcher: { pos: [0.2, -2.8, 1.35], look: [0, 10, 0.95] },
-      pitcher: { pos: [-1.1, 21.8, 2.25], look: [0, 0, 0.75] }, side: { pos: [-13.5, 8.6, 1.6], look: [0, 8.6, 1.0] }, top: { pos: [0.3, 9.2, 15], look: [0, 9.2, 0] }
-    };
-    // the hitter's own view is drawn by batter-view.js on top; if it cannot start, the plain camera position still works
-    let bv = null;
-    try { bv = new window.BatterView(stageEl, CSS); bv.resize(w0, h0); bv.loadPitcher().then(() => drawBatter()).catch((e) => console.warn('投手模型讀不到', e)); } catch (e) { console.warn('打擊者視角改用簡單畫面', e); }
-    const own = () => !!bv && st.view === 'batter';
-    const drawBatter = () => {
-      if (!own()) return;
-      const a = balls.find((b) => b.on) || balls[0];
-      bv.render({ t: st.t, hand: st.hand, armAngle: Math.atan2(a.relH - 1.45, Math.max(0.05, a.relS - 0.15)) * 180 / Math.PI, swingAt: st.swingAt, done: ended, showPath: $('f-trail').checked,
-        balls: balls.filter((b) => b.on).map((b) => { const w = Sv(b.res.omegaHat); return { id: b.id, path: b.res.real.path, time: b.res.time, rate: b.res.rate, axis: [w.x, w.y, w.z] }; }) });
-    };
+    view.loadPeople().then(draw).catch((e) => console.warn('人物模型讀不到', e));
     const swing = () => {
-      if (!own()) return;
       if (ended || (!st.playing && st.t === 0)) { throwAll(); return; }
       if (st.swingAt !== null) return;
       st.swingAt = st.t; st.playing = true; $('f-pause').textContent = '❚❚ 暫停'; $('f-pause-note').style.display = 'none'; $('f-swing').disabled = true;
     };
     const swingResult = () => {
       if (st.swingAt === null) return '沒有揮棒。再投一次，試試看什麼時候要揮？';
-      return '揮棒時機　' + balls.filter((b) => b.on).map((b) => { const j = window.BatterView.judge(st.swingAt + window.BatterView.SWING, b.res), s = Math.abs(j.late).toFixed(2); return `球 ${b.id}：${j.call === 'hit' ? '剛好' : j.call === 'early' ? `早了 ${s} 秒` : `晚了 ${s} 秒`}`; }).join('　');
+      return '揮棒時機　' + balls.filter((b) => b.on).map((b) => { const j = window.FieldView.judge(st.swingAt + window.FieldView.SWING, b.res), s = Math.abs(j.late).toFixed(2); return `球 ${b.id}：${j.call === 'hit' ? '剛好' : j.call === 'early' ? `早了 ${s} 秒` : `晚了 ${s} 秒`}`; }).join('　');
     };
     $('f-swing').addEventListener('click', swing);
-    if (bv) bv.el.addEventListener('pointerdown', swing);
+    // hitter's view: tap to swing; other views: drag to look from another side, Ctrl + wheel (or the wheel in full screen) to come closer
+    let drag = null;
+    view.el.addEventListener('pointerdown', (e) => { if (own()) { swing(); return; } drag = [e.clientX, e.clientY]; view.el.setPointerCapture(e.pointerId); });
+    view.el.addEventListener('pointermove', (e) => { if (!drag) return; view.orbit((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * -0.005); drag = [e.clientX, e.clientY]; draw(); });
+    ['pointerup', 'pointercancel'].forEach((k) => view.el.addEventListener(k, () => { drag = null; }));
+    view.el.addEventListener('wheel', (e) => { if (own() || !(e.ctrlKey || fs.isOn())) return; e.preventDefault(); view.orbit(0, 0, Math.exp(e.deltaY * 0.001)); draw(); }, { passive: false });
     const setView = (k) => {
-      const v = VIEWS[k]; st.view = k;
-      stageEl.classList.toggle('batter-on', own()); $('f-swing').hidden = !own();
+      st.view = k; view.setSeat(k); stageEl.classList.toggle('batter-on', own());
       ['f-axis', 'f-ghost', 'f-markers'].forEach((id) => { $(id).disabled = own(); });
       $('f-pause-note').style.display = 'none';
-      scene.up = k === 'top' ? vec(0, 0, -1) : vec(0, 1, 0);
-      batterParts.forEach((o) => { o.visible = k !== 'batter'; });
-      scene.camera.pos = S(...v.pos); scene.camera.axis = S(...v.look).sub(S(...v.pos));
       document.querySelectorAll('#f-views button').forEach((x) => x.classList.toggle('on', x.dataset.view === k));
     };
-    $('f-views').addEventListener('click', (e) => { const btn = e.target.closest('button'); if (btn) { setView(btn.dataset.view); drawBatter(); } });
+    $('f-views').addEventListener('click', (e) => { const btn = e.target.closest('button'); if (btn) { setView(btn.dataset.view); draw(); } });
 
     let maxT = 1, ended = false;
     const hud = () => {
@@ -305,14 +219,13 @@
     };
     const throwAll = () => {
       st.t = 0; st.playing = true; st.paused02 = false; ended = false; st.swingAt = null; $('f-swing').disabled = false; $('f-pause-note').style.display = 'none'; $('f-pause').textContent = '❚❚ 暫停';
-      for (const b of balls) { b.g.ball.clear_trail(); b.g.ghost.clear_trail(); pose(b, 0); b.g.ball.clear_trail(); b.g.ghost.clear_trail(); }
     };
     recompute = (replay) => {
-      for (const b of balls) { b.res = simulate(b); updateCard(b); placeSeam(b); }
-      drawArm();
+      for (const b of balls) { b.res = simulate(b); updateCard(b); }
       maxT = Math.max(0.3, ...balls.filter((b) => b.on).map((b) => b.res.time));
-      vis(); drawMove();
-      if (replay) throwAll(); else { balls.forEach((b) => pose(b, Math.min(st.t, b.res.time))); hud(); } drawBatter();
+      drawMove();
+      if (replay) throwAll(); else hud();
+      draw();
     };
     let last = performance.now();
     const frame = (now) => {
@@ -341,14 +254,9 @@
         $('f-pause').textContent = '▶ 繼續';
       }
       st.t = t1;
-      for (const b of balls) {
-        const r = b.res, sd = Math.max(0, Math.min(t1, r.time) - Math.min(t0, r.time));
-        if (sd > 0 && r.rate > 0) b.g.seam.rotate({ angle: r.rate * sd, axis: b.g.wS, origin: b.g.ball.pos });
-        pose(b, Math.min(t1, r.time));
-      }
-      hud(); drawBatter();
-      const over = st.swingAt === null ? maxT + 0.05 : Math.max(maxT + 0.05, st.swingAt + window.BatterView.SWING + window.BatterView.FOLLOW);
-      if (st.t >= over) { st.playing = false; ended = true; if (own()) { drawBatter(); $('f-pause-note').textContent = swingResult(); $('f-pause-note').style.display = 'block'; $('f-swing').disabled = false; } }
+      hud(); draw();
+      const over = st.swingAt === null ? maxT + 0.05 : Math.max(maxT + 0.05, st.swingAt + window.FieldView.SWING + window.FieldView.FOLLOW);
+      if (st.t >= over) { st.playing = false; ended = true; draw(); $('f-swing').disabled = false; if (own() || st.swingAt !== null) { $('f-pause-note').textContent = swingResult(); $('f-pause-note').style.display = 'block'; } }
     };
     $('f-play').addEventListener('click', throwAll);
     $('f-pause').addEventListener('click', () => {
@@ -357,13 +265,12 @@
       $('f-pause').textContent = st.playing ? '❚❚ 暫停' : '▶ 繼續';
     });
     $('f-slow').addEventListener('change', (e) => { st.slow = Number(e.target.value); hud(); });
-    ['f-trail', 'f-axis', 'f-ghost'].forEach((id) => $(id).addEventListener('change', vis));
-    $('f-markers').addEventListener('change', (e) => markers.forEach((m) => { m.visible = e.target.checked; }));
+    ['f-trail', 'f-axis', 'f-ghost', 'f-markers'].forEach((id) => $(id).addEventListener('change', draw));
     $('f-measured').addEventListener('change', (e) => { st.useMeasured = e.target.checked; recompute(true); });
     $('f-hand').addEventListener('change', (e) => {
       st.hand = e.target.value;
       for (const b of balls) { b.tilt = ((12 - b.tilt) % 12 + 12) % 12; fill(b); }
-      drawArm(); recompute(true);
+      recompute(true);
     });
     $('f-aim').addEventListener('change', (e) => {
       if (e.target.value === 'manual') { const a = balls[0].res.angles; st.elev = +a.elevation.toFixed(2); st.azim = +a.azimuth.toFixed(2); $('f-elev').value = st.elev; $('f-azim').value = st.azim; }
@@ -371,16 +278,14 @@
     });
     for (const [k, id, lo, hi] of [['elev', 'f-elev', -10, 15], ['azim', 'f-azim', -8, 8]]) $(id).addEventListener('input', (e) => { const v = Number(e.target.value), ok = e.target.value !== '' && v >= lo && v <= hi; e.target.classList.toggle('bad', !ok); if (ok) { st[k] = v; recompute(false); } });
     ['f-elev', 'f-azim'].forEach((id) => $(id).addEventListener('change', () => recompute(true)));
-    const resize = () => { const [w, h] = size(); scene.width = w; scene.height = h; if (bv) { bv.resize(w, h); drawBatter(); } };
+    const resize = () => { view.resize(...size()); draw(); };
     window.addEventListener('resize', () => { resize(); drawMove(); });
     setView('batter');
-    ready = true;
     takeQueue();
     recompute(true);
     requestAnimationFrame(frame);
-    window.__field = { st, balls, setView, scene, recompute, fs };
+    window.__field = { st, balls, setView, recompute, fs };
   }
   window.addEventListener('resize', drawMove);
   if (window.ResizeObserver) new ResizeObserver(drawMove).observe(mv);
-  void ready;
 })();
