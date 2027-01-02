@@ -159,3 +159,14 @@ test('arm angle to release point follows the 2026 averages of 276 pitchers', () 
     near(-r.x, side, 0.04, angle + ' side'); near(r.z, height, 0.04, angle + ' height');
   }
 });
+
+test('the hitter loses the ball near the plate, and one swing cannot fit two speeds', () => {
+  const dir = require('node:path').join(__dirname, '../apps/pitch-spin/');
+  globalThis.window = globalThis.window || globalThis; globalThis.THREE = require(dir + 'lib/three.min.js'); require(dir + 'batter-view.js');
+  const B = globalThis.window.BatterView, P = require(dir + 'pitch.js');
+  const ball = (k) => { const r = P.simulate({ ...P.PRESETS[k], hand: 'R', aimMode: 'real', pitchType: k, target: { x: 0, z: 0.76 } }); return { id: k, path: r.path, time: r.flightTime }; };
+  const fast = ball('fourSeam'), slow = ball('changeup');
+  assert.ok(B.sweep(fast, 0.1) < 25); assert.ok(B.sweep(fast, fast.time) > 1500);
+  assert.ok(B.gaze([fast], 0.25).lag < 1); assert.ok(B.gaze([fast], fast.time).lag > 15);
+  assert.equal(B.judge(fast.time, fast).call, 'hit'); assert.equal(B.judge(fast.time, slow).call, 'early'); assert.equal(B.judge(slow.time, fast).call, 'late');
+});

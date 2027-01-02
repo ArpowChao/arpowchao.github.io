@@ -176,6 +176,9 @@ summary{cursor:pointer;color:var(--ink)}
 .field-stage{position:relative;border-radius:18px;overflow:hidden;background:#9fd4e6;border:1px solid #cfd8d3;min-height:340px}
 .field-stage .glowscript{width:100%}
 .field-stage canvas{display:block}
+.field-stage:not(.batter-on) .batter-canvas{display:none!important}
+.field-stage .batter-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:pointer;touch-action:pan-y}
+@media(max-width:640px){.field-stage.batter-on .f-hud{display:none}.field-stage.batter-on .pause-note{top:auto;bottom:12px;width:calc(100% - 24px);text-align:center}}
 .field-loading{position:absolute;inset:0;display:grid;place-items:center;color:#123;font-size:14px}
 .field-toolbar{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none}
 .field-toolbar>*{pointer-events:auto}
