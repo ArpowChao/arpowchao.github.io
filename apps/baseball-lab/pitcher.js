@@ -84,13 +84,102 @@
       });
     }
 
+    // empty skeleton plus the helpers that place limbs on it: Q = how each bone is turned, T = where its joint goes
+    rig() {
+      const J = this.J, Q = {}, T = {}, left = V(1, 0, 0), fwd = V(0, 0, 1);
+      const on = (joint, b) => T[b].clone().add(J[joint].clone().sub(J[b]).applyQuaternion(Q[b]));
+      const hang = (child, parent) => { T[child] = on(child, parent); };
+      const arm = (s, from, to, pole, handDir, palm) => {
+        const r0 = J['elbow' + s].clone().sub(J['shoulder' + s]), r1 = J['wrist' + s].clone().sub(J['elbow' + s]);
+        const { mid: elbow, end } = bend(from, to, r0.length(), r1.length(), pole);
+        const p0 = elbow.clone().sub(from), p1 = end.clone().sub(elbow);
+        const h0 = new THREE.Vector3().crossVectors(r0, r1), h1 = new THREE.Vector3().crossVectors(p0, p1);
+        const full = turn(r0, h0, p0, h1), carried = r0.clone().applyQuaternion(Q.chest);
+        const swing = new THREE.Quaternion().setFromUnitVectors(carried.normalize(), p0.clone().normalize()).multiply(Q.chest);
+        Q['clav' + s] = half(Q.chest, swing, 0.12); T['clav' + s] = on('clav' + s, 'chest');
+        Q['uarm1' + s] = half(swing, full, 0.45); T['uarm1' + s] = from;
+        Q['uarm2' + s] = full; T['uarm2' + s] = elbow;
+        Q['farm1' + s] = turn(r1, h0, p1, h1); T['farm1' + s] = elbow;
+        const d0 = J['knuckle' + s].clone().sub(J['wrist' + s]);
+        Q['hand' + s] = turn(d0, J['palm' + s], handDir, palm); T['hand' + s] = end;
+        const plain = new THREE.Quaternion().setFromUnitVectors(d0.clone().applyQuaternion(Q['farm1' + s]).normalize(), handDir.clone().normalize()).multiply(Q['farm1' + s]);
+        const twist = Q['hand' + s].clone().multiply(plain.invert());
+        Q['farm2' + s] = half(new THREE.Quaternion(), twist, 0.5).multiply(Q['farm1' + s]); T['farm2' + s] = elbow;
+      };
+      const leg = (s, ankle, pole, toe, side) => {
+        const hip = on('hip' + s, 'pelvis'), r0 = J['knee' + s].clone().sub(J['hip' + s]), r1 = J['ankle' + s].clone().sub(J['knee' + s]);
+        const { mid: knee, end } = bend(hip, ankle, r0.length(), r1.length(), pole);
+        const h = new THREE.Vector3().crossVectors(knee.clone().sub(hip), pole).negate();
+        const h0 = new THREE.Vector3().crossVectors(r0, fwd).negate();
+        Q['thigh' + s] = turn(r0, h0, knee.clone().sub(hip), h); T['thigh' + s] = hip;
+        Q['shin' + s] = turn(r1, h0, end.clone().sub(knee), h); T['shin' + s] = knee;
+        Q['foot' + s] = turn(fwd, left, toe, side); T['foot' + s] = end;
+      };
+      return { Q, T, on, hang, arm, leg };
+    }
+
+    // move every vertex with its bones; `hands` < 1 shrinks the bare hands into the wrists (batting gloves are drawn separately)
+    skin(Q, T, mirrored, hands = 1) {
+      const from = { pelvis: 'pelvis', belly: 'belly', ribs: 'ribs', chest: 'chest', neck: 'neck', head: 'head' };
+      for (const s of 'LR') Object.assign(from, { ['clav' + s]: 'clav' + s, ['uarm1' + s]: 'shoulder' + s, ['uarm2' + s]: 'elbow' + s, ['farm1' + s]: 'elbow' + s, ['farm2' + s]: 'elbow' + s, ['hand' + s]: 'wrist' + s, ['thigh' + s]: 'hip' + s, ['shin' + s]: 'knee' + s, ['foot' + s]: 'ankle' + s });
+      const { J } = this, M = this.bones.map((b) => new THREE.Matrix4().makeRotationFromQuaternion(Q[b]).setPosition(T[b].clone().sub(J[from[b]].clone().multiplyScalar(b.startsWith('hand') ? hands : 1).applyQuaternion(Q[b]))).scale(b.startsWith('hand') ? V(hands, hands, hands) : V(1, 1, 1)).elements);
+
+      const out = this.geo.attributes.position.array, { rest, bone, weight } = this;
+      for (let i = 0; i < this.vertices; i++) {
+        const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2]; let X = 0, Y = 0, Z = 0;
+        for (let k = i * 4; k < i * 4 + 4; k++) {
+          const w = weight[k] / 255; if (!w) continue;
+          const e = M[bone[k]];
+          X += w * (e[0] * x + e[4] * y + e[8] * z + e[12]); Y += w * (e[1] * x + e[5] * y + e[9] * z + e[13]); Z += w * (e[2] * x + e[6] * y + e[10] * z + e[14]);
+        }
+        out[i * 3] = X; out[i * 3 + 1] = Y; out[i * 3 + 2] = Z;
+      }
+      this.geo.attributes.position.needsUpdate = true;
+      this.geo.computeVertexNormals(); this.geo.computeBoundingSphere();
+      const n = this.geo.attributes.normal.array;
+      for (const { at, geo, uv } of this.prints) {
+        const p = geo.attributes.position, q = geo.attributes.normal;
+        at.forEach((v, i) => { p.setXYZ(i, out[v * 3] + n[v * 3] * 0.002, out[v * 3 + 1] + n[v * 3 + 1] * 0.002, out[v * 3 + 2] + n[v * 3 + 2] * 0.002); q.setXYZ(i, n[v * 3], n[v * 3 + 1], n[v * 3 + 2]); });
+        p.needsUpdate = q.needsUpdate = true; geo.computeBoundingSphere();
+        const t = geo.attributes.uv; // keep the letters readable on a mirrored body
+        for (let i = 0; i < t.count; i++) t.setX(i, mirrored ? 1 - uv[i * 2] : uv[i * 2]);
+        t.needsUpdate = true;
+      }
+    }
+
+    /* A right-handed hitter. Coordinates: x = toward the pitcher, y = up, z = toward the plate, feet round the origin.
+     * wrists = { L, R } and dir = along the bat; yaw = how far the chest has opened toward the pitcher (degrees); look = where the face points */
+    bat({ wrists, grips, dir, yaw, look }) {
+      const J = this.J, { Q, T, on, hang, arm, leg } = this.rig(), up = V(0, 1, 0), left = V(1, 0, 0), fwd = V(0, 0, 1);
+      const side = (deg) => V(Math.cos(deg * DEG), 0, -Math.sin(deg * DEG)), open = Math.max(0, yaw);
+      Q.pelvis = turn(up, left, V(0, 1, 0.16), side(yaw * 0.9)); Q.chest = turn(up, left, V(0.02, 1, 0.36 - open * 0.0012), side(yaw));
+      Q.belly = half(Q.pelvis, Q.chest, 0.4); Q.ribs = half(Q.pelvis, Q.chest, 0.78);
+      T.pelvis = V(-0.03, J.pelvis.y - 0.13, -0.15);
+      for (let n = 0; n < 6; n++) { // the weight moves with the swing until both hands reach the handle
+        hang('belly', 'pelvis'); hang('ribs', 'belly'); hang('chest', 'ribs'); const need = V(0, 0, 0);
+        for (const s of 'LR') { const d = wrists[s].clone().sub(on('shoulder' + s, 'chest')), over = d.length() - 0.97 * (J['shoulder' + s].distanceTo(J['elbow' + s]) + J['elbow' + s].distanceTo(J['wrist' + s])); if (over > 0 && over > need.length()) need.copy(d.setLength(over)); }
+        if (n === 5 || need.length() < 0.002) break;
+        T.pelvis.add(need); T.pelvis.y = Math.max(T.pelvis.y, J.pelvis.y - 0.3);
+      }
+      Q.look = turn(fwd, up, look, up); Q.neck = half(Q.chest, Q.look, 0.5); hang('neck', 'chest'); Q.head = Q.look; T.head = on('head', 'neck');
+      for (const s of 'LR') {
+        const to = grips[s].clone().sub(wrists[s]).normalize();
+        arm(s, on('shoulder' + s, 'chest'), wrists[s], s === 'L' ? V(0.3, -1, 0.1) : V(-0.6, -0.8, -0.2), to, new THREE.Vector3().crossVectors(dir, to));
+      }
+      const foot = J.ankleL.y + 0.005, piv = Math.min(70, open * 0.75) * DEG;
+      leg('L', V(0.42, foot, 0), V(0.3, 0, 1), V(0.35, 0, 1), V(1, 0, -0.35));
+      leg('R', V(-0.4, foot + 0.07 * piv, 0), V(-0.25 + Math.sin(piv), 0, Math.cos(piv)), V(Math.sin(piv), -0.35 * piv, Math.cos(piv)), V(Math.cos(piv), 0, -Math.sin(piv)));
+      this.skin(Q, T, false, 0.12);
+      return { L: T.farm1L, R: T.farm1R }; // elbows
+    }
+
     /* hand 'R' | 'L'; ball = where the ball is let go (scene coordinates); armAngleDeg = shoulder-to-ball angle above horizontal;
      * rubberZ, groundY = the pitching rubber and the top of the mound */
     pose({ hand, ball, armAngleDeg, rubberZ, groundY }) {
       const J = this.J, a = armAngleDeg * DEG, m = hand === 'L' ? -1 : 1; // computed as a right-hander, mirrored for a left-hander
       const B = V(ball.x * m, ball.y - groundY, ball.z);
-      const Q = {}, T = {}; // bone -> turn, and where its joint goes
-      const up = V(0, 1, 0), left = V(1, 0, 0), fwd = V(0, 0, 1), len = (p, q) => J[p].distanceTo(J[q]);
+      const { Q, T, on, hang, arm, leg } = this.rig();
+      const up = V(0, 1, 0), left = V(1, 0, 0), len = (p, q) => J[p].distanceTo(J[q]);
 
       // throwing arm: nearly straight, shoulder a little behind the ball
       const reach = V(-Math.cos(a), Math.sin(a), 0.34).normalize();
@@ -112,75 +201,23 @@
         Q.chest.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
       }
       Q.belly = half(Q.pelvis, Q.chest, 0.4); Q.ribs = half(Q.pelvis, Q.chest, 0.78);
-      const hang = (child, parent) => { T[child] = T[parent].clone().add(J[child].clone().sub(J[parent]).applyQuaternion(Q[parent])); };
       T.pelvis = V(0, 0, 0); hang('belly', 'pelvis'); hang('ribs', 'belly'); hang('chest', 'ribs');
-      const on = (joint, b) => T[b].clone().add(J[joint].clone().sub(J[b]).applyQuaternion(Q[b]));
       const shift = shoulder.clone().sub(on('shoulderR', 'chest'));
       for (const k of ['pelvis', 'belly', 'ribs', 'chest']) T[k].add(shift);
       Q.look = turn(up, left, V(Math.sin(-lean) * -0.25, 1, 0.12), V(1, -Math.sin(lean) * 0.35, 0));
       Q.neck = half(Q.chest, Q.look, 0.5); hang('neck', 'chest');
       Q.head = Q.look; T.head = on('head', 'neck');
 
-      const arm = (s, from, to, pole, handDir, palm) => {
-        const r0 = J['elbow' + s].clone().sub(J['shoulder' + s]), r1 = J['wrist' + s].clone().sub(J['elbow' + s]);
-        const { mid: elbow, end } = bend(from, to, r0.length(), r1.length(), pole);
-        const p0 = elbow.clone().sub(from), p1 = end.clone().sub(elbow);
-        const h0 = new THREE.Vector3().crossVectors(r0, r1), h1 = new THREE.Vector3().crossVectors(p0, p1);
-        const full = turn(r0, h0, p0, h1), carried = r0.clone().applyQuaternion(Q.chest);
-        const swing = new THREE.Quaternion().setFromUnitVectors(carried.normalize(), p0.clone().normalize()).multiply(Q.chest);
-        Q['clav' + s] = half(Q.chest, swing, 0.12); T['clav' + s] = on('clav' + s, 'chest');
-        Q['uarm1' + s] = half(swing, full, 0.45); T['uarm1' + s] = from;
-        Q['uarm2' + s] = full; T['uarm2' + s] = elbow;
-        Q['farm1' + s] = turn(r1, h0, p1, h1); T['farm1' + s] = elbow;
-        const d0 = J['knuckle' + s].clone().sub(J['wrist' + s]);
-        Q['hand' + s] = turn(d0, J['palm' + s], handDir, palm); T['hand' + s] = end;
-        const plain = new THREE.Quaternion().setFromUnitVectors(d0.clone().applyQuaternion(Q['farm1' + s]).normalize(), handDir.clone().normalize()).multiply(Q['farm1' + s]);
-        const twist = Q['hand' + s].clone().multiply(plain.invert());
-        Q['farm2' + s] = half(new THREE.Quaternion(), twist, 0.5).multiply(Q['farm1' + s]); T['farm2' + s] = elbow;
-      };
       arm('R', shoulder, wrist, V(-Math.sin(a) * 0.9, -Math.cos(a), -0.15), fingers, palm);
       const c = (x, y, z) => V(x, y, z).applyQuaternion(Q.chest), shL = on('shoulderL', 'chest');
       arm('L', shL, shL.clone().add(c(-0.02, -0.2, 0.25)), c(0.75, -0.7, -0.5), c(-0.3, 0.75, 0.55), c(-0.55, -0.1, -0.8));
 
-      const leg = (s, ankle, pole, toe, side) => {
-        const hip = on('hip' + s, 'pelvis'), r0 = J['knee' + s].clone().sub(J['hip' + s]), r1 = J['ankle' + s].clone().sub(J['knee' + s]);
-        const { mid: knee, end } = bend(hip, ankle, r0.length(), r1.length(), pole);
-        const h = new THREE.Vector3().crossVectors(knee.clone().sub(hip), pole).negate();
-        const h0 = new THREE.Vector3().crossVectors(r0, fwd).negate();
-        Q['thigh' + s] = turn(r0, h0, knee.clone().sub(hip), h); T['thigh' + s] = hip;
-        Q['shin' + s] = turn(r1, h0, end.clone().sub(knee), h); T['shin' + s] = knee;
-        Q['foot' + s] = turn(fwd, left, toe, side); T['foot' + s] = end;
-      };
       const foot = J.ankleL.y + 0.012;
       leg('L', V(0.07, foot, T.pelvis.z + 0.5), V(0.05, 0.4, 1), V(-0.05, 0, 1), V(1, 0, 0.05));
       const backZ = Math.max(rubberZ + 0.12, T.pelvis.z - 0.72);
       leg('R', V(-0.2, 0.235, backZ), V(0.12, -0.5, 1), V(-0.12, -0.86, 0.52), V(1, -0.1, 0.1));
 
-      const from = { pelvis: 'pelvis', belly: 'belly', ribs: 'ribs', chest: 'chest', neck: 'neck', head: 'head' };
-      for (const s of 'LR') Object.assign(from, { ['clav' + s]: 'clav' + s, ['uarm1' + s]: 'shoulder' + s, ['uarm2' + s]: 'elbow' + s, ['farm1' + s]: 'elbow' + s, ['farm2' + s]: 'elbow' + s, ['hand' + s]: 'wrist' + s, ['thigh' + s]: 'hip' + s, ['shin' + s]: 'knee' + s, ['foot' + s]: 'ankle' + s });
-      const M = this.bones.map((b) => new THREE.Matrix4().makeRotationFromQuaternion(Q[b]).setPosition(T[b].clone().sub(J[from[b]].clone().applyQuaternion(Q[b]))).elements);
-
-      const out = this.geo.attributes.position.array, { rest, bone, weight } = this;
-      for (let i = 0; i < this.vertices; i++) {
-        const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2]; let X = 0, Y = 0, Z = 0;
-        for (let k = i * 4; k < i * 4 + 4; k++) {
-          const w = weight[k] / 255; if (!w) continue;
-          const e = M[bone[k]];
-          X += w * (e[0] * x + e[4] * y + e[8] * z + e[12]); Y += w * (e[1] * x + e[5] * y + e[9] * z + e[13]); Z += w * (e[2] * x + e[6] * y + e[10] * z + e[14]);
-        }
-        out[i * 3] = X; out[i * 3 + 1] = Y; out[i * 3 + 2] = Z;
-      }
-      this.geo.attributes.position.needsUpdate = true;
-      this.geo.computeVertexNormals(); this.geo.computeBoundingSphere();
-      const n = this.geo.attributes.normal.array;
-      for (const { at, geo, uv } of this.prints) {
-        const p = geo.attributes.position, q = geo.attributes.normal;
-        at.forEach((v, i) => { p.setXYZ(i, out[v * 3] + n[v * 3] * 0.002, out[v * 3 + 1] + n[v * 3 + 1] * 0.002, out[v * 3 + 2] + n[v * 3 + 2] * 0.002); q.setXYZ(i, n[v * 3], n[v * 3 + 1], n[v * 3 + 2]); });
-        p.needsUpdate = q.needsUpdate = true; geo.computeBoundingSphere();
-        const t = geo.attributes.uv; // keep the letters readable on a mirrored body
-        for (let i = 0; i < t.count; i++) t.setX(i, m < 0 ? 1 - uv[i * 2] : uv[i * 2]);
-        t.needsUpdate = true;
-      }
+      this.skin(Q, T, m < 0);
       this.group.scale.x = m; this.group.position.y = groundY;
       this.shoulder = V(shoulder.x * m, shoulder.y + groundY, shoulder.z);
     }
